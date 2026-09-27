@@ -6,7 +6,7 @@ internal class Job
     public Guid Id { get; init; }
     public string? Description { get; set; }
     public List<Recipe> Orders { get; set; }
-    public TimeSpan EstimatedDuration => Orders.Aggregate(TimeSpan.Zero, (total, step) => total + step.Duration);
+    public TimeSpan EstimatedDuration => Orders.Aggregate(TimeSpan.Zero, (total, recipe) => total + recipe.CookingTime);
     
 	public DateTime DueDate { get; set; }
     

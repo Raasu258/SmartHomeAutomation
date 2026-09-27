@@ -1,3 +1,5 @@
+using Domain.Helper;
+
 namespace Domain.Entities;
 
 internal class Recipe

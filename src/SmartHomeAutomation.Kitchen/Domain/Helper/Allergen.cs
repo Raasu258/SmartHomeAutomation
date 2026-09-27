@@ -1,6 +1,6 @@
 namespace Domain.Helper;
 
-public class Allergens
+public class Allergen
 {
     public string Name { get; set; }
     public Guid Id { get; set; }

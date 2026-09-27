@@ -1,0 +1,16 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj" />
+    <Project Path="src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj" />
+    <Project Path="src/SmartHomeAutomation.Kitchen/SmartHomeAutomation.Kitchen.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SmartHomeAutomation.Inventory.Tests/SmartHomeAutomation.Inventory.Tests.csproj" />
+    <Project Path="tests/SmartHomeAutomation.Kitchen.Tests/SmartHomeAutomation.Kitchen.Tests.csproj" />
+  </Folder>
+</Solution>
