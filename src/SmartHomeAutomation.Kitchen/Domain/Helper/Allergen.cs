@@ -1,4 +1,4 @@
-namespace Domain.Helper;
+namespace SmartHomeAutomation.Kitchen.Domain.Helper;
 
 public class Allergen
 {

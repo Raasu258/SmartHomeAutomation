@@ -5,6 +5,10 @@
     <ProjectReference Include="..\SmartHomeAutomation.Inventory\SmartHomeAutomation.Inventory.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Endpoints\" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

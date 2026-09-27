@@ -1,6 +1,6 @@
-using Domain.Helper;
+using SmartHomeAutomation.Kitchen.Domain.Helper;
 
-namespace Domain.Entities;
+namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
 internal class Ingredient
 {
