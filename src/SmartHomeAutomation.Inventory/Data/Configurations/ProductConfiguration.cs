@@ -1,0 +1,29 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SmartHomeAutomation.Inventory.Domain.Entities;
+
+namespace SmartHomeAutomation.Inventory.Data.Configurations;
+
+internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
+{
+    public void Configure(EntityTypeBuilder<Product> builder)
+    {
+        // TPH (Table per Hierarchy): Product und FoodProduct teilen sich EINE Tabelle "Products".
+        // Die Spalte "Type" sagt EF beim Laden, welche Klasse es erzeugen soll.
+        // Spalten, die nur FoodProduct hat, sind automatisch nullable.
+        builder.HasDiscriminator<string>("Type")
+            .HasValue<Product>("Product")
+            .HasValue<FoodProduct>("Food");
+        builder.Property<string>("Type").HasMaxLength(20);
+
+        builder.Property(p => p.Id).ValueGeneratedNever();
+
+        builder.Property(p => p.Name).HasMaxLength(Product.MaxNameLength);
+        builder.HasIndex(p => p.Name).IsUnique();
+
+        builder.Property(p => p.Barcode).HasMaxLength(Product.MaxBarcodeLength);
+        builder.HasIndex(p => p.Barcode).IsUnique();   // Postgres erlaubt mehrere NULLs in einem Unique-Index
+
+        builder.Property(p => p.DefaultUnit).HasConversion<string>().HasMaxLength(20);
+    }
+}

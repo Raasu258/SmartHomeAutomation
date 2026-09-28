@@ -6,12 +6,29 @@ namespace SmartHomeAutomation.Kitchen.Data.Configurations;
 
 internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
 {
-    
     public void Configure(EntityTypeBuilder<Recipe> builder)
     {
-        builder.Property(r => r.Name).HasMaxLength(200);
-        
-        builder.Property(r => r.Description).HasMaxLength(500);
+        // Die Id erzeugt der Konstruktor. Ohne ValueGeneratedNever hielte EF neue Entities
+        // mit gesetzter Id für bereits existierend (UPDATE statt INSERT).
+        builder.Property(r => r.Id).ValueGeneratedNever();
+
+        builder.Property(r => r.Name).HasMaxLength(Recipe.MaxNameLength);
+        builder.Property(r => r.Description).HasMaxLength(Recipe.MaxDescriptionLength);
+        builder.Property(r => r.Creator).HasMaxLength(Recipe.MaxCreatorLength);
+
+        // Berechnete Werte, keine Spalten.
+        builder.Ignore(r => r.CookingTime);
+
+        // Beziehungen von der "One"-Seite aus. EF findet die Backing Fields
+        // _ingredients / _cookingSteps per Namenskonvention.
+        builder.HasMany(r => r.Ingredients)
+            .WithOne()
+            .HasForeignKey(i => i.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(r => r.CookingSteps)
+            .WithOne()
+            .HasForeignKey(s => s.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
-    
 }

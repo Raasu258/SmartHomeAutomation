@@ -1,13 +1,147 @@
-
-
 using Microsoft.EntityFrameworkCore;
+using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Inventory.Application.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Application.Contracts.Recipes;
+using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Application.Services;
 
-internal sealed class RecipeService(KitchenDbContext db) : IRecipeService
+// Kitchen sieht vom Inventory-Modul nur das öffentliche IProductCatalog, nie dessen DbContext oder Entities.
+internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog) : IRecipeService
 {
-    //TODO: Implement yourself with new Interface!
+    public async Task<RecipeDto> CreateAsync(CreateRecipeRequest request, CancellationToken ct = default)
+    {
+        var products = await LoadValidFoodProductsAsync(request.Ingredients, alreadyUsed: new HashSet<Guid>(), ct);
+
+        var recipe = new Recipe(request.Name, request.Creator, request.Servings, request.Description);
+        var ingredients = AddIngredients(recipe, request.Ingredients);
+        AddSteps(recipe, request.Steps, ingredients);
+
+        db.Recipes.Add(recipe);
+        await db.SaveChangesAsync(ct);
+
+        return recipe.ToDto(products);
+    }
+
+    public async Task<RecipeDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var recipe = await LoadRecipe(tracking: false).FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (recipe is null)
+            return null;
+
+        var products = await catalog.GetByIdsAsync(recipe.Ingredients.Select(i => i.ProductId), ct);
+        return recipe.ToDto(products);
+    }
+
+    public async Task<IReadOnlyList<RecipeSummaryDto>> GetAllAsync(CancellationToken ct = default)
+    {
+        // Projektion: holt nur die benötigten Spalten statt kompletter Entities.
+        var rows = await db.Recipes
+            .AsNoTracking()
+            .OrderBy(r => r.Name)
+            .Select(r => new { r.Id, r.Name, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
+            .ToListAsync(ct);
+
+        return rows
+            .Select(r => new RecipeSummaryDto(r.Id, r.Name, r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b)))
+            .ToList();
+    }
+
+    public async Task<RecipeDto?> UpdateAsync(Guid id, UpdateRecipeRequest request, CancellationToken ct = default)
+    {
+        var recipe = await LoadRecipe(tracking: true).FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (recipe is null)
+            return null;
+
+        // Archivierte Produkte, die schon im Rezept stecken, dürfen bleiben. Neu hinzufügen darf man sie nicht.
+        var alreadyUsed = recipe.Ingredients.Select(i => i.ProductId).ToHashSet();
+        var products = await LoadValidFoodProductsAsync(request.Ingredients, alreadyUsed, ct);
+
+        recipe.Rename(request.Name);
+        recipe.ChangeDescription(request.Description);
+        recipe.ChangeServings(request.Servings);
+
+        // Komplett ersetzen: EF löscht die entfernten Kinder (Orphans) und fügt die neuen ein.
+        recipe.ClearSteps();
+        recipe.ClearIngredients();
+        var ingredients = AddIngredients(recipe, request.Ingredients);
+        AddSteps(recipe, request.Steps, ingredients);
+
+        await db.SaveChangesAsync(ct);
+
+        return recipe.ToDto(products);
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        // Die DB würde das per FK (Restrict) auch verhindern, aber mit einer unlesbaren DbUpdateException.
+        if (await db.Jobs.AnyAsync(j => j.Items.Any(i => i.RecipeId == id), ct))
+            throw new InvalidOperationException($"Recipe {id} wird noch in mindestens einem Job verwendet.");
+
+        // Direktes DELETE ohne vorheriges Laden. Zutaten und Schritte löscht Postgres per ON DELETE CASCADE.
+        var deleted = await db.Recipes.Where(r => r.Id == id).ExecuteDeleteAsync(ct);
+        return deleted > 0;
+    }
+
+    private IQueryable<Recipe> LoadRecipe(bool tracking)
+    {
+        var query = db.Recipes
+            .Include(r => r.Ingredients)
+            .Include(r => r.CookingSteps).ThenInclude(s => s.UsedIngredients)
+            .AsSplitQuery();
+
+        return tracking ? query : query.AsNoTracking();
+    }
+
+    // Jede Zutat muss auf ein existierendes, nicht archiviertes Lebensmittel zeigen
+    // (Ausnahme: es steckt schon im Rezept). Liefert die Produkte gleich fürs DTO mit.
+    private async Task<IReadOnlyDictionary<Guid, ProductDto>> LoadValidFoodProductsAsync(
+        IReadOnlyList<IngredientInput> ingredients,
+        IReadOnlySet<Guid> alreadyUsed,
+        CancellationToken ct)
+    {
+        var products = await catalog.GetByIdsAsync(ingredients.Select(i => i.ProductId), ct);
+
+        var errors = new List<string>();
+        foreach (var productId in ingredients.Select(i => i.ProductId).Distinct())
+        {
+            if (!products.TryGetValue(productId, out var product))
+                errors.Add($"Produkt {productId} existiert nicht.");
+            else if (product.Food is null)
+                errors.Add($"'{product.Name}' ist kein Lebensmittel.");
+            else if (product.IsArchived && !alreadyUsed.Contains(productId))
+                errors.Add($"'{product.Name}' ist archiviert.");
+        }
+
+        if (errors.Count > 0)
+            throw new ArgumentException(string.Join(" ", errors));
+
+        return products;
+    }
+
+    private static List<Ingredient> AddIngredients(Recipe recipe, IReadOnlyList<IngredientInput> ingredients) =>
+        ingredients
+            .Select(input => recipe.AddIngredient(input.ProductId, input.Amount, input.Unit, input.Note))
+            .ToList();
+
+    // Übersetzt die Listen-Positionen aus dem Request in die Ids der gerade angelegten Zutaten.
+    private static void AddSteps(Recipe recipe, IReadOnlyList<CookingStepInput> steps, List<Ingredient> ingredients)
+    {
+        foreach (var input in steps)
+        {
+            var used = (input.UsedIngredients ?? [])
+                .Select(u =>
+                {
+                    if (u.IngredientIndex < 0 || u.IngredientIndex >= ingredients.Count)
+                        throw new ArgumentException(
+                            $"Schritt '{input.Name}': IngredientIndex {u.IngredientIndex} existiert nicht.");
+                    return (ingredients[u.IngredientIndex].Id, u.Amount);
+                });
+
+            recipe.AddStep(input.Name, input.Description, input.Duration, used);
+        }
+    }
 }

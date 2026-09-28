@@ -1,0 +1,18 @@
+using SmartHomeAutomation.Inventory.Application.Contracts.Products;
+using SmartHomeAutomation.Inventory.Domain.Entities;
+
+namespace SmartHomeAutomation.Inventory.Application.Mappings;
+
+internal static class ProductMappings
+{
+    public static ProductDto ToDto(this Product product) => new(
+        product.Id,
+        product.Name,
+        product.DefaultUnit,
+        product.Barcode,
+        product.IsArchived,
+        product.CreatedAt,
+        product is FoodProduct food
+            ? new FoodDetailsDto(food.Category, food.Diet, food.Allergens)
+            : null);
+}

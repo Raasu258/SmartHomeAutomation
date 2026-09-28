@@ -1,20 +1,34 @@
 services:
-  
-  
-  
-  
-  
-  
   postgres:
-    image: postgres:latest
+    image: postgres:17   # feste Major-Version: "latest" springt sonst unbemerkt auf eine neue Major-Version
     environment:
       POSTGRES_DB: smarthome
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: devpassword
     ports:
-      - "5432:5432"
+      - "5432:5432"      # für Rider / dotnet ef / psql vom Host aus
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smarthome"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/SmartHomeAutomation.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Überschreibt ConnectionStrings:SmartHome aus appsettings*.json.
+      # Host ist der Service-Name "postgres", nicht localhost: Im Container ist localhost der Container selbst.
+      ConnectionStrings__SmartHome: "Host=postgres;Port=5432;Database=smarthome;Username=postgres;Password=devpassword"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy   # erst starten, wenn Postgres wirklich Verbindungen annimmt
 
 volumes:
   pgdata:

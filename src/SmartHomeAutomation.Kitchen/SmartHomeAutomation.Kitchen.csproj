@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="SmartHome.Kitchen.Tests" />
+    <InternalsVisibleTo Include="SmartHomeAutomation.Kitchen.Tests" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Data\Migrations\" />
@@ -14,5 +14,9 @@
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
-  
+  <ItemGroup>
+    <!-- Kitchen darf Inventory kennen (Katalog), nie umgekehrt. -->
+    <ProjectReference Include="..\SmartHomeAutomation.Inventory\SmartHomeAutomation.Inventory.csproj" />
+  </ItemGroup>
+
 </Project>

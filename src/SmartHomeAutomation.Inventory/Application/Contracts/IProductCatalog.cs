@@ -1,0 +1,17 @@
+using SmartHomeAutomation.Inventory.Application.Contracts.Products;
+
+namespace SmartHomeAutomation.Inventory.Application.Contracts;
+
+public interface IProductCatalog
+{
+    Task<ProductDto> CreateAsync(CreateProductRequest request, CancellationToken ct = default);
+    Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    // Für andere Module (Kitchen): viele Produkte in einer Abfrage statt N einzelner.
+    Task<IReadOnlyDictionary<Guid, ProductDto>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ProductDto>> GetAllAsync(bool foodOnly = false, bool includeArchived = false, CancellationToken ct = default);
+    Task<ProductDto?> UpdateAsync(Guid id, UpdateProductRequest request, CancellationToken ct = default);
+    Task<bool> ArchiveAsync(Guid id, CancellationToken ct = default);
+    Task<bool> RestoreAsync(Guid id, CancellationToken ct = default);
+}

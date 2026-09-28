@@ -1,14 +1,52 @@
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
-internal class CookingStep
+// Gehört zum Aggregate Recipe: wird nur über Recipe.AddStep erzeugt.
+internal sealed class CookingStep
 {
-    public required string Name { get; set; }
-    public Guid Id { get; init; }
-    public string? Description { get; set; }
-	public Dictionary<Ingredient, float>? Ingredients { get; set; } = [];
-    
-    public TimeSpan Duration { get; set; }
-    
-    public DateTime CreatedAt { get; set; }
-    
+    public const int MaxNameLength = 200;
+    public const int MaxDescriptionLength = 1000;
+
+    private readonly List<StepIngredient> _usedIngredients = [];
+
+    public Guid Id { get; private set; }
+    public Guid RecipeId { get; private set; }
+    public int Order { get; private set; }
+    public string Name { get; private set; } = null!;
+    public string? Description { get; private set; }
+    public TimeSpan Duration { get; private set; }
+    public IReadOnlyList<StepIngredient> UsedIngredients => _usedIngredients;
+
+    private CookingStep() { }  // für EF Core
+
+    internal CookingStep(int order, string name, string? description, TimeSpan duration)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(order);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
+
+        name = name.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, MaxNameLength, nameof(name));
+
+        description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        if (description is not null)
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(description.Length, MaxDescriptionLength, nameof(description));
+
+        Id = Guid.CreateVersion7();
+        Order = order;
+        Name = name;
+        Description = description;
+        Duration = duration;
+    }
+
+    // Prüfungen, die das ganze Rezept betreffen (gehört die Zutat dazu? Menge reicht?), macht Recipe.
+    internal void UseIngredient(Guid ingredientId, decimal amount)
+    {
+        if (_usedIngredients.Any(u => u.IngredientId == ingredientId))
+            throw new ArgumentException($"Zutat {ingredientId} ist in Schritt {Order} bereits zugeordnet.");
+
+        _usedIngredients.Add(new StepIngredient(ingredientId, amount));
+    }
+
+    internal void RemoveIngredient(Guid ingredientId) =>
+        _usedIngredients.RemoveAll(u => u.IngredientId == ingredientId);
 }

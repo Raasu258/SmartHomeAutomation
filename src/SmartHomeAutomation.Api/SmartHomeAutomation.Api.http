@@ -1,0 +1,125 @@
+### Docker: http://localhost:8080 · dotnet run: http://localhost:5055
+@host = http://localhost:8080
+
+### ---------- Inventory: Produkte ----------
+
+### Lebensmittel anlegen
+POST {{host}}/api/inventory/products
+Content-Type: application/json
+
+{
+  "name": "Spaghetti",
+  "defaultUnit": "Gram",
+  "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"] }
+}
+
+> {% client.global.set("pastaId", response.body.id); %}
+
+### Zweites Lebensmittel (mit Barcode)
+POST {{host}}/api/inventory/products
+Content-Type: application/json
+
+{
+  "name": "Parmesan",
+  "defaultUnit": "Gram",
+  "barcode": "4001234567890",
+  "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] }
+}
+
+> {% client.global.set("cheeseId", response.body.id); %}
+
+### Normales Produkt (kein Lebensmittel, darf nicht in Rezepte)
+POST {{host}}/api/inventory/products
+Content-Type: application/json
+
+{ "name": "Alufolie", "defaultUnit": "Piece" }
+
+### Alle Produkte (Filter: foodOnly, includeArchived)
+GET {{host}}/api/inventory/products?foodOnly=false&includeArchived=true
+
+### Produkt archivieren / wiederherstellen
+POST {{host}}/api/inventory/products/{{cheeseId}}/archive
+
+###
+POST {{host}}/api/inventory/products/{{cheeseId}}/restore
+
+### ---------- Kitchen: Rezepte ----------
+
+### Rezept anlegen. ingredientIndex = Position in "ingredients" (0-basiert)
+POST {{host}}/api/kitchen/recipes
+Content-Type: application/json
+
+{
+  "name": "Pasta mit Parmesan",
+  "description": "Schnell und einfach",
+  "servings": 2,
+  "creator": "muster",
+  "ingredients": [
+    { "productId": "{{pastaId}}", "amount": 200, "unit": "Gram" },
+    { "productId": "{{cheeseId}}", "amount": 40, "unit": "Gram", "note": "frisch gerieben" }
+  ],
+  "steps": [
+    { "name": "Nudeln kochen", "duration": "00:10:00", "usedIngredients": [ { "ingredientIndex": 0, "amount": 200 } ] },
+    { "name": "Anrichten", "duration": "00:02:00", "usedIngredients": [ { "ingredientIndex": 1, "amount": 40 } ] }
+  ]
+}
+
+> {% client.global.set("recipeId", response.body.id); %}
+
+### Alle Rezepte (kurz)
+GET {{host}}/api/kitchen/recipes
+
+### Rezept im Detail (mit Diet und Allergenen aus dem Katalog)
+GET {{host}}/api/kitchen/recipes/{{recipeId}}
+
+### Rezept ersetzen (Zutaten und Schritte werden komplett neu gesetzt)
+PUT {{host}}/api/kitchen/recipes/{{recipeId}}
+Content-Type: application/json
+
+{
+  "name": "Pasta mit Parmesan",
+  "servings": 4,
+  "ingredients": [
+    { "productId": "{{pastaId}}", "amount": 400, "unit": "Gram" },
+    { "productId": "{{cheeseId}}", "amount": 80, "unit": "Gram" }
+  ],
+  "steps": [
+    { "name": "Nudeln kochen", "duration": "00:11:00", "usedIngredients": [ { "ingredientIndex": 0, "amount": 400 } ] }
+  ]
+}
+
+### Rezept löschen (409, solange es in einem Job steckt)
+DELETE {{host}}/api/kitchen/recipes/{{recipeId}}
+
+### ---------- Kitchen: Jobs ----------
+
+### Job anlegen. dueDate mit Zeitzone, gespeichert wird UTC
+POST {{host}}/api/kitchen/jobs
+Content-Type: application/json
+
+{
+  "name": "Abendessen",
+  "dueDate": "2026-10-01T18:00:00+02:00",
+  "items": [ { "recipeId": "{{recipeId}}", "servings": 2 } ]
+}
+
+> {% client.global.set("jobId", response.body.id); %}
+
+### Alle Jobs (nach Fälligkeit)
+GET {{host}}/api/kitchen/jobs
+
+### Job im Detail
+GET {{host}}/api/kitchen/jobs/{{jobId}}
+
+### Job ändern
+PUT {{host}}/api/kitchen/jobs/{{jobId}}
+Content-Type: application/json
+
+{
+  "name": "Abendessen mit Gästen",
+  "dueDate": "2026-10-01T19:00:00+02:00",
+  "items": [ { "recipeId": "{{recipeId}}", "servings": 6 } ]
+}
+
+### Job löschen
+DELETE {{host}}/api/kitchen/jobs/{{jobId}}

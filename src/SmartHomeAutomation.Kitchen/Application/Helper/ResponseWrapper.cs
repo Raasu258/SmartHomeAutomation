@@ -1,6 +1,6 @@
 namespace SmartHomeAutomation.Kitchen.Application.Helper;
 
-public class ResponseWrapper
+public sealed class ResponseWrapper
 {
     public bool Success { get; set; }
     public required string Message { get; set; }
