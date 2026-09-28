@@ -11,7 +11,7 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
     {
         builder.Property(r => r.Name).HasMaxLength(200);
         
-        
+        builder.Property(r => r.Description).HasMaxLength(500);
     }
     
 }
