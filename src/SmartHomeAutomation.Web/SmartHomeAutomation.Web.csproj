@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!-- Dünner Host für den Browser: Alle Seiten kommen aus SmartHomeAutomation.UI.
+       Ergebnis von "dotnet publish" sind nur statische Dateien, die nginx im eigenen Container ausliefert. -->
+
+  <PropertyGroup>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartHomeAutomation.UI\SmartHomeAutomation.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PWA: Beim Entwickeln ein leerer Service Worker (kein Cache-Ärger), beim Publish der mit Offline-Cache. -->
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
+
+</Project>

@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
-using SmartHomeAutomation.Inventory.Application.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
-using SmartHomeAutomation.Kitchen.Application.Contracts.Recipes;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;

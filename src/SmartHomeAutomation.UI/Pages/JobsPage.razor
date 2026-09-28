@@ -1,0 +1,69 @@
+@page "/jobs"
+@inject JobsApi JobsApi
+
+<PageTitle>Jobs</PageTitle>
+
+<PageHeader Title="Jobs">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   Href="jobs/new">Neu</MudButton>
+    </Actions>
+</PageHeader>
+
+<MudSwitch T="bool" @bind-Value="_showPast" Label="Vergangene anzeigen" Class="mb-2" />
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (!Visible.Any())
+{
+    <MudText Color="Color.Secondary">Keine Jobs.</MudText>
+}
+else
+{
+    <MudPaper Outlined="true">
+        <MudList T="JobSummaryDto">
+            @foreach (var job in Visible)
+            {
+                <MudListItem T="JobSummaryDto" Href="@($"jobs/{job.Id}")" Icon="@Icons.Material.Filled.Event"
+                             Text="@job.Name"
+                             SecondaryText="@($"{job.DueDate.ToLocalLabel()} · {job.RecipeCount} Rezept(e)")" />
+            }
+        </MudList>
+    </MudPaper>
+}
+
+@code {
+    private IReadOnlyList<JobSummaryDto> _jobs = [];
+    private bool _loading = true;
+    private string? _error;
+    private bool _showPast;
+
+    // Die API liefert nach Fälligkeit sortiert.
+    private IEnumerable<JobSummaryDto> Visible => _showPast ? _jobs : _jobs.Where(j => j.DueDate >= DateTime.UtcNow);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _jobs = await JobsApi.GetAllAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

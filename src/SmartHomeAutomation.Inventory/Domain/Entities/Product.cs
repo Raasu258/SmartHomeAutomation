@@ -1,4 +1,4 @@
-using SmartHomeAutomation.Inventory.Domain.Helper;
+using SmartHomeAutomation.Inventory.Contracts;
 
 namespace SmartHomeAutomation.Inventory.Domain.Entities;
 

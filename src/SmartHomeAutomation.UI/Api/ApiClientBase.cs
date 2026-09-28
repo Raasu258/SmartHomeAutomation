@@ -1,0 +1,101 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SmartHomeAutomation.UI.Api;
+
+// Gemeinsame HTTP-Logik: JSON wie in der API, Fehler als ApiException mit lesbarer Meldung aus ProblemDetails.
+public abstract class ApiClientBase(IHttpClientFactory factory)
+{
+    public const string HttpClientName = "SmartHomeApi";
+
+    // Gleiche Einstellungen wie die API: camelCase und Enums als Text.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    protected async Task GetAsync(string url, CancellationToken ct)
+    {
+        using var _ = await SendAsync(http => http.GetAsync(url, ct));
+    }
+
+    protected async Task<T> GetAsync<T>(string url, CancellationToken ct)
+    {
+        using var response = await SendAsync(http => http.GetAsync(url, ct));
+        return await ReadAsync<T>(response, ct);
+    }
+
+    // Für GET /{id}: 404 ist hier kein Fehler, sondern "gibt es nicht".
+    protected async Task<T?> FindAsync<T>(string url, CancellationToken ct) where T : class
+    {
+        using var response = await SendAsync(http => http.GetAsync(url, ct), allowNotFound: true);
+        return response.StatusCode == HttpStatusCode.NotFound ? null : await ReadAsync<T>(response, ct);
+    }
+
+    protected async Task<T> PostAsync<T>(string url, object body, CancellationToken ct)
+    {
+        using var response = await SendAsync(http => http.PostAsJsonAsync(url, body, Json, ct));
+        return await ReadAsync<T>(response, ct);
+    }
+
+    protected async Task PostAsync(string url, CancellationToken ct)
+    {
+        using var _ = await SendAsync(http => http.PostAsync(url, content: null, ct));
+    }
+
+    protected async Task<T> PutAsync<T>(string url, object body, CancellationToken ct)
+    {
+        using var response = await SendAsync(http => http.PutAsJsonAsync(url, body, Json, ct));
+        return await ReadAsync<T>(response, ct);
+    }
+
+    protected async Task DeleteAsync(string url, CancellationToken ct)
+    {
+        using var _ = await SendAsync(http => http.DeleteAsync(url, ct));
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(
+        Func<HttpClient, Task<HttpResponseMessage>> send, bool allowNotFound = false)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            // Pro Aufruf neu holen: Die Factory liest dabei die aktuelle Server-Adresse (siehe UiServiceCollectionExtensions).
+            response = await send(factory.CreateClient(HttpClientName));
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new ApiException($"Server nicht erreichbar ({ex.Message}).", statusCode: 0);
+        }
+
+        if (response.IsSuccessStatusCode || (allowNotFound && response.StatusCode == HttpStatusCode.NotFound))
+            return response;
+
+        using (response)
+        {
+            var problem = await TryReadProblemAsync(response);
+            var message = problem?.Detail ?? problem?.Title ?? $"Fehler {(int)response.StatusCode} ({response.ReasonPhrase}).";
+            throw new ApiException(message, (int)response.StatusCode);
+        }
+    }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) =>
+        await response.Content.ReadFromJsonAsync<T>(Json, ct)
+        ?? throw new ApiException("Leere Antwort vom Server.", (int)response.StatusCode);
+
+    private static async Task<ProblemBody?> TryReadProblemAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<ProblemBody>(Json);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            return null;  // kein JSON, z. B. HTML-Fehlerseite eines Proxys
+        }
+    }
+
+    private sealed record ProblemBody(string? Title, string? Detail);
+}

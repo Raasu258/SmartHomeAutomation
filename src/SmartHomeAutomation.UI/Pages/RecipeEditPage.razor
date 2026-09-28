@@ -1,0 +1,319 @@
+@page "/recipes/new"
+@page "/recipes/{Id:guid}/edit"
+@inject RecipesApi RecipesApi
+@inject ProductsApi ProductsApi
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@Title</PageTitle>
+
+<PageHeader Title="@Title" BackHref="@(IsNew ? "recipes" : $"recipes/{Id}")">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                   OnClick="SaveAsync" Disabled="@(_saving || _loading || _error is not null)">Speichern</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudStack Spacing="4">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="8">
+                    <MudTextField @bind-Value="_name" Label="Name" MaxLength="200" />
+                </MudItem>
+                <MudItem xs="6" sm="4">
+                    <MudNumericField T="int" @bind-Value="_servings" Label="Portionen" Min="1" />
+                </MudItem>
+                @if (IsNew)
+                {
+                    <MudItem xs="6" sm="4">
+                        <MudTextField @bind-Value="_creator" Label="Ersteller" MaxLength="100" />
+                    </MudItem>
+                }
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_description" Label="Beschreibung" Lines="2" MaxLength="500" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Zutaten</MudText>
+            @foreach (var row in _ingredients)
+            {
+                <MudGrid Spacing="1" Class="mb-2" @key="row">
+                    <MudItem xs="12" sm="5">
+                        <MudSelect T="ProductDto" Value="row.Product" ValueChanged="p => OnProductChanged(row, p)"
+                                   Label="Lebensmittel" ToStringFunc="p => p?.Name ?? string.Empty">
+                            @foreach (var product in SelectableProducts(row))
+                            {
+                                <MudSelectItem T="ProductDto" Value="product">@product.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="4" sm="2">
+                        <MudNumericField T="decimal" @bind-Value="row.Amount" Label="Menge" Min="0" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="4" sm="2">
+                        <MudSelect T="MeasuringUnit" @bind-Value="row.Unit" Label="Einheit" ToStringFunc="u => u.ToLabel()">
+                            @foreach (var unit in Enum.GetValues<MeasuringUnit>())
+                            {
+                                <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="3" sm="2">
+                        <MudTextField @bind-Value="row.Note" Label="Notiz" />
+                    </MudItem>
+                    <MudItem xs="1" Class="d-flex align-center">
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => RemoveIngredient(row)"
+                                       aria-label="Zutat entfernen" />
+                    </MudItem>
+                </MudGrid>
+            }
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _ingredients.Add(new IngredientRow())">Zutat</MudButton>
+        </MudPaper>
+
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Schritte</MudText>
+            @for (var i = 0; i < _steps.Count; i++)
+            {
+                var step = _steps[i];
+                var number = i + 1;
+                <MudPaper Outlined="true" Class="pa-3 mb-3" @key="step">
+                    <MudGrid Spacing="1">
+                        <MudItem xs="12" sm="8">
+                            <MudTextField @bind-Value="step.Name" Label="@($"Schritt {number}")" MaxLength="200" />
+                        </MudItem>
+                        <MudItem xs="9" sm="3">
+                            <MudNumericField T="int" @bind-Value="step.Minutes" Label="Minuten" Min="0" />
+                        </MudItem>
+                        <MudItem xs="3" sm="1" Class="d-flex align-center">
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="() => _steps.Remove(step)"
+                                           aria-label="Schritt entfernen" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="step.Description" Label="Beschreibung" Lines="2" MaxLength="1000" />
+                        </MudItem>
+                    </MudGrid>
+
+                    @* Welche Zutaten (und wie viel davon) in diesem Schritt verbraucht werden *@
+                    @foreach (var usage in step.Usages)
+                    {
+                        <MudGrid Spacing="1" @key="usage">
+                            <MudItem xs="7" sm="6">
+                                <MudSelect T="IngredientRow" @bind-Value="usage.Ingredient" Label="verwendet"
+                                           ToStringFunc="r => r?.Product?.Name ?? string.Empty">
+                                    @foreach (var ingredient in _ingredients.Where(r => r.Product is not null))
+                                    {
+                                        <MudSelectItem T="IngredientRow" Value="ingredient">@ingredient.Product!.Name</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="4" sm="3">
+                                <MudNumericField T="decimal" @bind-Value="usage.Amount" Label="@(usage.Ingredient?.Unit.ToLabel() ?? "Menge")"
+                                                 Min="0" HideSpinButtons="true" />
+                            </MudItem>
+                            <MudItem xs="1" Class="d-flex align-center">
+                                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => step.Usages.Remove(usage)"
+                                               aria-label="Entfernen" />
+                            </MudItem>
+                        </MudGrid>
+                    }
+                    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="() => step.Usages.Add(new UsageRow())"
+                               Disabled="!_ingredients.Any(r => r.Product is not null)">Zutat verwenden</MudButton>
+                </MudPaper>
+            }
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _steps.Add(new StepRow())">Schritt</MudButton>
+        </MudPaper>
+    </MudStack>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool IsNew => Id is null;
+    private string Title => IsNew ? "Neues Rezept" : "Rezept bearbeiten";
+
+    private IReadOnlyList<ProductDto> _foods = [];
+    private string? _name;
+    private string? _description;
+    private int _servings = 2;
+    private string? _creator;
+    private List<IngredientRow> _ingredients = [];
+    private List<StepRow> _steps = [];
+
+    private bool _loading = true;
+    private bool _saving;
+    private string? _error;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            // Archivierte mitladen, damit bestehende Zutaten angezeigt werden können (siehe SelectableProducts).
+            _foods = await ProductsApi.GetAllAsync(foodOnly: true, includeArchived: true);
+
+            if (IsNew)
+            {
+                _ingredients = [new IngredientRow()];
+                _steps = [new StepRow()];
+            }
+            else if (await RecipesApi.GetByIdAsync(Id!.Value) is { } recipe)
+            {
+                FillFrom(recipe);
+            }
+            else
+            {
+                _error = "Dieses Rezept gibt es nicht (mehr).";
+            }
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void FillFrom(RecipeDto recipe)
+    {
+        _name = recipe.Name;
+        _description = recipe.Description;
+        _servings = recipe.Servings;
+
+        var foodsById = _foods.ToDictionary(p => p.Id);
+        var rowsByIngredientId = new Dictionary<Guid, IngredientRow>();
+        _ingredients = recipe.Ingredients.Select(i =>
+        {
+            var row = new IngredientRow
+            {
+                Product = foodsById.GetValueOrDefault(i.ProductId),
+                Amount = i.Amount,
+                Unit = i.Unit,
+                Note = i.Note
+            };
+            rowsByIngredientId[i.Id] = row;
+            return row;
+        }).ToList();
+
+        _steps = recipe.Steps.Select(s => new StepRow
+        {
+            Name = s.Name,
+            Description = s.Description,
+            Minutes = (int)Math.Round(s.Duration.TotalMinutes),
+            Usages = s.UsedIngredients
+                .Select(u => new UsageRow { Ingredient = rowsByIngredientId.GetValueOrDefault(u.IngredientId), Amount = u.Amount })
+                .ToList()
+        }).ToList();
+    }
+
+    // Archivierte Produkte nur anbieten, wenn sie in dieser Zeile schon ausgewählt sind.
+    private IEnumerable<ProductDto> SelectableProducts(IngredientRow row) =>
+        _foods.Where(p => !p.IsArchived || p.Id == row.Product?.Id);
+
+    private void OnProductChanged(IngredientRow row, ProductDto? product)
+    {
+        row.Product = product;
+        if (product is not null)
+            row.Unit = product.DefaultUnit;  // Standard-Einheit des Produkts vorschlagen
+    }
+
+    private void RemoveIngredient(IngredientRow row)
+    {
+        _ingredients.Remove(row);
+        foreach (var step in _steps)
+            step.Usages.RemoveAll(u => u.Ingredient == row);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            Snackbar.Add("Bitte einen Namen eingeben.", Severity.Warning);
+            return;
+        }
+        if (IsNew && string.IsNullOrWhiteSpace(_creator))
+        {
+            Snackbar.Add("Bitte einen Ersteller eingeben.", Severity.Warning);
+            return;
+        }
+
+        var ingredientRows = _ingredients.Where(r => r.Product is not null).ToList();
+        var ingredients = ingredientRows
+            .Select(r => new IngredientInput(r.Product!.Id, r.Amount, r.Unit, NullIfEmpty(r.Note)))
+            .ToList();
+
+        // Die API erwartet die Position in der Zutatenliste, keine Id (neue Zutaten haben noch keine).
+        var steps = _steps
+            .Where(s => !string.IsNullOrWhiteSpace(s.Name))
+            .Select(s => new CookingStepInput(
+                s.Name!,
+                NullIfEmpty(s.Description),
+                TimeSpan.FromMinutes(s.Minutes),
+                s.Usages
+                    .Where(u => u.Ingredient is not null && ingredientRows.Contains(u.Ingredient))
+                    .Select(u => new StepIngredientInput(ingredientRows.IndexOf(u.Ingredient!), u.Amount))
+                    .ToList()))
+            .ToList();
+
+        _saving = true;
+        try
+        {
+            var description = NullIfEmpty(_description);
+            var saved = IsNew
+                ? await RecipesApi.CreateAsync(new CreateRecipeRequest(_name, description, _servings, _creator!, ingredients, steps))
+                : await RecipesApi.UpdateAsync(Id!.Value, new UpdateRecipeRequest(_name, description, _servings, ingredients, steps));
+
+            Snackbar.Add("Rezept gespeichert.", Severity.Success);
+            Navigation.NavigateTo($"recipes/{saved.Id}");
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static string? NullIfEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+    // Formular-Zeilen: veränderbar, im Gegensatz zu den DTO-Records.
+    private sealed class IngredientRow
+    {
+        public ProductDto? Product { get; set; }
+        public decimal Amount { get; set; } = 1;
+        public MeasuringUnit Unit { get; set; } = MeasuringUnit.Gram;
+        public string? Note { get; set; }
+    }
+
+    private sealed class StepRow
+    {
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+        public int Minutes { get; set; } = 5;
+        public List<UsageRow> Usages { get; set; } = [];
+    }
+
+    private sealed class UsageRow
+    {
+        public IngredientRow? Ingredient { get; set; }
+        public decimal Amount { get; set; }
+    }
+}

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Alle Seiten, Komponenten und API-Clients. Wird 1:1 von Web (Browser) und Mobile (Android) genutzt.
+       Plattformspezifisches (z. B. wo die Server-Adresse gespeichert wird) kommt über Interfaces von den Hosts. -->
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartHomeAutomation.Inventory.Contracts\SmartHomeAutomation.Inventory.Contracts.csproj" />
+    <ProjectReference Include="..\SmartHomeAutomation.Kitchen.Contracts\SmartHomeAutomation.Kitchen.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

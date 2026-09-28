@@ -1,0 +1,75 @@
+@page "/settings"
+@inject IServerSettings ServerSettings
+@inject ServerApi ServerApi
+@inject ISnackbar Snackbar
+
+<PageTitle>Einstellungen</PageTitle>
+
+<PageHeader Title="Einstellungen" />
+
+<MudPaper Outlined="true" Class="pa-4">
+    <MudText Typo="Typo.h6" Class="mb-2">Server</MudText>
+
+    @if (ServerSettings.IsEditable)
+    {
+        <MudTextField @bind-Value="_address" Label="Adresse der API" Placeholder="http://192.168.178.20:8080"
+                      HelperText="Emulator: http://10.0.2.2:8080 · Handy im WLAN: IP des Rechners, auf dem Docker läuft"
+                      InputType="InputType.Url" />
+    }
+    else
+    {
+        <MudText>@ServerSettings.BaseAddress</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Im Browser wird immer der Server genutzt, von dem die Seite kommt.</MudText>
+    }
+
+    <MudStack Row="true" Spacing="2" Class="mt-4">
+        <MudButton Variant="Variant.Outlined" OnClick="TestAsync" Disabled="_testing">Verbindung testen</MudButton>
+        @if (ServerSettings.IsEditable)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => TrySave()">Speichern</MudButton>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    private string? _address;
+    private bool _testing;
+
+    protected override void OnInitialized() => _address = ServerSettings.BaseAddress.ToString();
+
+    private bool TrySave()
+    {
+        if (!ServerAddress.TryParse(_address, out var address))
+        {
+            Snackbar.Add("Ungültige Adresse. Beispiel: http://192.168.178.20:8080", Severity.Error);
+            return false;
+        }
+
+        ServerSettings.Change(address);
+        _address = address.ToString();
+        Snackbar.Add("Gespeichert.", Severity.Success);
+        return true;
+    }
+
+    // Testet die eingegebene Adresse, nicht nur die gespeicherte: erst speichern, dann pingen.
+    private async Task TestAsync()
+    {
+        if (ServerSettings.IsEditable && !TrySave())
+            return;
+
+        _testing = true;
+        try
+        {
+            await ServerApi.PingAsync();
+            Snackbar.Add("Verbindung klappt.", Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _testing = false;
+        }
+    }
+}

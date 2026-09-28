@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
-using SmartHomeAutomation.Inventory.Application.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Inventory.Application.Mappings;
 using SmartHomeAutomation.Inventory.Data;
 using SmartHomeAutomation.Inventory.Domain.Entities;

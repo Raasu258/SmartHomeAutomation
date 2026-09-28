@@ -1,0 +1,15 @@
+@* Überschrift links, Aktionen (Buttons) rechts. Bricht auf schmalen Bildschirmen um. *@
+<div class="d-flex flex-wrap align-center gap-2 mb-4">
+    @if (BackHref is not null)
+    {
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="@BackHref" Edge="Edge.Start" aria-label="Zurück" />
+    }
+    <MudText Typo="Typo.h5" Style="flex: 1 1 auto;">@Title</MudText>
+    @Actions
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

@@ -1,0 +1,147 @@
+@page "/products"
+@inject ProductsApi ProductsApi
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Produkte</PageTitle>
+
+<PageHeader Title="Produkte">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="() => OpenDialogAsync(null)">Neu</MudButton>
+    </Actions>
+</PageHeader>
+
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="4" Class="mb-3">
+    <MudTextField @bind-Value="_search" Placeholder="Suchen…" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 220px; flex: 1;" />
+    <MudSwitch T="bool" Value="_foodOnly" ValueChanged="OnFoodOnlyChanged" Color="Color.Primary" Label="Nur Lebensmittel" />
+    <MudSwitch T="bool" Value="_includeArchived" ValueChanged="OnIncludeArchivedChanged" Label="Archivierte" />
+</MudStack>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else
+{
+    @* Breakpoint.Sm: Auf dem Handy wird jede Zeile zu einer "Karte" mit Label: Wert *@
+    <MudTable T="ProductDto" Items="Filtered" Loading="_loading" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm"
+              Elevation="0" Outlined="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Kategorie</MudTh>
+            <MudTh>Ernährung / Allergene</MudTh>
+            <MudTh>Einheit</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">
+                <MudText Typo="Typo.body1" Style="@(context.IsArchived ? "text-decoration: line-through;" : null)">@context.Name</MudText>
+                @if (context.Barcode is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@context.Barcode</MudText>
+                }
+            </MudTd>
+            <MudTd DataLabel="Kategorie">@(context.Food?.Category.ToLabel() ?? "kein Lebensmittel")</MudTd>
+            <MudTd DataLabel="Ernährung">
+                <DietChips Diet="context.Food?.Diet" Allergens="context.Food?.Allergens" />
+            </MudTd>
+            <MudTd DataLabel="Einheit">@context.DefaultUnit.ToLabel()</MudTd>
+            <MudTd Style="text-align: right; white-space: nowrap;">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                               OnClick="() => OpenDialogAsync(context)" />
+                @if (context.IsArchived)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Unarchive" Size="Size.Small" aria-label="Wiederherstellen"
+                                   OnClick="() => SetArchivedAsync(context, false)" />
+                }
+                else
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Archive" Size="Size.Small" aria-label="Archivieren"
+                                   OnClick="() => SetArchivedAsync(context, true)" />
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText Color="Color.Secondary">Keine Produkte gefunden.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    private IReadOnlyList<ProductDto> _products = [];
+    private bool _loading = true;
+    private string? _error;
+    private string? _search;
+    private bool _foodOnly;
+    private bool _includeArchived;
+
+    // Suche lokal: Die Liste ist klein, ein Request pro Tastendruck lohnt nicht.
+    private IEnumerable<ProductDto> Filtered => string.IsNullOrWhiteSpace(_search)
+        ? _products
+        : _products.Where(p => p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                               || (p.Barcode?.Contains(_search) ?? false));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _products = await ProductsApi.GetAllAsync(_foodOnly, _includeArchived);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnFoodOnlyChanged(bool value)
+    {
+        _foodOnly = value;
+        return LoadAsync();
+    }
+
+    private Task OnIncludeArchivedChanged(bool value)
+    {
+        _includeArchived = value;
+        return LoadAsync();
+    }
+
+    private async Task OpenDialogAsync(ProductDto? product)
+    {
+        var parameters = new DialogParameters<ProductDialog> { { d => d.Product, product } };
+        var dialog = await DialogService.ShowAsync<ProductDialog>(
+            product is null ? "Neues Produkt" : "Produkt bearbeiten", parameters, Dialogs.Options);
+
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task SetArchivedAsync(ProductDto product, bool archive)
+    {
+        try
+        {
+            if (archive)
+                await ProductsApi.ArchiveAsync(product.Id);
+            else
+                await ProductsApi.RestoreAsync(product.Id);
+
+            Snackbar.Add(archive ? $"'{product.Name}' archiviert." : $"'{product.Name}' wiederhergestellt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

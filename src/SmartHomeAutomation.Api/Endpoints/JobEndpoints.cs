@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
-using SmartHomeAutomation.Kitchen.Application.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 
 namespace SmartHomeAutomation.Api.Endpoints;
 

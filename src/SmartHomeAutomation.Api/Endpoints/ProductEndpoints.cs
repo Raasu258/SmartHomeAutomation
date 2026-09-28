@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using SmartHomeAutomation.Inventory.Application.Contracts;
-using SmartHomeAutomation.Inventory.Application.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts.Products;
 
 namespace SmartHomeAutomation.Api.Endpoints;
 

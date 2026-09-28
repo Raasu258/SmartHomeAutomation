@@ -1,6 +1,6 @@
-using SmartHomeAutomation.Inventory.Application.Contracts.Products;
-using SmartHomeAutomation.Inventory.Domain.Helper;
-using SmartHomeAutomation.Kitchen.Application.Contracts.Recipes;
+using SmartHomeAutomation.Inventory.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Application.Mappings;

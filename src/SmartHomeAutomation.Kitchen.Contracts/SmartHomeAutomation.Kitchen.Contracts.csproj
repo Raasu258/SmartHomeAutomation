@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Nur DTOs, keine Abhängigkeiten außer den Inventory-Contracts (Einheiten, Allergene, DietType). -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartHomeAutomation.Inventory.Contracts\SmartHomeAutomation.Inventory.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

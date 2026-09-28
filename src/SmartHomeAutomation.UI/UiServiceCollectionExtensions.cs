@@ -1,0 +1,27 @@
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor.Services;
+using SmartHomeAutomation.UI.Api;
+using SmartHomeAutomation.UI.Settings;
+
+namespace SmartHomeAutomation.UI;
+
+public static class UiServiceCollectionExtensions
+{
+    // Einziger Einstiegspunkt für die Hosts (Web und Mobile). Sie liefern nur die plattformspezifischen Teile.
+    public static IServiceCollection AddSmartHomeUi(this IServiceCollection services, IServerSettings serverSettings)
+    {
+        services.AddSingleton(serverSettings);
+        services.AddMudServices();
+
+        // Der Delegate läuft bei jedem CreateClient: Eine geänderte Server-Adresse gilt sofort, ohne App-Neustart.
+        services.AddHttpClient(ApiClientBase.HttpClientName, (sp, http) =>
+            http.BaseAddress = sp.GetRequiredService<IServerSettings>().BaseAddress);
+
+        services.AddScoped<ProductsApi>();
+        services.AddScoped<RecipesApi>();
+        services.AddScoped<JobsApi>();
+        services.AddScoped<ServerApi>();
+
+        return services;
+    }
+}

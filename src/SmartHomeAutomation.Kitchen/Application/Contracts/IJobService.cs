@@ -1,4 +1,4 @@
-using SmartHomeAutomation.Kitchen.Application.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 
 namespace SmartHomeAutomation.Kitchen.Application.Contracts;
 

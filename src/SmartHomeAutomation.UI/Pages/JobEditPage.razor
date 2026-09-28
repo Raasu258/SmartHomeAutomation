@@ -1,0 +1,178 @@
+@page "/jobs/new"
+@page "/jobs/{Id:guid}/edit"
+@inject JobsApi JobsApi
+@inject RecipesApi RecipesApi
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@Title</PageTitle>
+
+<PageHeader Title="@Title" BackHref="@(IsNew ? "jobs" : $"jobs/{Id}")">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                   OnClick="SaveAsync" Disabled="@(_saving || _loading || _error is not null)">Speichern</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudStack Spacing="4">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudGrid Spacing="2">
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_name" Label="Name" MaxLength="200" />
+                </MudItem>
+                <MudItem xs="7" sm="4">
+                    <MudDatePicker @bind-Date="_date" Label="Datum" DateFormat="dd.MM.yyyy" />
+                </MudItem>
+                <MudItem xs="5" sm="3">
+                    <MudTimePicker @bind-Time="_time" Label="Uhrzeit" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_description" Label="Beschreibung" Lines="2" MaxLength="500" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Rezepte</MudText>
+            @foreach (var row in _items)
+            {
+                <MudGrid Spacing="1" Class="mb-2" @key="row">
+                    <MudItem xs="7" sm="8">
+                        <MudSelect T="RecipeSummaryDto" @bind-Value="row.Recipe" Label="Rezept"
+                                   ToStringFunc="r => r?.Name ?? string.Empty">
+                            @foreach (var recipe in _recipes)
+                            {
+                                <MudSelectItem T="RecipeSummaryDto" Value="recipe">@recipe.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="4" sm="3">
+                        <MudNumericField T="int" @bind-Value="row.Servings" Label="Portionen" Min="1" />
+                    </MudItem>
+                    <MudItem xs="1" Class="d-flex align-center">
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => _items.Remove(row)"
+                                       aria-label="Entfernen" />
+                    </MudItem>
+                </MudGrid>
+            }
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _items.Add(new ItemRow())"
+                       Disabled="_recipes.Count == 0">Rezept</MudButton>
+            @if (_recipes.Count == 0)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Lege zuerst ein Rezept an.</MudText>
+            }
+        </MudPaper>
+    </MudStack>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool IsNew => Id is null;
+    private string Title => IsNew ? "Neuer Job" : "Job bearbeiten";
+
+    private IReadOnlyList<RecipeSummaryDto> _recipes = [];
+    private string? _name;
+    private string? _description;
+    private DateTime? _date = DateTime.Today;
+    private TimeSpan? _time = new(18, 0, 0);
+    private List<ItemRow> _items = [];
+
+    private bool _loading = true;
+    private bool _saving;
+    private string? _error;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _recipes = await RecipesApi.GetAllAsync();
+
+            if (IsNew)
+            {
+                _items = [new ItemRow()];
+            }
+            else if (await JobsApi.GetByIdAsync(Id!.Value) is { } job)
+            {
+                var recipesById = _recipes.ToDictionary(r => r.Id);
+                var local = job.DueDate.ToLocalTime();
+                _name = job.Name;
+                _description = job.Description;
+                _date = local.Date;
+                _time = local.TimeOfDay;
+                _items = job.Items
+                    .Select(i => new ItemRow { Recipe = recipesById.GetValueOrDefault(i.RecipeId), Servings = i.Servings })
+                    .ToList();
+            }
+            else
+            {
+                _error = "Diesen Job gibt es nicht (mehr).";
+            }
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name) || _date is null || _time is null)
+        {
+            Snackbar.Add("Bitte Name, Datum und Uhrzeit angeben.", Severity.Warning);
+            return;
+        }
+
+        // Lokale Zeit des Geräts inklusive Zeitzonen-Offset schicken, die API rechnet in UTC um.
+        var local = DateTime.SpecifyKind(_date.Value.Date + _time.Value, DateTimeKind.Local);
+        var dueDate = new DateTimeOffset(local);
+        var description = string.IsNullOrWhiteSpace(_description) ? null : _description;
+        var items = _items
+            .Where(r => r.Recipe is not null)
+            .Select(r => new JobItemInput(r.Recipe!.Id, r.Servings))
+            .ToList();
+
+        _saving = true;
+        try
+        {
+            var saved = IsNew
+                ? await JobsApi.CreateAsync(new CreateJobRequest(_name, description, dueDate, items))
+                : await JobsApi.UpdateAsync(Id!.Value, new UpdateJobRequest(_name, description, dueDate, items));
+
+            Snackbar.Add("Job gespeichert.", Severity.Success);
+            Navigation.NavigateTo($"jobs/{saved.Id}");
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private sealed class ItemRow
+    {
+        public RecipeSummaryDto? Recipe { get; set; }
+        public int Servings { get; set; } = 2;
+    }
+}

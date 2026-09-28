@@ -1,0 +1,21 @@
+@* Ernährungsform + Allergene als Chips. Wird bei Produkten und Rezepten genutzt. *@
+@if (Diet is { } diet)
+{
+    <MudChip T="string" Size="Size.Small" Color="DietColor(diet)" Variant="Variant.Text">@diet.ToLabel()</MudChip>
+}
+@foreach (var allergen in Allergens ?? [])
+{
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@allergen.ToLabel()</MudChip>
+}
+
+@code {
+    [Parameter] public DietType? Diet { get; set; }
+    [Parameter] public IReadOnlyList<Allergen>? Allergens { get; set; }
+
+    private static Color DietColor(DietType diet) => diet switch
+    {
+        DietType.Vegan => Color.Success,
+        DietType.Vegetarian => Color.Info,
+        _ => Color.Default
+    };
+}

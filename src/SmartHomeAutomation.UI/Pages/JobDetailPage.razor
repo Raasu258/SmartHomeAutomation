@@ -1,0 +1,102 @@
+@page "/jobs/{Id:guid}"
+@inject JobsApi JobsApi
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@(_job?.Name ?? "Job")</PageTitle>
+
+@if (_error is not null)
+{
+    <PageHeader Title="Job" BackHref="jobs" />
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_job is null)
+{
+    <PageHeader Title="Job" BackHref="jobs" />
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudText>Diesen Job gibt es nicht (mehr).</MudText>
+    }
+}
+else
+{
+    <PageHeader Title="@_job.Name" BackHref="jobs">
+        <Actions>
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"jobs/{Id}/edit")" aria-label="Bearbeiten" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="Löschen" />
+        </Actions>
+    </PageHeader>
+
+    <div class="mb-3">
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Event">@_job.DueDate.ToLocalLabel()</MudChip>
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer">ca. @_job.EstimatedDuration.ToLabel()</MudChip>
+    </div>
+
+    @if (_job.Description is not null)
+    {
+        <MudText Class="mb-4">@_job.Description</MudText>
+    }
+
+    <MudPaper Outlined="true">
+        <MudList T="JobItemDto">
+            @foreach (var item in _job.Items)
+            {
+                <MudListItem T="JobItemDto" Href="@($"recipes/{item.RecipeId}")" Icon="@Icons.Material.Filled.MenuBook"
+                             Text="@item.RecipeName"
+                             SecondaryText="@($"{item.Servings} Portionen · {item.CookingTime.ToLabel()}")" />
+            }
+        </MudList>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private JobDto? _job;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _job = await JobsApi.GetByIdAsync(Id);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Job löschen?", $"'{_job!.Name}' wird gelöscht. Die Rezepte bleiben erhalten.", yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await JobsApi.DeleteAsync(Id);
+            Snackbar.Add("Job gelöscht.", Severity.Success);
+            Navigation.NavigateTo("jobs");
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

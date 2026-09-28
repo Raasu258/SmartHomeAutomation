@@ -12,4 +12,9 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Öffentliche DTOs/Enums liegen in einem eigenen Projekt, damit Frontends sie ohne EF nutzen können. -->
+    <ProjectReference Include="..\SmartHomeAutomation.Inventory.Contracts\SmartHomeAutomation.Inventory.Contracts.csproj" />
+  </ItemGroup>
+
 </Project>

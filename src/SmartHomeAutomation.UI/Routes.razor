@@ -1,0 +1,7 @@
+@* Wird von beiden Hosts als Root-Komponente eingebunden (Web: #app in index.html, Mobile: BlazorWebView). *@
+<Router AppAssembly="typeof(Routes).Assembly" NotFoundPage="typeof(Pages.NotFoundPage)">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

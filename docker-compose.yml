@@ -25,10 +25,20 @@ services:
       # Host ist der Service-Name "postgres", nicht localhost: Im Container ist localhost der Container selbst.
       ConnectionStrings__SmartHome: "Host=postgres;Port=5432;Database=smarthome;Username=postgres;Password=devpassword"
     ports:
+      # Direkt erreichbar für Scalar (/scalar) und für die Android-App, die ohne nginx mit der API spricht.
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy   # erst starten, wenn Postgres wirklich Verbindungen annimmt
+
+  web:
+    build:
+      context: .
+      dockerfile: src/SmartHomeAutomation.Web/Dockerfile
+    ports:
+      - "8081:8080"   # Browser: http://localhost:8081
+    depends_on:
+      - api
 
 volumes:
   pgdata:

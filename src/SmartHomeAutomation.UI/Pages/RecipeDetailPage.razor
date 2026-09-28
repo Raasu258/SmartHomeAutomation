@@ -1,0 +1,138 @@
+@page "/recipes/{Id:guid}"
+@inject RecipesApi RecipesApi
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@(_recipe?.Name ?? "Rezept")</PageTitle>
+
+@if (_error is not null)
+{
+    <PageHeader Title="Rezept" BackHref="recipes" />
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_recipe is null)
+{
+    <PageHeader Title="Rezept" BackHref="recipes" />
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudText>Dieses Rezept gibt es nicht (mehr).</MudText>
+    }
+}
+else
+{
+    <PageHeader Title="@_recipe.Name" BackHref="recipes">
+        <Actions>
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"recipes/{Id}/edit")" aria-label="Bearbeiten" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="Löschen" />
+        </Actions>
+    </PageHeader>
+
+    <div class="mb-3">
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.People">@_recipe.Servings Portionen</MudChip>
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer">@_recipe.CookingTime.ToLabel()</MudChip>
+        <DietChips Diet="_recipe.Diet" Allergens="_recipe.Allergens" />
+    </div>
+
+    @if (_recipe.Description is not null)
+    {
+        <MudText Class="mb-4">@_recipe.Description</MudText>
+    }
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="5">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-2">Zutaten</MudText>
+                @foreach (var ingredient in _recipe.Ingredients)
+                {
+                    <div class="d-flex gap-3 py-1">
+                        <MudText Style="min-width: 80px; text-align: right;"><b>@ingredient.Amount.ToString("0.###") @ingredient.Unit.ToLabel()</b></MudText>
+                        <div>
+                            <MudText>@ingredient.ProductName</MudText>
+                            @if (ingredient.Note is not null)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@ingredient.Note</MudText>
+                            }
+                        </div>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="7">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-2">Schritte</MudText>
+                @foreach (var step in _recipe.Steps)
+                {
+                    <div class="d-flex gap-3 py-2">
+                        <MudAvatar Color="Color.Primary" Size="Size.Small">@step.Order</MudAvatar>
+                        <div style="flex: 1;">
+                            <MudText><b>@step.Name</b> · @step.Duration.ToLabel()</MudText>
+                            @if (step.Description is not null)
+                            {
+                                <MudText Typo="Typo.body2">@step.Description</MudText>
+                            }
+                            @foreach (var used in step.UsedIngredients)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                                    @used.Amount.ToString("0.###") @used.Unit.ToLabel() @used.ProductName
+                                </MudChip>
+                            }
+                        </div>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private RecipeDto? _recipe;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _recipe = await RecipesApi.GetByIdAsync(Id);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Rezept löschen?", $"'{_recipe!.Name}' wird endgültig gelöscht.", yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await RecipesApi.DeleteAsync(Id);
+            Snackbar.Add("Rezept gelöscht.", Severity.Success);
+            Navigation.NavigateTo("recipes");
+        }
+        catch (ApiException ex)
+        {
+            // z. B. 409: Rezept steckt noch in einem Job
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

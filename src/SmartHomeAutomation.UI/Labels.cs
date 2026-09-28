@@ -1,0 +1,70 @@
+using SmartHomeAutomation.Inventory.Contracts;
+
+namespace SmartHomeAutomation.UI;
+
+// Deutsche Anzeigetexte. Die API bleibt bei den englischen Enum-Namen.
+public static class Labels
+{
+    public static string ToLabel(this MeasuringUnit unit) => unit switch
+    {
+        MeasuringUnit.Gram => "g",
+        MeasuringUnit.Kilogram => "kg",
+        MeasuringUnit.Milliliter => "ml",
+        MeasuringUnit.Liter => "l",
+        MeasuringUnit.Piece => "Stück",
+        MeasuringUnit.Tablespoon => "EL",
+        MeasuringUnit.Teaspoon => "TL",
+        MeasuringUnit.Pinch => "Prise",
+        _ => unit.ToString()
+    };
+
+    public static string ToLabel(this FoodCategory category) => category switch
+    {
+        FoodCategory.Other => "Sonstiges",
+        FoodCategory.Vegetable => "Gemüse",
+        FoodCategory.Fruit => "Obst",
+        FoodCategory.Dairy => "Milchprodukte",
+        FoodCategory.Meat => "Fleisch",
+        FoodCategory.Fish => "Fisch",
+        FoodCategory.Grain => "Getreide",
+        FoodCategory.Spice => "Gewürze",
+        FoodCategory.Beverage => "Getränke",
+        _ => category.ToString()
+    };
+
+    public static string ToLabel(this DietType diet) => diet switch
+    {
+        DietType.Omnivore => "mit Fleisch",
+        DietType.Pescetarian => "pescetarisch",
+        DietType.Vegetarian => "vegetarisch",
+        DietType.Vegan => "vegan",
+        _ => diet.ToString()
+    };
+
+    public static string ToLabel(this Allergen allergen) => allergen switch
+    {
+        Allergen.Gluten => "Gluten",
+        Allergen.Crustaceans => "Krebstiere",
+        Allergen.Eggs => "Eier",
+        Allergen.Fish => "Fisch",
+        Allergen.Peanuts => "Erdnüsse",
+        Allergen.Soy => "Soja",
+        Allergen.Milk => "Milch",
+        Allergen.Nuts => "Schalenfrüchte",
+        Allergen.Celery => "Sellerie",
+        Allergen.Mustard => "Senf",
+        Allergen.Sesame => "Sesam",
+        Allergen.Sulphites => "Sulfite",
+        Allergen.Lupin => "Lupinen",
+        Allergen.Molluscs => "Weichtiere",
+        _ => allergen.ToString()
+    };
+
+    public static string ToLabel(this TimeSpan duration) =>
+        duration.TotalHours >= 1
+            ? $"{(int)duration.TotalHours} h {duration.Minutes} min"
+            : $"{(int)duration.TotalMinutes} min";
+
+    // Die API liefert UTC, angezeigt wird lokale Zeit des Geräts.
+    public static string ToLocalLabel(this DateTime utc) => utc.ToLocalTime().ToString("ddd, dd.MM.yyyy HH:mm");
+}

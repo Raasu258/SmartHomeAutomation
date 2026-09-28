@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
-using SmartHomeAutomation.Kitchen.Application.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;

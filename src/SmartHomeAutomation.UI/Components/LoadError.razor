@@ -1,0 +1,18 @@
+@* Einheitliche Fehleranzeige beim Laden. Auf dem Handy ist die häufigste Ursache eine falsche Server-Adresse. *@
+@inject IServerSettings ServerSettings
+
+<MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-2">
+    <MudText>@Message</MudText>
+    <MudStack Row="true" Spacing="2" Class="mt-2">
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="OnRetry">Erneut versuchen</MudButton>
+        @if (ServerSettings.IsEditable)
+        {
+            <MudButton Size="Size.Small" Href="settings">Server-Adresse prüfen</MudButton>
+        }
+    </MudStack>
+</MudAlert>
+
+@code {
+    [Parameter, EditorRequired] public string Message { get; set; } = "";
+    [Parameter] public EventCallback OnRetry { get; set; }
+}

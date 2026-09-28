@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Nur DTOs und Enums, keine Abhängigkeiten.
+       Wird von Api, Kitchen, Web und Mobile geteilt, ohne dass EF/Npgsql ins Frontend wandert. -->
+
+</Project>

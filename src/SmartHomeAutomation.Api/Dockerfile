@@ -10,6 +10,8 @@ COPY Directory.Build.props Directory.Packages.props ./
 COPY src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj             src/SmartHomeAutomation.Api/
 COPY src/SmartHomeAutomation.Kitchen/SmartHomeAutomation.Kitchen.csproj     src/SmartHomeAutomation.Kitchen/
 COPY src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj src/SmartHomeAutomation.Inventory/
+COPY src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj     src/SmartHomeAutomation.Kitchen.Contracts/
+COPY src/SmartHomeAutomation.Inventory.Contracts/SmartHomeAutomation.Inventory.Contracts.csproj src/SmartHomeAutomation.Inventory.Contracts/
 RUN dotnet restore src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj
 
 # Dann den eigentlichen Code.

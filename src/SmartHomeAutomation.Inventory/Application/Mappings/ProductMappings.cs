@@ -1,4 +1,4 @@
-using SmartHomeAutomation.Inventory.Application.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Inventory.Domain.Entities;
 
 namespace SmartHomeAutomation.Inventory.Application.Mappings;

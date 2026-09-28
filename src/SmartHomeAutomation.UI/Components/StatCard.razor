@@ -1,0 +1,18 @@
+<MudPaper Class="pa-4 clickable" Outlined="true" @onclick="@(() => Navigation.NavigateTo(Href))">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+        <MudIcon Icon="@Icon" Color="Color.Primary" Size="Size.Large" />
+        <div>
+            <MudText Typo="Typo.h5">@Value</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@Title</MudText>
+        </div>
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public int Value { get; set; }
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+}

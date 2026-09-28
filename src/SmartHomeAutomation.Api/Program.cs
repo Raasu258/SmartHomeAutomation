@@ -21,9 +21,17 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddOpenApi();
 
+// Nur nötig, wenn Web-Frontend und API unter verschiedenen Adressen laufen (z. B. "dotnet run" von beiden).
+// Im Docker-Setup leitet nginx /api weiter, dann ist es dieselbe Adresse. Die App (Android) braucht kein CORS:
+// CORS ist eine Browser-Regel, und die App ruft die API nativ auf.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseCors();
 
 if (app.Environment.IsDevelopment())
 {
@@ -37,6 +45,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
+
+// Für "Verbindung testen" in der App und für Docker-Healthchecks.
+app.MapGet("/api/health", () => TypedResults.Ok(new { status = "ok" })).WithTags("System");
 
 app.MapProductEndpoints();
 app.MapRecipeEndpoints();
