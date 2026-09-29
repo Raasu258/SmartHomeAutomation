@@ -1,0 +1,72 @@
+@page "/recipes"
+@inject RecipesApi RecipesApi
+
+<PageTitle>Rezepte</PageTitle>
+
+<PageHeader Title="Rezepte">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   Href="recipes/new">Neu</MudButton>
+    </Actions>
+</PageHeader>
+
+<MudTextField @bind-Value="_search" Placeholder="Suchen…" Adornment="Adornment.Start"
+              AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="mb-2" />
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (!Visible.Any())
+{
+    <MudText Color="Color.Secondary">@(_recipes.Count == 0 ? "Noch keine Rezepte." : "Nichts gefunden.")</MudText>
+}
+else
+{
+    <MudPaper Outlined="true">
+        <MudList T="RecipeSummaryDto">
+            @foreach (var recipe in Visible)
+            {
+                <MudListItem T="RecipeSummaryDto" Href="@($"recipes/{recipe.Id}")" Icon="@Icons.Material.Filled.MenuBook"
+                             Text="@recipe.Name"
+                             SecondaryText="@($"{recipe.Servings} Portionen · {recipe.CookingTime.ToLabel()}")" />
+            }
+        </MudList>
+    </MudPaper>
+}
+
+@code {
+    private IReadOnlyList<RecipeSummaryDto> _recipes = [];
+    private bool _loading = true;
+    private string? _error;
+    private string? _search;
+
+    // Die API liefert nach Name sortiert. Gefiltert wird im Browser, die Liste ist klein.
+    private IEnumerable<RecipeSummaryDto> Visible => string.IsNullOrWhiteSpace(_search)
+        ? _recipes
+        : _recipes.Where(r => r.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _recipes = await RecipesApi.GetAllAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

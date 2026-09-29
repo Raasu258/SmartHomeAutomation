@@ -12,6 +12,7 @@ COPY src/SmartHomeAutomation.Kitchen/SmartHomeAutomation.Kitchen.csproj     src/
 COPY src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj src/SmartHomeAutomation.Inventory/
 COPY src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj     src/SmartHomeAutomation.Kitchen.Contracts/
 COPY src/SmartHomeAutomation.Inventory.Contracts/SmartHomeAutomation.Inventory.Contracts.csproj src/SmartHomeAutomation.Inventory.Contracts/
+COPY src/SmartHomeAutomation.SharedKernel/SmartHomeAutomation.SharedKernel.csproj               src/SmartHomeAutomation.SharedKernel/
 RUN dotnet restore src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj
 
 # Dann den eigentlichen Code.

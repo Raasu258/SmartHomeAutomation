@@ -4,6 +4,7 @@ using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Inventory.Application.Mappings;
 using SmartHomeAutomation.Inventory.Data;
 using SmartHomeAutomation.Inventory.Domain.Entities;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Inventory.Application.Services;
 
@@ -97,9 +98,9 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
     private async Task EnsureUniqueAsync(Guid id, string name, string? barcode, CancellationToken ct)
     {
         if (await db.Products.AnyAsync(p => p.Id != id && p.Name == name, ct))
-            throw new InvalidOperationException($"Ein Produkt mit dem Namen '{name}' existiert bereits.");
+            throw new ConflictException($"Ein Produkt mit dem Namen '{name}' existiert bereits.");
 
         if (barcode is not null && await db.Products.AnyAsync(p => p.Id != id && p.Barcode == barcode, ct))
-            throw new InvalidOperationException($"Ein Produkt mit dem Barcode '{barcode}' existiert bereits.");
+            throw new ConflictException($"Ein Produkt mit dem Barcode '{barcode}' existiert bereits.");
     }
 }

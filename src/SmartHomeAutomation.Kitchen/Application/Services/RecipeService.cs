@@ -6,6 +6,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Services;
 
@@ -42,11 +43,11 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         var rows = await db.Recipes
             .AsNoTracking()
             .OrderBy(r => r.Name)
-            .Select(r => new { r.Id, r.Name, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
+            .Select(r => new { r.Id, r.Name, r.Servings, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
             .ToListAsync(ct);
 
         return rows
-            .Select(r => new RecipeSummaryDto(r.Id, r.Name, r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b)))
+            .Select(r => new RecipeSummaryDto(r.Id, r.Name, r.Servings, r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b)))
             .ToList();
     }
 
@@ -79,7 +80,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
     {
         // Die DB würde das per FK (Restrict) auch verhindern, aber mit einer unlesbaren DbUpdateException.
         if (await db.Jobs.AnyAsync(j => j.Items.Any(i => i.RecipeId == id), ct))
-            throw new InvalidOperationException($"Recipe {id} wird noch in mindestens einem Job verwendet.");
+            throw new ConflictException($"Recipe {id} wird noch in mindestens einem Job verwendet.");
 
         // Direktes DELETE ohne vorheriges Laden. Zutaten und Schritte löscht Postgres per ON DELETE CASCADE.
         var deleted = await db.Recipes.Where(r => r.Id == id).ExecuteDeleteAsync(ct);

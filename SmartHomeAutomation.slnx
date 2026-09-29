@@ -10,6 +10,7 @@
     <Project Path="src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj" />
     <Project Path="src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj" />
     <Project Path="src/SmartHomeAutomation.Kitchen/SmartHomeAutomation.Kitchen.csproj" />
+    <Project Path="src/SmartHomeAutomation.SharedKernel/SmartHomeAutomation.SharedKernel.csproj" />
     <Project Path="src/SmartHomeAutomation.UI/SmartHomeAutomation.UI.csproj" />
     <Project Path="src/SmartHomeAutomation.Web/SmartHomeAutomation.Web.csproj" />
   </Folder>

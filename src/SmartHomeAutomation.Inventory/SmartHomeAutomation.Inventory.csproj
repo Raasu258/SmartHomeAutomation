@@ -15,6 +15,7 @@
   <ItemGroup>
     <!-- Öffentliche DTOs/Enums liegen in einem eigenen Projekt, damit Frontends sie ohne EF nutzen können. -->
     <ProjectReference Include="..\SmartHomeAutomation.Inventory.Contracts\SmartHomeAutomation.Inventory.Contracts.csproj" />
+    <ProjectReference Include="..\SmartHomeAutomation.SharedKernel\SmartHomeAutomation.SharedKernel.csproj" />
   </ItemGroup>
 
 </Project>

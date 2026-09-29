@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Winzige Bausteine, die alle Module teilen (z. B. der Fehlervertrag). Keine Abhängigkeiten, keine Fachlogik. -->
+
+</Project>
