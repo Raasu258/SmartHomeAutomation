@@ -9,6 +9,7 @@ internal sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> op
 
     // Enthält Products und FoodProducts (TPH). Nur Lebensmittel: Products.OfType<FoodProduct>().
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

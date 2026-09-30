@@ -15,6 +15,7 @@ public static class InventoryModule
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", InventoryDbContext.Schema)));
 
         services.AddScoped<IProductCatalog, ProductCatalog>();
+        services.AddScoped<IStorageLocationService, StorageLocationService>();
 
         return services;
     }

@@ -68,6 +68,29 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StorageLocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("StorageLocations", "inventory");
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.FoodProduct", b =>
                 {
                     b.HasBaseType("SmartHomeAutomation.Inventory.Domain.Entities.Product");

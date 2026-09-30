@@ -50,6 +50,7 @@ app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
 app.MapGet("/api/health", () => TypedResults.Ok(new { status = "ok" })).WithTags("System");
 
 app.MapProductEndpoints();
+app.MapStorageLocationEndpoints();
 app.MapRecipeEndpoints();
 app.MapJobEndpoints();
 

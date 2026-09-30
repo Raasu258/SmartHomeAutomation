@@ -76,7 +76,8 @@ Dockerfiles kopieren nur benötigte csproj → nicht betroffen.
 - **`JobStatus`** (Pending → Running → Done/Cancelled): Enum + Übergänge per Switch-Expression in `Job`,
   ungültiger Übergang → `ConflictException`. Migration `AddJobStatus`, Endpunkte
   `POST /api/kitchen/jobs/{id}/start|complete|cancel`, Buttons in `JobDetailPage`. Guter erster Durchstich durch alle Schichten.
-- **`StockEntry` / Lagerorte** (Phase 4): Bestand pro Produkt mit Menge, Einheit, Kaufdatum, MHD; Seite „Vorrat“.
+- **Vorrat: Lagerorte, `StockEntry`, Verbrauchen, `ProductBarcode`, Standardkatalog** →
+  Plan und Aufteilung in [`plan/inventory_stock_guide.md`](plan/inventory_stock_guide.md).
 - **Verfügbarkeit** (Phase 5): `GET /api/kitchen/recipes/{id}/availability`, Anzeige auf der Rezeptdetailseite.
 
 ## 7. ⚪ Aufräumen / Später

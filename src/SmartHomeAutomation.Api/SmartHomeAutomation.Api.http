@@ -43,6 +43,34 @@ POST {{host}}/api/inventory/products/{{cheeseId}}/archive
 ###
 POST {{host}}/api/inventory/products/{{cheeseId}}/restore
 
+### ---------- Inventory: Lagerorte ----------
+
+### Lagerort anlegen (kind: Ambient | Fridge | Freezer)
+POST {{host}}/api/inventory/locations
+Content-Type: application/json
+
+{ "name": "Kühlschrank", "kind": "Fridge" }
+
+> {% client.global.set("locationId", response.body.id); %}
+
+### Alle Lagerorte
+GET {{host}}/api/inventory/locations
+
+### Lagerort ändern
+PUT {{host}}/api/inventory/locations/{{locationId}}
+Content-Type: application/json
+
+{ "name": "Kühlschrank Küche", "kind": "Fridge" }
+
+### Fehlerfall: doppelter Name → 409
+POST {{host}}/api/inventory/locations
+Content-Type: application/json
+
+{ "name": "Kühlschrank Küche", "kind": "Fridge" }
+
+### Lagerort löschen
+DELETE {{host}}/api/inventory/locations/{{locationId}}
+
 ### ---------- Kitchen: Rezepte ----------
 
 ### Rezept anlegen. ingredientIndex = Position in "ingredients" (0-basiert)
