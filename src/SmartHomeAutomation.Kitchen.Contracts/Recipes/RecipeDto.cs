@@ -12,5 +12,6 @@ public sealed record RecipeDto(
     TimeSpan CookingTime,
     DietType? Diet,
     IReadOnlyList<Allergen> Allergens,
+    bool HasUnknownProducts,
     IReadOnlyList<IngredientDto> Ingredients,
     IReadOnlyList<CookingStepDto> Steps);

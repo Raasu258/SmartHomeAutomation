@@ -18,22 +18,42 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("inventory")
+                .HasAnnotation("Npgsql:CollationDefinition:public.case_insensitive", "und-u-ks-level2,und-u-ks-level2,icu,False")
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.InventorySettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("StorageEnabled")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Settings", "inventory");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            StorageEnabled = true
+                        });
+                });
 
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Barcode")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DefaultStorageLocationId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("DefaultUnit")
                         .IsRequired()
@@ -46,7 +66,8 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .UseCollation("case_insensitive");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -55,8 +76,7 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Barcode")
-                        .IsUnique();
+                    b.HasIndex("DefaultStorageLocationId");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -66,6 +86,44 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.HasDiscriminator<string>("Type").HasValue("Product");
 
                     b.UseTphMappingStrategy();
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductBarcode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("PackageSize")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("StoreId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("StoreId");
+
+                    b.HasIndex("Code", "StoreId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Code", "StoreId"), false);
+
+                    b.ToTable("ProductBarcodes", "inventory");
                 });
 
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StorageLocation", b =>
@@ -81,7 +139,8 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .UseCollation("case_insensitive");
 
                     b.HasKey("Id");
 
@@ -89,6 +148,25 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("StorageLocations", "inventory");
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.Store", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .UseCollation("case_insensitive");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Stores", "inventory");
                 });
 
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.FoodProduct", b =>
@@ -110,6 +188,28 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.HasDiscriminator().HasValue("Food");
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.Product", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.StorageLocation", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultStorageLocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductBarcode", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

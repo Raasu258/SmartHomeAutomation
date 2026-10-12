@@ -1,0 +1,66 @@
+@inject StorageLocationsApi LocationsApi
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_name" Label="Name" Placeholder="z. B. Vorratsschrank Küche" MaxLength="50"
+                          AutoFocus="true" Immediate="true" />
+
+            @* Die Art bestimmt später, was hier sinnvoll gelagert werden kann (Tiefkühlware nur im Gefrierschrank). *@
+            <MudSelect T="StorageKind" @bind-Value="_kind" Label="Art" ToStringFunc="k => k.ToLabel()">
+                @foreach (var kind in Enum.GetValues<StorageKind>())
+                {
+                    <MudSelectItem T="StorageKind" Value="kind">@kind.ToLabel()</MudSelectItem>
+                }
+            </MudSelect>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">Speichern</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    // null = neuen Lagerort anlegen
+    [Parameter] public StorageLocationDto? Location { get; set; }
+
+    private string? _name;
+    private StorageKind _kind = StorageKind.Ambient;
+    private bool _saving;
+
+    protected override void OnParametersSet()
+    {
+        if (Location is null)
+            return;
+
+        _name = Location.Name;
+        _kind = Location.Kind;
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            var saved = Location is null
+                ? await LocationsApi.CreateAsync(new CreateStorageLocationRequest(_name!, _kind))
+                : await LocationsApi.UpdateAsync(Location.Id, new UpdateStorageLocationRequest(_name!, _kind));
+
+            Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

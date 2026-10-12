@@ -15,14 +15,13 @@ Content-Type: application/json
 
 > {% client.global.set("pastaId", response.body.id); %}
 
-### Zweites Lebensmittel (mit Barcode)
+### Zweites Lebensmittel (Barcodes kommen separat, siehe "Inventory: Barcodes")
 POST {{host}}/api/inventory/products
 Content-Type: application/json
 
 {
   "name": "Parmesan",
   "defaultUnit": "Gram",
-  "barcode": "4001234567890",
   "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] }
 }
 
@@ -62,14 +61,121 @@ Content-Type: application/json
 
 { "name": "Kühlschrank Küche", "kind": "Fridge" }
 
-### Fehlerfall: doppelter Name → 409
+### Fehlerfall: doppelter Name → 409 (Groß-/Kleinschreibung egal)
 POST {{host}}/api/inventory/locations
 Content-Type: application/json
 
-{ "name": "Kühlschrank Küche", "kind": "Fridge" }
+{ "name": "kühlschrank küche", "kind": "Fridge" }
 
-### Lagerort löschen
+### Produkt mit Standard-Lagerort (optional). PUT ersetzt alles: Feld weglassen = Lagerort entfernen
+PUT {{host}}/api/inventory/products/{{cheeseId}}
+Content-Type: application/json
+
+{
+  "name": "Parmesan",
+  "defaultUnit": "Gram",
+  "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] },
+  "defaultStorageLocationId": "{{locationId}}"
+}
+
+### Fehlerfall: unbekannter Lagerort → 400
+PUT {{host}}/api/inventory/products/{{cheeseId}}
+Content-Type: application/json
+
+{
+  "name": "Parmesan",
+  "defaultUnit": "Gram",
+  "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] },
+  "defaultStorageLocationId": "00000000-0000-0000-0000-000000000001"
+}
+
+### Lagerort löschen (Produkte behalten, nur ihr Standard-Lagerort wird leer)
 DELETE {{host}}/api/inventory/locations/{{locationId}}
+
+### ---------- Inventory: Einstellungen ----------
+
+### Einstellungen lesen
+GET {{host}}/api/inventory/settings
+
+### Lager ausblenden (nur Anzeige, Daten bleiben)
+PUT {{host}}/api/inventory/settings
+Content-Type: application/json
+
+{ "storageEnabled": false }
+
+### Lager wieder einblenden
+PUT {{host}}/api/inventory/settings
+Content-Type: application/json
+
+{ "storageEnabled": true }
+
+### ---------- Inventory: Läden ----------
+
+### Laden anlegen
+POST {{host}}/api/inventory/stores
+Content-Type: application/json
+
+{ "name": "Rewe" }
+
+> {% client.global.set("storeId", response.body.id); %}
+
+### Alle Läden
+GET {{host}}/api/inventory/stores
+
+### ---------- Inventory: Barcodes ----------
+
+### GTIN anlegen (Normalfall, ohne Laden). packageSize in der DefaultUnit des Produkts
+POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+Content-Type: application/json
+
+{ "code": "4001234567891", "packageSize": 200, "brand": "Gran Moravia" }
+
+> {% client.global.set("barcodeId", response.body.id); %}
+
+### Laden-Code anlegen (Präfix 20–29, nur mit Laden gültig)
+POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+Content-Type: application/json
+
+{ "code": "2112345000004", "storeId": "{{storeId}}", "brand": "Käsetheke" }
+
+### Fehlerfall: falsche Prüfziffer → 400
+POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+Content-Type: application/json
+
+{ "code": "4001234567890" }
+
+### Fehlerfall: Laden-Code ohne Laden → 400
+POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+Content-Type: application/json
+
+{ "code": "2112345000004" }
+
+### Fehlerfall: GTIN doppelt → 409
+POST {{host}}/api/inventory/products/{{pastaId}}/barcodes
+Content-Type: application/json
+
+{ "code": "4001234567891" }
+
+### Alle Barcodes eines Produkts
+GET {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+
+### Scan: GTIN finden (leere Liste = unbekannt)
+GET {{host}}/api/inventory/barcodes/lookup/4001234567891
+
+### Scan: Laden-Code, eingeschränkt auf einen Laden
+GET {{host}}/api/inventory/barcodes/lookup/2112345000004?storeId={{storeId}}
+
+### Packungsgröße/Marke ändern (Code und Laden sind fest)
+PUT {{host}}/api/inventory/barcodes/{{barcodeId}}
+Content-Type: application/json
+
+{ "packageSize": 250, "brand": "Gran Moravia" }
+
+### Fehlerfall: Laden löschen, an dem noch Codes hängen → 409
+DELETE {{host}}/api/inventory/stores/{{storeId}}
+
+### Barcode löschen
+DELETE {{host}}/api/inventory/barcodes/{{barcodeId}}
 
 ### ---------- Kitchen: Rezepte ----------
 

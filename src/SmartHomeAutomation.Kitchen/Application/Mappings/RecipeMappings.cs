@@ -17,8 +17,12 @@ internal static class RecipeMappings
         var ingredientsById = recipe.Ingredients.ToDictionary(i => i.Id);
         var foods = recipe.Ingredients
             .Select(i => products.GetValueOrDefault(i.ProductId)?.Food)
-            .OfType<FoodDetailsDto>()
             .ToList();
+        var knownFoods = foods.OfType<FoodDetailsDto>().ToList();
+
+        // Fehlt ein Produkt (oder ist kein Lebensmittel), wissen wir nicht, was drin ist.
+        // Dann lieber "unbekannt" sagen als ein falsches "vegan, ohne Milch".
+        var hasUnknown = knownFoods.Count < foods.Count;
 
         return new RecipeDto(
             recipe.Id,
@@ -28,8 +32,9 @@ internal static class RecipeMappings
             recipe.Creator,
             recipe.CreatedAt,
             recipe.CookingTime,
-            Diet(foods),
-            foods.SelectMany(f => f.Allergens).Distinct().Order().ToList(),
+            hasUnknown ? null : Diet(knownFoods),
+            knownFoods.SelectMany(f => f.Allergens).Distinct().Order().ToList(),   // mindestens diese, bei hasUnknown evtl. mehr
+            hasUnknown,
             recipe.Ingredients.Select(i => i.ToDto(products)).ToList(),
             recipe.CookingSteps.OrderBy(s => s.Order).Select(s => s.ToDto(ingredientsById, products)).ToList());
     }

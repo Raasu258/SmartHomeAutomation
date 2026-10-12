@@ -1,3 +1,5 @@
+using SmartHomeAutomation.SharedKernel;
+
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
 // Welche Zutat des Rezepts wird in welchem Schritt in welcher Menge verwendet.
@@ -12,7 +14,7 @@ internal sealed class StepIngredient
 
     internal StepIngredient(Guid ingredientId, decimal amount)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        Quantity.ThrowIfInvalid(amount);
         IngredientId = ingredientId;
         Amount = amount;
     }

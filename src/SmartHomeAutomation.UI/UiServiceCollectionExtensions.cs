@@ -21,6 +21,12 @@ public static class UiServiceCollectionExtensions
         services.AddScoped<RecipesApi>();
         services.AddScoped<JobsApi>();
         services.AddScoped<ServerApi>();
+        services.AddScoped<StorageLocationsApi>();
+        services.AddScoped<StoresApi>();
+        services.AddScoped<InventorySettingsApi>();
+
+        // Scoped = pro Browser-Tab bzw. App-Instanz (WASM/MAUI kennen nur einen Scope). Hält den Feature-Status.
+        services.AddScoped<AppFeatures>();
 
         return services;
     }

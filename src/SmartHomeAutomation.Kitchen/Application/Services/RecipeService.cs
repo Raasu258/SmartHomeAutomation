@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
@@ -98,7 +99,8 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
     }
 
     // Jede Zutat muss auf ein existierendes, nicht archiviertes Lebensmittel zeigen
-    // (Ausnahme: es steckt schon im Rezept). Liefert die Produkte gleich fürs DTO mit.
+    // (Ausnahme: es steckt schon im Rezept), und ihre Einheit muss sich in die des Produkts umrechnen lassen.
+    // Liefert die Produkte gleich fürs DTO mit.
     private async Task<IReadOnlyDictionary<Guid, ProductDto>> LoadValidFoodProductsAsync(
         IReadOnlyList<IngredientInput> ingredients,
         IReadOnlySet<Guid> alreadyUsed,
@@ -115,6 +117,18 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
                 errors.Add($"'{product.Name}' ist kein Lebensmittel.");
             else if (product.IsArchived && !alreadyUsed.Contains(productId))
                 errors.Add($"'{product.Name}' ist archiviert.");
+        }
+
+        // Ohne Umrechnung kann später weder der Bestand abgezogen noch eine Einkaufsliste berechnet werden.
+        // Ausnahme Prise: Schätzmenge, die beim Verbrauchen ignoriert wird.
+        foreach (var input in ingredients)
+        {
+            if (products.TryGetValue(input.ProductId, out var product)
+                && !input.Unit.IsEstimate()
+                && !input.Unit.CanConvertTo(product.DefaultUnit))
+            {
+                errors.Add($"'{product.Name}' wird in {product.DefaultUnit} geführt, {input.Unit} lässt sich nicht umrechnen.");
+            }
         }
 
         if (errors.Count > 0)

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Data.Configurations;
 
@@ -14,7 +15,7 @@ internal sealed class StepIngredientConfiguration : IEntityTypeConfiguration<Ste
         // Zusammengesetzter Schlüssel: dieselbe Zutat höchstens einmal pro Schritt.
         builder.HasKey(u => new { u.CookingStepId, u.IngredientId });
 
-        builder.Property(u => u.Amount).HasPrecision(10, 3);
+        builder.Property(u => u.Amount).HasPrecision(Quantity.Precision, Quantity.Scale);
 
         // Wird die Zutat gelöscht, verschwindet auch ihre Zuordnung zu Schritten.
         // Postgres erlaubt diesen zweiten Cascade-Pfad (SQL Server würde hier meckern).

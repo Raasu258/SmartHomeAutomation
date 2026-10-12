@@ -6,7 +6,7 @@ public sealed record ProductDto(
     Guid Id,
     string Name,
     MeasuringUnit DefaultUnit,
-    string? Barcode,
     bool IsArchived,
     DateTime CreatedAt,
-    FoodDetailsDto? Food);
+    FoodDetailsDto? Food,
+    Guid? DefaultStorageLocationId);

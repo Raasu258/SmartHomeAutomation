@@ -9,10 +9,10 @@ internal static class ProductMappings
         product.Id,
         product.Name,
         product.DefaultUnit,
-        product.Barcode,
         product.IsArchived,
         product.CreatedAt,
         product is FoodProduct food
             ? new FoodDetailsDto(food.Category, food.Diet, food.Allergens)
-            : null);
+            : null,
+        product.DefaultStorageLocationId);
 }

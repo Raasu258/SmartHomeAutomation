@@ -3,6 +3,7 @@
 @inject RecipesApi RecipesApi
 @inject ProductsApi ProductsApi
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject NavigationManager Navigation
 
 <PageTitle>@Title</PageTitle>
@@ -50,7 +51,7 @@ else
             @foreach (var row in _ingredients)
             {
                 <MudGrid Spacing="1" Class="mb-2" @key="row">
-                    <MudItem xs="12" sm="5">
+                    <MudItem xs="12" sm="5" Class="d-flex align-center gap-1">
                         <MudSelect T="ProductDto" Value="row.Product" ValueChanged="p => OnProductChanged(row, p)"
                                    Label="Lebensmittel" ToStringFunc="p => p?.Name ?? string.Empty">
                             @foreach (var product in SelectableProducts(row))
@@ -58,13 +59,18 @@ else
                                 <MudSelectItem T="ProductDto" Value="product">@product.Name</MudSelectItem>
                             }
                         </MudSelect>
+                        @* Fehlt das Lebensmittel noch: direkt hier anlegen, ohne das halb ausgefüllte Rezept zu verlassen. *@
+                        <MudTooltip Text="Neues Lebensmittel anlegen">
+                            <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Size="Size.Small"
+                                           OnClick="() => CreateFoodAsync(row)" aria-label="Neues Lebensmittel anlegen" />
+                        </MudTooltip>
                     </MudItem>
                     <MudItem xs="4" sm="2">
                         <MudNumericField T="decimal" @bind-Value="row.Amount" Label="Menge" Min="0" HideSpinButtons="true" />
                     </MudItem>
                     <MudItem xs="4" sm="2">
                         <MudSelect T="MeasuringUnit" @bind-Value="row.Unit" Label="Einheit" ToStringFunc="u => u.ToLabel()">
-                            @foreach (var unit in Enum.GetValues<MeasuringUnit>())
+                            @foreach (var unit in SelectableUnits(row))
                             {
                                 <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
                             }
@@ -225,6 +231,24 @@ else
     // Archivierte Produkte nur anbieten, wenn sie in dieser Zeile schon ausgewählt sind.
     private IEnumerable<ProductDto> SelectableProducts(IngredientRow row) =>
         _foods.Where(p => !p.IsArchived || p.Id == row.Product?.Id);
+
+    // Nur Einheiten, die sich in die des Produkts umrechnen lassen (sonst lehnt die API ab), plus Schätzungen wie "Prise".
+    private static IEnumerable<MeasuringUnit> SelectableUnits(IngredientRow row) =>
+        Enum.GetValues<MeasuringUnit>().Where(unit =>
+            row.Product is null || unit.IsEstimate() || unit.CanConvertTo(row.Product.DefaultUnit));
+
+    private async Task CreateFoodAsync(IngredientRow row)
+    {
+        var parameters = new DialogParameters<ProductDialog> { { d => d.FoodOnly, true } };
+        var dialog = await DialogService.ShowAsync<ProductDialog>("Neues Lebensmittel", parameters, Dialogs.Options);
+
+        if (await dialog.Result is not { Canceled: false, Data: ProductDto created })
+            return;
+
+        // Nicht neu laden: Das würde das Formular zurücksetzen. Das neue Produkt einfach anhängen und auswählen.
+        _foods = [.. _foods, created];
+        OnProductChanged(row, created);
+    }
 
     private void OnProductChanged(IngredientRow row, ProductDto? product)
     {

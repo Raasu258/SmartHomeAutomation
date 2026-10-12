@@ -1,4 +1,6 @@
 @inject ProductsApi ProductsApi
+@inject StorageLocationsApi LocationsApi
+@inject AppFeatures Features
 @inject ISnackbar Snackbar
 
 <MudDialog>
@@ -13,10 +15,20 @@
                 }
             </MudSelect>
 
-            <MudTextField @bind-Value="_barcode" Label="Barcode (optional)" MaxLength="50" />
-
             @* Den Typ nachträglich zu ändern lehnt die API ab, deshalb beim Bearbeiten gesperrt. *@
-            <MudSwitch T="bool" @bind-Value="_isFood" Color="Color.Primary" Label="Lebensmittel" Disabled="IsEdit" />
+            <MudSwitch T="bool" @bind-Value="_isFood" Color="Color.Primary" Label="Lebensmittel" Disabled="@(IsEdit || FoodOnly)" />
+
+            @if (Features.StorageEnabled)
+            {
+                @* Optional: Wer keinen Lagerort pflegt, lässt das Feld leer. *@
+                <MudSelect T="Guid?" @bind-Value="_locationId" Label="Standard-Lagerort" Clearable="true"
+                           HelperText="Optional. Wird beim Einlagern vorgeschlagen." ToStringFunc="LocationName">
+                    @foreach (var location in _locations)
+                    {
+                        <MudSelectItem T="Guid?" Value="location.Id">@location.Name (@location.Kind.ToLabel())</MudSelectItem>
+                    }
+                </MudSelect>
+            }
 
             @if (_isFood)
             {
@@ -57,26 +69,51 @@
     // null = neues Produkt anlegen
     [Parameter] public ProductDto? Product { get; set; }
 
+    // Aus dem Rezept-Editor: Dort sind nur Lebensmittel erlaubt, also den Schalter fest auf "Lebensmittel".
+    [Parameter] public bool FoodOnly { get; set; }
+
     private bool IsEdit => Product is not null;
 
     private string? _name;
     private MeasuringUnit _unit = MeasuringUnit.Gram;
-    private string? _barcode;
     private bool _isFood = true;
     private FoodCategory _category = FoodCategory.Other;
     private DietType _diet = DietType.Vegan;
     private IReadOnlyCollection<Allergen> _allergens = [];
+    private Guid? _locationId;
+    private IReadOnlyList<StorageLocationDto> _locations = [];
     private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Features.EnsureLoadedAsync();
+        if (!Features.StorageEnabled)
+            return;
+
+        try
+        {
+            _locations = await LocationsApi.GetAllAsync();
+        }
+        catch (ApiException ex)
+        {
+            // Kein Grund, den ganzen Dialog zu blockieren: Ohne Liste kann man trotzdem speichern.
+            Snackbar.Add($"Lagerorte nicht geladen: {ex.Message}", Severity.Warning);
+        }
+    }
 
     protected override void OnParametersSet()
     {
+        if (FoodOnly)
+            _isFood = true;
+
         if (Product is null)
             return;
 
         _name = Product.Name;
         _unit = Product.DefaultUnit;
-        _barcode = Product.Barcode;
         _isFood = Product.Food is not null;
+        // Auch bei ausgeschaltetem Lager merken: PUT ersetzt alles, ohne den Wert wäre der Lagerort danach weg.
+        _locationId = Product.DefaultStorageLocationId;
         if (Product.Food is { } food)
         {
             _category = food.Category;
@@ -91,11 +128,10 @@
         try
         {
             var food = _isFood ? new FoodDetailsInput(_category, _diet, _allergens.ToList()) : null;
-            var barcode = string.IsNullOrWhiteSpace(_barcode) ? null : _barcode;
 
             var saved = Product is null
-                ? await ProductsApi.CreateAsync(new CreateProductRequest(_name!, _unit, barcode, food))
-                : await ProductsApi.UpdateAsync(Product.Id, new UpdateProductRequest(_name!, _unit, barcode, food));
+                ? await ProductsApi.CreateAsync(new CreateProductRequest(_name!, _unit, food, _locationId))
+                : await ProductsApi.UpdateAsync(Product.Id, new UpdateProductRequest(_name!, _unit, food, _locationId));
 
             Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(saved));
@@ -110,4 +146,9 @@
             _saving = false;
         }
     }
+
+    // Die Liste kommt asynchron. Bis dahin (oder bei gelöschtem Ort) steht wenigstens etwas Lesbares im Feld.
+    private string LocationName(Guid? id) => id is null
+        ? ""
+        : _locations.FirstOrDefault(l => l.Id == id)?.Name ?? "…";
 }

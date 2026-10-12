@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Inventory.Domain.Entities;
 
@@ -31,8 +32,7 @@ internal sealed class StorageLocation
 
     public void ChangeKind(StorageKind kind)
     {
-        if (!Enum.IsDefined(kind))
-            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unbekannte Lagerart.");
+        EnumGuard.ThrowIfUndefined(kind);
         Kind = kind;
     }
 }

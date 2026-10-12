@@ -1,4 +1,6 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject AppFeatures Features
 
 <MudThemeProvider Theme="_theme" @bind-IsDarkMode="_darkMode" />
 <MudPopoverProvider />
@@ -12,7 +14,7 @@
 
         @* Breite Bildschirme: Navigation oben *@
         <nav class="top-nav d-none d-md-flex ml-6">
-            @foreach (var item in NavItems.All)
+            @foreach (var item in VisibleNavItems)
             {
                 <NavLink href="@item.Href" Match="item.Match" class="top-nav-item" ActiveClass="active">
                     <MudIcon Icon="@item.Icon" Size="Size.Small" /> @item.Title
@@ -34,7 +36,7 @@
 
     @* Handy: Navigation unten, wie man es von Apps kennt (mit dem Daumen erreichbar) *@
     <nav class="bottom-nav d-flex d-md-none mud-elevation-4">
-        @foreach (var item in NavItems.All)
+        @foreach (var item in VisibleNavItems)
         {
             <NavLink href="@item.Href" Match="item.Match" class="bottom-nav-item" ActiveClass="active">
                 <MudIcon Icon="@item.Icon" />
@@ -46,6 +48,20 @@
 
 @code {
     private bool _darkMode;
+
+    private IEnumerable<NavItem> VisibleNavItems =>
+        NavItems.All.Where(item => !item.RequiresStorage || Features.StorageEnabled);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Features.Changed += OnFeaturesChanged;
+        await Features.EnsureLoadedAsync();
+    }
+
+    // Changed kann außerhalb des Render-Zyklus kommen (aus der Einstellungsseite), deshalb InvokeAsync.
+    private void OnFeaturesChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Features.Changed -= OnFeaturesChanged;
 
     private readonly MudTheme _theme = new()
     {

@@ -1,18 +1,22 @@
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Inventory.Domain.Entities;
 
 // Katalogeintrag: "Was ist das?" (nicht: wie viel liegt wo). Basisklasse der TPH-Hierarchie.
 // Nicht-Lebensmittel (Spülmittel, Batterien) sind direkt ein Product, Lebensmittel ein FoodProduct.
+// Barcodes hängen als ProductBarcode am Produkt: Ein Produkt kann viele konkrete Artikel haben.
 internal class Product
 {
     public const int MaxNameLength = 100;
-    public const int MaxBarcodeLength = 50;
 
     public Guid Id { get; private set; }
     public string Name { get; private set; } = null!;
     public MeasuringUnit DefaultUnit { get; private set; }
-    public string? Barcode { get; private set; }
+
+    // Wo das Produkt normalerweise liegt ("Mehl → Vorratsschrank"). Optional: Wer nur Rezepte nutzt, lässt es leer.
+    // Der echte Bestand bekommt später einen eigenen Ort pro Charge, das hier ist der Vorschlag beim Einlagern.
+    public Guid? DefaultStorageLocationId { get; private set; }
 
     // Archivieren statt Löschen: Andere Module (Kitchen) verweisen per Id auf Produkte,
     // ohne dass Inventory davon weiß. Ein hartes Löschen würde dort verwaiste Ids hinterlassen.
@@ -21,13 +25,12 @@ internal class Product
 
     protected Product() { }  // für EF Core
 
-    public Product(string name, MeasuringUnit defaultUnit, string? barcode = null)
+    public Product(string name, MeasuringUnit defaultUnit)
     {
         Id = Guid.CreateVersion7();
         CreatedAt = DateTime.UtcNow;
         Rename(name);
         ChangeDefaultUnit(defaultUnit);
-        ChangeBarcode(barcode);
     }
 
     public void Rename(string name)
@@ -38,14 +41,18 @@ internal class Product
         Name = name;
     }
 
-    public void ChangeDefaultUnit(MeasuringUnit unit) => DefaultUnit = unit;
-
-    public void ChangeBarcode(string? barcode)
+    public void ChangeDefaultUnit(MeasuringUnit unit)
     {
-        barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
-        if (barcode is not null)
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(barcode.Length, MaxBarcodeLength, nameof(barcode));
-        Barcode = barcode;
+        EnumGuard.ThrowIfUndefined(unit);
+        DefaultUnit = unit;
+    }
+
+    // Ob der Lagerort existiert, prüft der Service: Die Entity kennt die anderen Lagerorte nicht.
+    public void ChangeDefaultStorageLocation(Guid? locationId)
+    {
+        if (locationId == Guid.Empty)
+            throw new ArgumentException("Lagerort-Id darf nicht leer sein. Kein Lagerort = null.", nameof(locationId));
+        DefaultStorageLocationId = locationId;
     }
 
     public void Archive() => IsArchived = true;

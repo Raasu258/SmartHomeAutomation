@@ -1,21 +1,35 @@
 # Guide: Vorrat im Inventory-Modul
 
-Stand: 2026-09-30. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barcodes pro Artikel, Standardkatalog.
+Stand: 2026-10-12. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barcodes pro Artikel, Standardkatalog.
 
 ## Entscheidungen (fest)
 
 - **Produkt = allgemein** („Passierte Tomaten“). Barcodes sind konkrete Artikel und hängen als `ProductBarcode`
-  (Code, Packungsgröße, Marke) am Produkt. `Product.Barcode` fällt weg.
+  (Code, Packungsgröße, Marke) am Produkt. `Product.Barcode` ist entfallen.
 - **Bestand immer in der `DefaultUnit` des Produkts.** g↔kg und ml↔l werden bei der Eingabe umgerechnet,
   alles andere wird abgelehnt.
 - **Verbrauchen, Entsorgen, Korrigieren sind getrennte Operationen**, auch wenn am Ende immer die Menge sinkt.
-- Barcodes werden **nicht** nach Lebensmittel/Nicht-Lebensmittel getrennt. Laden-Codes (Präfix 20–29) werden abgelehnt.
+- Barcodes werden **nicht** nach Lebensmittel/Nicht-Lebensmittel getrennt.
+- **Zwei Arten von Barcodes:** ohne Laden = GTIN (Normalfall, Prüfziffer wird geprüft, gilt weltweit),
+  mit Laden (`Store`) = laden-interner Code (z. B. Präfix 20–29), gilt nur dort. Ein GTIN mit Laden und ein
+  interner Code ohne Laden werden abgelehnt. Eindeutig ist `(Code, StoreId)`.
+- Laden-Codes mit Preis/Gewicht im Code ändern sich bei jedem Kauf. Die zu zerlegen (Muster pro Laden) ist ein späteres Feature.
+- **Einheiten umrechnen** (`MeasuringUnitConversion` in Inventory.Contracts): Masse g/kg, Volumen ml/l/TL (5 ml)/EL (15 ml),
+  Stück für sich. „Prise“ ist eine Schätzung und passt zu jedem Produkt, wird aber nie umgerechnet.
+  Rezept-Zutaten müssen sich in die `DefaultUnit` des Produkts umrechnen lassen. Ändert sich die `DefaultUnit`,
+  wandern die Packungsgrößen der Barcodes mit (500 g → 0,5 kg) oder werden geleert, wenn es nicht geht.
+- **Mengen** haben höchstens 3 Nachkommastellen und sind > 0 (`Quantity` im SharedKernel, Spalten `numeric(10,3)`).
+- **Namen ohne Groß-/Kleinschreibung eindeutig** (Produkte, Lagerorte, Läden): ICU-Collation `case_insensitive`
+  in `public`. Folge: `LIKE` geht auf diesen Spalten nicht, Suche läuft im Client.
+- **Standard-Lagerort am Produkt ist optional.** Lagerort löschen → Produkte bleiben, Feld wird leer (`ON DELETE SET NULL`).
+- **Lager global abschaltbar** (`inventory."Settings"`, eine Zeile, `StorageEnabled`). Nur Anzeige: Wer nur Rezepte
+  nutzt, sieht keine Lagerorte. Daten bleiben erhalten, die API nimmt sie weiter an.
 
 ## Reihenfolge und Aufteilung
 
 | # | Aufgabe | Wer |
 |---|---|---|
-| 1 | `ProductBarcode` + Migration + `GET /api/inventory/barcodes/{code}` | Claude, du reviewst |
+| 1 | ✅ `Store` + `ProductBarcode` + Migration + `GET /api/inventory/barcodes/lookup/{code}` | Claude, du reviewst |
 | 2 | `StorageLocation` anlegen, auflisten, ändern, löschen | ✅ Claude als Musterlösung, du liest nach |
 | 3 | `StockEntry` einlagern + auflisten, Umrechnung der Einheiten | Claude, du reviewst |
 | 4 | **Verbrauchen (zuerst ablaufende Charge zuerst) + Unit-Tests** | ✍️ du |
@@ -157,7 +171,11 @@ Frage vor jeder neuen Idee: **Ändert sie die Daten, die ich *jetzt* speichere?*
 
 - Räume und Positionen (Küche → Kühlschrank → Gemüsefach). Bis dahin reicht der Name, z. B. „Keller – Regal“.
 - Lagerbedingungen (Temperatur, Beschreibung) pro Lagerort
-- `ProductBarcode` + Suche per Barcode, Kamera-Scan, OpenFoodFacts
+- Scan-UI (Textfeld, Handscanner tippt den Code), danach Kamera-Scan
+- OpenFoodFacts als lokaler Cache: Lookup erst lokal, nur bei Fehltreffer die API (max. 15 Abfragen/min, User-Agent Pflicht)
 - Standardkatalog per Seeder
 - Supermarkt / Preis beim Einlagern
 - Historie aller Bestandsbewegungen (`StockMovement`)
+- Live-Updates zwischen Geräten (SignalR): Produkt auf dem Handy angelegt → Liste am Tablet aktualisiert sich von selbst.
+  Bis dahin lädt jede Seite beim Öffnen und nach jedem Dialog neu.
+- Läden auf eine eigene Seite verschieben, sobald es eine Barcode-UI gibt (Läden gehören zu Barcodes, nicht zum Lager)

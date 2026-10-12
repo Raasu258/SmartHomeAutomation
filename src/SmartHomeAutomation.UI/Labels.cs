@@ -60,6 +60,21 @@ public static class Labels
         _ => allergen.ToString()
     };
 
+    public static string ToLabel(this StorageKind kind) => kind switch
+    {
+        StorageKind.Ambient => "Raumtemperatur",
+        StorageKind.Fridge => "Kühlschrank",
+        StorageKind.Freezer => "Gefrierschrank",
+        _ => kind.ToString()
+    };
+
+    public static string ToIcon(this StorageKind kind) => kind switch
+    {
+        StorageKind.Fridge => MudBlazor.Icons.Material.Filled.Kitchen,
+        StorageKind.Freezer => MudBlazor.Icons.Material.Filled.AcUnit,
+        _ => MudBlazor.Icons.Material.Filled.Inventory,
+    };
+
     public static string ToLabel(this TimeSpan duration) =>
         duration.TotalHours >= 1
             ? $"{(int)duration.TotalHours} h {duration.Minutes} min"

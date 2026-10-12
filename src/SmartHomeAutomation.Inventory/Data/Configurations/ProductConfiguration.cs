@@ -18,12 +18,15 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.Property(p => p.Id).ValueGeneratedNever();
 
-        builder.Property(p => p.Name).HasMaxLength(Product.MaxNameLength);
+        builder.Property(p => p.Name).HasMaxLength(Product.MaxNameLength).UseCollation(InventoryDbContext.CaseInsensitive);
         builder.HasIndex(p => p.Name).IsUnique();
 
-        builder.Property(p => p.Barcode).HasMaxLength(Product.MaxBarcodeLength);
-        builder.HasIndex(p => p.Barcode).IsUnique();   // Postgres erlaubt mehrere NULLs in einem Unique-Index
-
         builder.Property(p => p.DefaultUnit).HasConversion<string>().HasMaxLength(20);
+
+        // Wird der Lagerort gelöscht, verliert das Produkt nur seinen Standard-Ort (SET NULL), nicht sich selbst.
+        builder.HasOne<StorageLocation>()
+            .WithMany()
+            .HasForeignKey(p => p.DefaultStorageLocationId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

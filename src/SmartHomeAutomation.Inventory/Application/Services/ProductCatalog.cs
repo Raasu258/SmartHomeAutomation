@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Inventory.Application.Mappings;
 using SmartHomeAutomation.Inventory.Data;
@@ -13,10 +14,11 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
     public async Task<ProductDto> CreateAsync(CreateProductRequest request, CancellationToken ct = default)
     {
         Product product = request.Food is { } food
-            ? new FoodProduct(request.Name, request.DefaultUnit, food.Category, food.Diet, food.Allergens, request.Barcode)
-            : new Product(request.Name, request.DefaultUnit, request.Barcode);
+            ? new FoodProduct(request.Name, request.DefaultUnit, food.Category, food.Diet, food.Allergens)
+            : new Product(request.Name, request.DefaultUnit);
 
-        await EnsureUniqueAsync(product.Id, product.Name, product.Barcode, ct);
+        await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
+        await EnsureUniqueNameAsync(product.Id, product.Name, ct);
 
         db.Products.Add(product);
         await db.SaveChangesAsync(ct);
@@ -55,9 +57,10 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
         if (product is null)
             return null;
 
+        var oldUnit = product.DefaultUnit;
         product.Rename(request.Name);
         product.ChangeDefaultUnit(request.DefaultUnit);
-        product.ChangeBarcode(request.Barcode);
+        await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
 
         switch (product, request.Food)
         {
@@ -70,7 +73,8 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
                 throw new ArgumentException("Das Produkt ist kein Lebensmittel, 'food' ist nicht erlaubt.");
         }
 
-        await EnsureUniqueAsync(product.Id, product.Name, product.Barcode, ct);
+        await EnsureUniqueNameAsync(product.Id, product.Name, ct);
+        await ConvertBarcodePackageSizesAsync(product.Id, oldUnit, product.DefaultUnit, ct);
         await db.SaveChangesAsync(ct);
         return product.ToDto();
     }
@@ -94,13 +98,32 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
         return true;
     }
 
-    // Die Unique-Indizes in der DB sind die letzte Absicherung. Diese Prüfung liefert vorher eine verständliche Meldung.
-    private async Task EnsureUniqueAsync(Guid id, string name, string? barcode, CancellationToken ct)
+    // Der Unique-Index in der DB ist die letzte Absicherung. Diese Prüfung liefert vorher eine verständliche Meldung.
+    // Groß-/Kleinschreibung egal: Die Spalte hat eine case-insensitive Collation, "==" wird in SQL damit verglichen.
+    private async Task EnsureUniqueNameAsync(Guid id, string name, CancellationToken ct)
     {
         if (await db.Products.AnyAsync(p => p.Id != id && p.Name == name, ct))
             throw new ConflictException($"Ein Produkt mit dem Namen '{name}' existiert bereits.");
+    }
 
-        if (barcode is not null && await db.Products.AnyAsync(p => p.Id != id && p.Barcode == barcode, ct))
-            throw new ConflictException($"Ein Produkt mit dem Barcode '{barcode}' existiert bereits.");
+    // Existiert der Lagerort? Betrifft ein anderes Objekt, deshalb hier und nicht in der Entity.
+    // Ein unbekannter Ort ist ein Eingabefehler (400), kein "nicht gefunden" (404): Das Produkt gibt es ja.
+    private async Task SetDefaultStorageLocationAsync(Product product, Guid? locationId, CancellationToken ct)
+    {
+        if (locationId is { } id && !await db.StorageLocations.AnyAsync(l => l.Id == id, ct))
+            throw new ArgumentException($"Lagerort {id} existiert nicht.");
+
+        product.ChangeDefaultStorageLocation(locationId);
+    }
+
+    // Packungsgrößen der Barcodes sind in der DefaultUnit angegeben und müssen bei einer Änderung mitwandern.
+    private async Task ConvertBarcodePackageSizesAsync(Guid productId, MeasuringUnit from, MeasuringUnit to, CancellationToken ct)
+    {
+        if (from == to)
+            return;
+
+        var barcodes = await db.ProductBarcodes.Where(b => b.ProductId == productId && b.PackageSize != null).ToListAsync(ct);
+        foreach (var barcode in barcodes)
+            barcode.ConvertPackageSize(from, to);
     }
 }

@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Inventory.Domain.Entities;
 
@@ -18,17 +19,22 @@ internal sealed class FoodProduct : Product
         MeasuringUnit defaultUnit,
         FoodCategory category,
         DietType diet,
-        IEnumerable<Allergen>? allergens = null,
-        string? barcode = null)
-        : base(name, defaultUnit, barcode)
+        IEnumerable<Allergen>? allergens = null)
+        : base(name, defaultUnit)
     {
         ChangeFoodDetails(category, diet, allergens ?? []);
     }
 
     public void ChangeFoodDetails(FoodCategory category, DietType diet, IEnumerable<Allergen> allergens)
     {
+        EnumGuard.ThrowIfUndefined(category);
+        EnumGuard.ThrowIfUndefined(diet);
+        var allergenList = allergens.Distinct().Order().ToList();
+        foreach (var allergen in allergenList)
+            EnumGuard.ThrowIfUndefined(allergen, nameof(allergens));
+
         Category = category;
         Diet = diet;
-        _allergens = allergens.Distinct().Order().ToList();
+        _allergens = allergenList;
     }
 }

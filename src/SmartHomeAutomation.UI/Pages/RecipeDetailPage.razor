@@ -38,6 +38,14 @@ else
         <DietChips Diet="_recipe.Diet" Allergens="_recipe.Allergens" />
     </div>
 
+    @if (_recipe.HasUnknownProducts)
+    {
+        @* Ernährungsform und Allergene lassen sich dann nicht sicher bestimmen. Lieber sagen als falsch "vegan" zeigen. *@
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+            Mindestens ein Lebensmittel dieses Rezepts wurde im Inventar nicht gefunden. Ernährungsform und Allergene sind deshalb unvollständig.
+        </MudAlert>
+    }
+
     @if (_recipe.Description is not null)
     {
         <MudText Class="mb-4">@_recipe.Description</MudText>

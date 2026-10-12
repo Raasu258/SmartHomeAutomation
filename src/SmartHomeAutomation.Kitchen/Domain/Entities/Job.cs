@@ -57,6 +57,9 @@ internal sealed class Job
     // Dasselbe Rezept zweimal im Job ergibt keinen Sinn: dann einfach die Portionen erhöhen.
     public JobItem AddRecipe(Guid recipeId, int servings)
     {
+        // Vorne prüfen: Sonst würde AddRecipe(x, -3) bei vorhandenem Rezept still Portionen abziehen.
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(servings);
+
         var existing = _items.FirstOrDefault(i => i.RecipeId == recipeId);
         if (existing is not null)
         {
@@ -77,7 +80,13 @@ internal sealed class Job
     // weil EF die INSERTs vor den DELETEs ausführen kann.
     public void ReplaceItems(IEnumerable<(Guid RecipeId, int Servings)> items)
     {
-        var desired = items
+        // Erst alles prüfen, dann ändern: Sonst gleicht (x, 3) + (x, -1) sich zu 2 aus,
+        // und ein Fehler mittendrin würde den Job halb geändert zurücklassen.
+        var list = items.ToList();
+        foreach (var (_, servings) in list)
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(servings, nameof(items));
+
+        var desired = list
             .GroupBy(i => i.RecipeId)
             .ToDictionary(g => g.Key, g => g.Sum(i => i.Servings));
 

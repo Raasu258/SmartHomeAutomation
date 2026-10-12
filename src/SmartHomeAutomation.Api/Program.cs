@@ -14,8 +14,10 @@ builder.Services.AddInventoryModule(connectionString);
 builder.Services.AddKitchenModule(connectionString);
 
 // Enums als "Gram" statt 0 – in Requests und Responses.
+// allowIntegerValues: false → "diet": 99 ist ein 400 statt still ein ungültiger Enum-Wert.
+// Die Entities prüfen trotzdem selbst (EnumGuard), denn nicht jeder Aufruf kommt über JSON.
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
@@ -51,6 +53,9 @@ app.MapGet("/api/health", () => TypedResults.Ok(new { status = "ok" })).WithTags
 
 app.MapProductEndpoints();
 app.MapStorageLocationEndpoints();
+app.MapStoreEndpoints();
+app.MapInventorySettingsEndpoints();
+app.MapBarcodeEndpoints();
 app.MapRecipeEndpoints();
 app.MapJobEndpoints();
 

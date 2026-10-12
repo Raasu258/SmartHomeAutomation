@@ -1,5 +1,8 @@
 @page "/products"
+@implements IDisposable
 @inject ProductsApi ProductsApi
+@inject StorageLocationsApi LocationsApi
+@inject AppFeatures Features
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -34,21 +37,25 @@ else
             <MudTh>Kategorie</MudTh>
             <MudTh>Ernährung / Allergene</MudTh>
             <MudTh>Einheit</MudTh>
+            @if (Features.StorageEnabled)
+            {
+                <MudTh>Lagerort</MudTh>
+            }
             <MudTh></MudTh>
         </HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="Name">
                 <MudText Typo="Typo.body1" Style="@(context.IsArchived ? "text-decoration: line-through;" : null)">@context.Name</MudText>
-                @if (context.Barcode is not null)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@context.Barcode</MudText>
-                }
             </MudTd>
             <MudTd DataLabel="Kategorie">@(context.Food?.Category.ToLabel() ?? "kein Lebensmittel")</MudTd>
             <MudTd DataLabel="Ernährung">
                 <DietChips Diet="context.Food?.Diet" Allergens="context.Food?.Allergens" />
             </MudTd>
             <MudTd DataLabel="Einheit">@context.DefaultUnit.ToLabel()</MudTd>
+            @if (Features.StorageEnabled)
+            {
+                <MudTd DataLabel="Lagerort">@LocationName(context.DefaultStorageLocationId)</MudTd>
+            }
             <MudTd Style="text-align: right; white-space: nowrap;">
                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
                                OnClick="() => OpenDialogAsync(context)" />
@@ -72,6 +79,7 @@ else
 
 @code {
     private IReadOnlyList<ProductDto> _products = [];
+    private Dictionary<Guid, string> _locationNames = [];
     private bool _loading = true;
     private string? _error;
     private string? _search;
@@ -81,10 +89,19 @@ else
     // Suche lokal: Die Liste ist klein, ein Request pro Tastendruck lohnt nicht.
     private IEnumerable<ProductDto> Filtered => string.IsNullOrWhiteSpace(_search)
         ? _products
-        : _products.Where(p => p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)
-                               || (p.Barcode?.Contains(_search) ?? false));
+        : _products.Where(p => p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        Features.Changed += OnFeaturesChanged;
+        await Features.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    // Lager in den Einstellungen eingeschaltet: Jetzt werden auch die Namen der Lagerorte gebraucht.
+    private void OnFeaturesChanged() => InvokeAsync(LoadAsync);
+
+    public void Dispose() => Features.Changed -= OnFeaturesChanged;
 
     private async Task LoadAsync()
     {
@@ -92,7 +109,12 @@ else
         _error = null;
         try
         {
-            _products = await ProductsApi.GetAllAsync(_foodOnly, _includeArchived);
+            var products = ProductsApi.GetAllAsync(_foodOnly, _includeArchived);
+            // Lagerorte nur laden, wenn sie angezeigt werden. Wer nur Rezepte nutzt, spart sich den Request.
+            var locations = Features.StorageEnabled ? LocationsApi.GetAllAsync() : Task.FromResult<IReadOnlyList<StorageLocationDto>>([]);
+
+            _products = await products;
+            _locationNames = (await locations).ToDictionary(l => l.Id, l => l.Name);
         }
         catch (ApiException ex)
         {
@@ -103,6 +125,8 @@ else
             _loading = false;
         }
     }
+
+    private string LocationName(Guid? id) => id is { } locationId ? _locationNames.GetValueOrDefault(locationId, "") : "";
 
     private Task OnFoodOnlyChanged(bool value)
     {

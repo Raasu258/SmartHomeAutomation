@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
@@ -24,7 +25,8 @@ internal sealed class Ingredient
     {
         if (productId == Guid.Empty)
             throw new ArgumentException("ProductId darf nicht leer sein.", nameof(productId));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        Quantity.ThrowIfInvalid(amount);
+        EnumGuard.ThrowIfUndefined(unit);
 
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (note is not null)
