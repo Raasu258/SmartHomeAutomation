@@ -1,11 +1,15 @@
 @inject ProductsApi ProductsApi
 @inject StorageLocationsApi LocationsApi
+@inject ProductCategoriesApi CategoriesApi
 @inject AppFeatures Features
+@inject ImageUrls ImageUrls
 @inject ISnackbar Snackbar
 
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3">
+            <ImagePicker CurrentSrc="@ImageUrls.Product(Product?.ImageId)" @bind-Change="_image" Icon="@Icons.Material.Outlined.Restaurant" />
+
             <MudTextField @bind-Value="_name" Label="Name" MaxLength="100" AutoFocus="true" Immediate="true" />
 
             <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="Standard-Einheit" ToStringFunc="u => u.ToLabel()">
@@ -17,6 +21,14 @@
 
             @* Den Typ nachträglich zu ändern lehnt die API ab, deshalb beim Bearbeiten gesperrt. *@
             <MudSwitch T="bool" @bind-Value="_isFood" Color="Color.Primary" Label="Lebensmittel" Disabled="@(IsEdit || FoodOnly)" />
+
+            @* Optional. Neue Kategorien legt man unter Produkte → Kategorien an. *@
+            <MudSelect T="Guid?" @bind-Value="_categoryId" Label="Kategorie" Clearable="true" ToStringFunc="CategoryName">
+                @foreach (var category in _categories)
+                {
+                    <MudSelectItem T="Guid?" Value="category.Id">@category.Name</MudSelectItem>
+                }
+            </MudSelect>
 
             @if (Features.StorageEnabled)
             {
@@ -32,7 +44,7 @@
 
             @if (_isFood)
             {
-                <MudSelect T="FoodCategory" @bind-Value="_category" Label="Kategorie" ToStringFunc="c => c.ToLabel()">
+                <MudSelect T="FoodCategory" @bind-Value="_category" Label="Lebensmittelgruppe" ToStringFunc="c => c.ToLabel()">
                     @foreach (var category in Enum.GetValues<FoodCategory>())
                     {
                         <MudSelectItem T="FoodCategory" Value="category">@category.ToLabel()</MudSelectItem>
@@ -81,11 +93,23 @@
     private DietType _diet = DietType.Vegan;
     private IReadOnlyCollection<Allergen> _allergens = [];
     private Guid? _locationId;
+    private Guid? _categoryId;
+    private ImageChange? _image;
     private IReadOnlyList<StorageLocationDto> _locations = [];
+    private IReadOnlyList<ProductCategoryDto> _categories = [];
     private bool _saving;
 
     protected override async Task OnInitializedAsync()
     {
+        try
+        {
+            _categories = await CategoriesApi.GetAllAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Kategorien nicht geladen: {ex.Message}", Severity.Warning);
+        }
+
         await Features.EnsureLoadedAsync();
         if (!Features.StorageEnabled)
             return;
@@ -114,6 +138,7 @@
         _isFood = Product.Food is not null;
         // Auch bei ausgeschaltetem Lager merken: PUT ersetzt alles, ohne den Wert wäre der Lagerort danach weg.
         _locationId = Product.DefaultStorageLocationId;
+        _categoryId = Product.CategoryId;
         if (Product.Food is { } food)
         {
             _category = food.Category;
@@ -130,9 +155,10 @@
             var food = _isFood ? new FoodDetailsInput(_category, _diet, _allergens.ToList()) : null;
 
             var saved = Product is null
-                ? await ProductsApi.CreateAsync(new CreateProductRequest(_name!, _unit, food, _locationId))
-                : await ProductsApi.UpdateAsync(Product.Id, new UpdateProductRequest(_name!, _unit, food, _locationId));
+                ? await ProductsApi.CreateAsync(new CreateProductRequest(_name!, _unit, food, _locationId, _categoryId))
+                : await ProductsApi.UpdateAsync(Product.Id, new UpdateProductRequest(_name!, _unit, food, _locationId, _categoryId));
 
+            saved = await ApplyImageAsync(saved);
             Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(saved));
         }
@@ -147,8 +173,27 @@
         }
     }
 
+    // Das Produkt ist da schon gespeichert. Scheitert nur das Bild, trotzdem schließen:
+    // Ein zweites "Speichern" würde ein neues Produkt sonst doppelt anlegen (409, Name vergeben).
+    private async Task<ProductDto> ApplyImageAsync(ProductDto saved)
+    {
+        try
+        {
+            return await ProductsApi.ApplyImageAsync(saved, _image);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Bild nicht gespeichert: {ex.Message}", Severity.Warning);
+            return saved;
+        }
+    }
+
     // Die Liste kommt asynchron. Bis dahin (oder bei gelöschtem Ort) steht wenigstens etwas Lesbares im Feld.
     private string LocationName(Guid? id) => id is null
         ? ""
         : _locations.FirstOrDefault(l => l.Id == id)?.Name ?? "…";
+
+    private string CategoryName(Guid? id) => id is null
+        ? ""
+        : _categories.FirstOrDefault(c => c.Id == id)?.Name ?? "…";
 }

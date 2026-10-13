@@ -1,5 +1,6 @@
 @page "/recipes/{Id:guid}"
 @inject RecipesApi RecipesApi
+@inject ImageUrls ImageUrls
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -32,6 +33,11 @@ else
         </Actions>
     </PageHeader>
 
+    @if (_recipe.ImageId is not null)
+    {
+        <img src="@ImageUrls.Recipe(_recipe.ImageId, full: true)" alt="@_recipe.Name" class="sh-hero-image mb-3" />
+    }
+
     <div class="mb-3">
         <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.People">@_recipe.Servings Portionen</MudChip>
         <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer">@_recipe.CookingTime.ToLabel()</MudChip>
@@ -57,8 +63,10 @@ else
                 <MudText Typo="Typo.h6" Class="mb-2">Zutaten</MudText>
                 @foreach (var ingredient in _recipe.Ingredients)
                 {
-                    <div class="d-flex gap-3 py-1">
+                    <div class="d-flex align-center gap-3 py-1">
                         <MudText Style="min-width: 80px; text-align: right;"><b>@ingredient.Amount.ToString("0.###") @ingredient.Unit.ToLabel()</b></MudText>
+                        <Thumbnail Src="@ImageUrls.Product(ingredient.ProductImageId)" Alt="@ingredient.ProductName" Size="32"
+                                   Icon="@Icons.Material.Outlined.Restaurant" />
                         <div>
                             <MudText>@ingredient.ProductName</MudText>
                             @if (ingredient.Note is not null)

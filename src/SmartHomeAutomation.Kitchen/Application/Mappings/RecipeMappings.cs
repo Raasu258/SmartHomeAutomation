@@ -31,6 +31,7 @@ internal static class RecipeMappings
             recipe.Servings,
             recipe.Creator,
             recipe.CreatedAt,
+            recipe.ImageId,
             recipe.CookingTime,
             hasUnknown ? null : Diet(knownFoods),
             knownFoods.SelectMany(f => f.Allergens).Distinct().Order().ToList(),   // mindestens diese, bei hasUnknown evtl. mehr
@@ -48,6 +49,7 @@ internal static class RecipeMappings
         ingredient.Id,
         ingredient.ProductId,
         products.GetValueOrDefault(ingredient.ProductId)?.Name ?? UnknownProductName,
+        products.GetValueOrDefault(ingredient.ProductId)?.ImageId,
         ingredient.Amount,
         ingredient.Unit,
         ingredient.Note);

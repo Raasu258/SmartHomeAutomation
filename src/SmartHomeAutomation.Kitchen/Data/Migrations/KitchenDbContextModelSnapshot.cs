@@ -152,6 +152,9 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("ImageId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -161,6 +164,8 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ImageId");
 
                     b.ToTable("Recipes", "kitchen");
                 });
@@ -182,6 +187,38 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                     b.HasIndex("IngredientId");
 
                     b.ToTable("StepIngredients", "kitchen");
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.SharedKernel.Images.StoredImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Thumbnail")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Images", "kitchen");
                 });
 
             modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.CookingStep", b =>
@@ -217,6 +254,14 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Recipe");
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Recipe", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.SharedKernel.Images.StoredImage", null)
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.StepIngredient", b =>

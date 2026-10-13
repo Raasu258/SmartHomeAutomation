@@ -10,12 +10,14 @@ internal sealed record NavItem(
 internal static class NavItems
 {
     // Eine Liste für beide Navigationen: Leiste unten (Handy) und oben (breite Bildschirme).
+    // Höchstens fünf Einträge, sonst wird die Leiste auf dem Handy zu eng. Deshalb sind Lagerorte/Läden (/storage)
+    // und Kategorien (/products/categories) Unterseiten mit eigenem Button statt eigener Menüpunkt.
     public static readonly IReadOnlyList<NavItem> All =
     [
         new("", "Start", Icons.Material.Filled.Home, NavLinkMatch.All),
-        new("products", "Produkte", Icons.Material.Filled.Inventory2),
+        new("stock", "Bestand", Icons.Material.Filled.Kitchen, RequiresStorage: true),
+        new("products", "Katalog", Icons.Material.Filled.Inventory2),
         new("recipes", "Rezepte", Icons.Material.Filled.MenuBook),
         new("jobs", "Jobs", Icons.Material.Filled.Event),
-        new("storage", "Lager", Icons.Material.Filled.Warehouse, RequiresStorage: true),
     ];
 }

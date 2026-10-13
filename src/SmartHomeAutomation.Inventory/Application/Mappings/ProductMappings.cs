@@ -14,5 +14,8 @@ internal static class ProductMappings
         product is FoodProduct food
             ? new FoodDetailsDto(food.Category, food.Diet, food.Allergens)
             : null,
-        product.DefaultStorageLocationId);
+        product.DefaultStorageLocationId,
+        product.ImageId,
+        product.CategoryId,
+        product.CustomFieldValues.Select(v => v.ToDto()).ToList());
 }

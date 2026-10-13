@@ -24,6 +24,18 @@ Stand: 2026-10-12. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barc
 - **Standard-Lagerort am Produkt ist optional.** Lagerort löschen → Produkte bleiben, Feld wird leer (`ON DELETE SET NULL`).
 - **Lager global abschaltbar** (`inventory."Settings"`, eine Zeile, `StorageEnabled`). Nur Anzeige: Wer nur Rezepte
   nutzt, sieht keine Lagerorte. Daten bleiben erhalten, die API nimmt sie weiter an.
+- **Bilder für Produkte und Rezepte** liegen in der Datenbank, je Modul eine Tabelle `Images`
+  (`inventory."Images"`, `kitchen."Images"`, Klasse `StoredImage` im SharedKernel). Kein eigener Dateispeicher,
+  damit Backup = DB-Backup bleibt. Pro Bild zwei WebP-Varianten: groß (≤1280 px) und Vorschau (256×256, Ausschnitt
+  per `Interesting.Attention`). Metadaten (EXIF, GPS) werden entfernt, die Ausrichtung vorher angewendet.
+- **Bilder sind unveränderlich:** Neues Bild = neue Id, das alte wird in derselben Transaktion gelöscht. Deshalb darf
+  der Browser sie ein Jahr cachen (`Cache-Control: immutable`). Produkt/Rezept löschen → Bild weg (`ON DELETE SET NULL`
+  am Fremdschlüssel, das Bild selbst löscht der Service).
+- **Bildverarbeitung mit NetVips** (libvips, MIT), nicht ImageSharp: ImageSharp 4 verlangt einen Lizenzschlüssel
+  (Build bricht ohne ab), 3.x hat bekannte Sicherheitslücken. Erlaubt sind nur JPEG, PNG, WebP und GIF; max. 10 MB
+  Upload und 50 Megapixel (geprüft am Header, bevor dekodiert wird). Kaputte/abgeschnittene Dateien → 400.
+- **Die UI verkleinert vor dem Upload** (`RequestImageFileAsync`, max. 1600 px): Handyfotos mit 5–10 MB werden so
+  zu ein paar hundert KB, das spart Upload-Zeit im WLAN. Der Server verlässt sich darauf aber nicht.
 
 ## Reihenfolge und Aufteilung
 
@@ -31,7 +43,7 @@ Stand: 2026-10-12. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barc
 |---|---|---|
 | 1 | ✅ `Store` + `ProductBarcode` + Migration + `GET /api/inventory/barcodes/lookup/{code}` | Claude, du reviewst |
 | 2 | `StorageLocation` anlegen, auflisten, ändern, löschen | ✅ Claude als Musterlösung, du liest nach |
-| 3 | `StockEntry` einlagern + auflisten, Umrechnung der Einheiten | Claude, du reviewst |
+| 3 | ✅ `StockEntry` einlagern + auflisten, Umrechnung der Einheiten, Seite „Bestand“ | Claude, du reviewst |
 | 4 | **Verbrauchen (zuerst ablaufende Charge zuerst) + Unit-Tests** | ✍️ du |
 | 5 | Entsorgen, Korrigieren, Standardkatalog (Seeder), UI-Seiten | Claude, du reviewst |
 
@@ -132,8 +144,8 @@ Das ist ein kleines Feature ohne Beziehungen. Es geht darum, das Muster einmal s
 
 ## ✍️ Aufgabe 4: Verbrauchen, zuerst ablaufende Charge zuerst
 
-Das ist die eigentliche Domänenlogik. Nach Aufgabe 3 gibt es `StockEntry` mit `Quantity`, `BestBefore` (`DateOnly?`)
-und `PurchasedAt`.
+Das ist die eigentliche Domänenlogik. Nach Aufgabe 3 gibt es `StockEntry` mit `Amount`, `BestBefore` (`DateOnly?`)
+und `StockedAt`. (`Amount` statt `Quantity`, weil eine Property `Quantity` die Klasse `Quantity` aus dem SharedKernel verdecken würde.)
 
 **Konzept.** „300 g Mehl verbraucht“ zieht zuerst von der Charge ab, die am frühesten abläuft, dann von der nächsten.
 Chargen ohne MHD kommen zuletzt dran. Bei gleichem MHD geht die ältere Charge vor. Leere Chargen werden gelöscht.
@@ -145,12 +157,12 @@ Reicht der gesamte Bestand nicht, wird **nichts** abgezogen und eine `ConflictEx
 2. Eine reine Funktion, z. B. `internal static class StockConsumption` mit
    `static void Consume(IReadOnlyList<StockEntry> entries, decimal amount)`: Summe prüfen, sortieren, der Reihe nach abziehen.
 3. Service `ConsumeAsync(Guid productId, decimal amount, MeasuringUnit unit, CancellationToken ct)`:
-   Chargen des Produkts laden, Einheit umrechnen (Helfer aus Aufgabe 3), Schritt 2 aufrufen,
+   Chargen des Produkts laden, Einheit umrechnen (`StockService.ToDefaultUnit` aus Aufgabe 3), Schritt 2 aufrufen,
    leere Chargen mit `RemoveRange` löschen, einmal `SaveChangesAsync` aufrufen.
 4. Endpunkt `POST /api/inventory/products/{id:guid}/consume` mit `ConsumeStockRequest(decimal Amount, MeasuringUnit Unit)`
    → 204 / 404 / 409
 
-**API-Hinweise.** Sortieren mit `OrderBy(e => e.BestBefore is null).ThenBy(e => e.BestBefore).ThenBy(e => e.PurchasedAt)`.
+**API-Hinweise.** Sortieren mit `OrderBy(e => e.BestBefore is null).ThenBy(e => e.BestBefore).ThenBy(e => e.StockedAt)`.
 Das `is null` sortiert `false` vor `true`, dadurch landen Chargen ohne MHD hinten. Außerdem `Sum`, `Math.Min`.
 
 **Unit-Tests** in `tests/SmartHomeAutomation.Inventory.Tests` (xUnit, `[Fact]`, `Assert.Equal`, `Assert.Throws<T>`), ohne DB:

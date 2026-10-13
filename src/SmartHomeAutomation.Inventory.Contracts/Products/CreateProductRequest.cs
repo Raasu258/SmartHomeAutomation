@@ -2,9 +2,11 @@
 namespace SmartHomeAutomation.Inventory.Contracts.Products;
 
 // Mit Food → Lebensmittel (FoodProduct), ohne Food → sonstiges Produkt.
-// DefaultStorageLocationId ist optional (null = kein Standard-Lagerort).
+// DefaultStorageLocationId und CategoryId sind optional (null = keiner bzw. keine).
 public sealed record CreateProductRequest(
     string Name,
     MeasuringUnit DefaultUnit,
     FoodDetailsInput? Food,
-    Guid? DefaultStorageLocationId = null);
+    Guid? DefaultStorageLocationId = null,
+    Guid? CategoryId = null,
+    IReadOnlyList<CustomFieldValueInput>? CustomFieldValues = null);

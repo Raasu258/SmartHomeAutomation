@@ -1,5 +1,6 @@
 @page "/recipes"
 @inject RecipesApi RecipesApi
+@inject ImageUrls ImageUrls
 
 <PageTitle>Rezepte</PageTitle>
 
@@ -31,9 +32,15 @@ else
         <MudList T="RecipeSummaryDto">
             @foreach (var recipe in Visible)
             {
-                <MudListItem T="RecipeSummaryDto" Href="@($"recipes/{recipe.Id}")" Icon="@Icons.Material.Filled.MenuBook"
-                             Text="@recipe.Name"
-                             SecondaryText="@($"{recipe.Servings} Portionen · {recipe.CookingTime.ToLabel()}")" />
+                <MudListItem T="RecipeSummaryDto" Href="@($"recipes/{recipe.Id}")">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                        <Thumbnail Src="@ImageUrls.Recipe(recipe.ImageId)" Alt="@recipe.Name" Size="56" Icon="@Icons.Material.Filled.MenuBook" />
+                        <div>
+                            <MudText>@recipe.Name</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">@recipe.Servings Portionen · @recipe.CookingTime.ToLabel()</MudText>
+                        </div>
+                    </MudStack>
+                </MudListItem>
             }
         </MudList>
     </MudPaper>

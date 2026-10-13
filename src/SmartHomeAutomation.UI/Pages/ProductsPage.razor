@@ -2,14 +2,18 @@
 @implements IDisposable
 @inject ProductsApi ProductsApi
 @inject StorageLocationsApi LocationsApi
+@inject ProductCategoriesApi CategoriesApi
 @inject AppFeatures Features
+@inject ImageUrls ImageUrls
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Produkte</PageTitle>
+<PageTitle>Katalog</PageTitle>
 
-<PageHeader Title="Produkte">
+@* Katalog = was es gibt. Wie viel davon wo liegt, zeigt die Bestand-Seite (/stock). Im Code heißt es weiter Product. *@
+<PageHeader Title="Katalog">
     <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Category" Href="products/categories">Kategorien</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                    OnClick="() => OpenDialogAsync(null)">Neu</MudButton>
     </Actions>
@@ -19,6 +23,14 @@
     <MudTextField @bind-Value="_search" Placeholder="Suchen…" Adornment="Adornment.Start"
                   AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 220px; flex: 1;" />
+    @* Gefiltert wird auf dem Server (?categoryId=), anders als die Suche: Die ginge nur im Client (Collation, siehe InventoryDbContext). *@
+    <MudSelect T="Guid?" Value="_categoryId" ValueChanged="OnCategoryChanged" Label="Kategorie" Clearable="true"
+               Variant="Variant.Outlined" Margin="Margin.Dense" ToStringFunc="CategoryName" Style="min-width: 180px; max-width: 240px;">
+        @foreach (var category in _categories)
+        {
+            <MudSelectItem T="Guid?" Value="category.Id">@category.Name</MudSelectItem>
+        }
+    </MudSelect>
     <MudSwitch T="bool" Value="_foodOnly" ValueChanged="OnFoodOnlyChanged" Color="Color.Primary" Label="Nur Lebensmittel" />
     <MudSwitch T="bool" Value="_includeArchived" ValueChanged="OnIncludeArchivedChanged" Label="Archivierte" />
 </MudStack>
@@ -35,6 +47,7 @@ else
         <HeaderContent>
             <MudTh>Name</MudTh>
             <MudTh>Kategorie</MudTh>
+            <MudTh>Lebensmittelgruppe</MudTh>
             <MudTh>Ernährung / Allergene</MudTh>
             <MudTh>Einheit</MudTh>
             @if (Features.StorageEnabled)
@@ -45,9 +58,13 @@ else
         </HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="Name">
-                <MudText Typo="Typo.body1" Style="@(context.IsArchived ? "text-decoration: line-through;" : null)">@context.Name</MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <Thumbnail Src="@ImageUrls.Product(context.ImageId)" Alt="@context.Name" Icon="@Icons.Material.Outlined.Restaurant" />
+                    <MudText Typo="Typo.body1" Style="@(context.IsArchived ? "text-decoration: line-through;" : null)">@context.Name</MudText>
+                </MudStack>
             </MudTd>
-            <MudTd DataLabel="Kategorie">@(context.Food?.Category.ToLabel() ?? "kein Lebensmittel")</MudTd>
+            <MudTd DataLabel="Kategorie">@CategoryName(context.CategoryId)</MudTd>
+            <MudTd DataLabel="Lebensmittelgruppe">@(context.Food?.Category.ToLabel() ?? "kein Lebensmittel")</MudTd>
             <MudTd DataLabel="Ernährung">
                 <DietChips Diet="context.Food?.Diet" Allergens="context.Food?.Allergens" />
             </MudTd>
@@ -80,6 +97,8 @@ else
 @code {
     private IReadOnlyList<ProductDto> _products = [];
     private Dictionary<Guid, string> _locationNames = [];
+    private IReadOnlyList<ProductCategoryDto> _categories = [];
+    private Guid? _categoryId;
     private bool _loading = true;
     private string? _error;
     private string? _search;
@@ -109,12 +128,14 @@ else
         _error = null;
         try
         {
-            var products = ProductsApi.GetAllAsync(_foodOnly, _includeArchived);
+            var products = ProductsApi.GetAllAsync(_foodOnly, _includeArchived, _categoryId);
+            var categories = CategoriesApi.GetAllAsync();
             // Lagerorte nur laden, wenn sie angezeigt werden. Wer nur Rezepte nutzt, spart sich den Request.
             var locations = Features.StorageEnabled ? LocationsApi.GetAllAsync() : Task.FromResult<IReadOnlyList<StorageLocationDto>>([]);
 
             _products = await products;
             _locationNames = (await locations).ToDictionary(l => l.Id, l => l.Name);
+            _categories = await categories;
         }
         catch (ApiException ex)
         {
@@ -127,6 +148,16 @@ else
     }
 
     private string LocationName(Guid? id) => id is { } locationId ? _locationNames.GetValueOrDefault(locationId, "") : "";
+
+    private string CategoryName(Guid? id) => id is { } categoryId
+        ? _categories.FirstOrDefault(c => c.Id == categoryId)?.Name ?? ""
+        : "";
+
+    private Task OnCategoryChanged(Guid? value)
+    {
+        _categoryId = value;
+        return LoadAsync();
+    }
 
     private Task OnFoodOnlyChanged(bool value)
     {

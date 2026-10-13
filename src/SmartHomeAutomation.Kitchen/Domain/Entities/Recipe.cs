@@ -19,6 +19,9 @@ internal sealed class Recipe
     public string Creator { get; private set; } = null!;
     public DateTime CreatedAt { get; private set; }
 
+    // Verweis auf ein StoredImage in kitchen."Images". Die Bytes lädt nur, wer das Bild wirklich abruft.
+    public Guid? ImageId { get; private set; }
+
     public IReadOnlyList<Ingredient> Ingredients => _ingredients;
     public IReadOnlyList<CookingStep> CookingSteps => _cookingSteps;
 
@@ -61,6 +64,14 @@ internal sealed class Recipe
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(servings);
         Servings = servings;
+    }
+
+    // Das Bild selbst legt der RecipeImageService an. Die Entity merkt sich nur, welches es ist.
+    public void ChangeImage(Guid? imageId)
+    {
+        if (imageId == Guid.Empty)
+            throw new ArgumentException("Bild-Id darf nicht leer sein. Kein Bild = null.", nameof(imageId));
+        ImageId = imageId;
     }
 
     // productId verweist auf ein FoodProduct im Inventory-Katalog. Ob es existiert, prüft der RecipeService,

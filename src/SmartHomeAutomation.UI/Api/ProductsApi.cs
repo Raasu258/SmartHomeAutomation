@@ -7,8 +7,13 @@ public sealed class ProductsApi(IHttpClientFactory factory) : ApiClientBase(fact
     private const string Base = "api/inventory/products";
 
     public Task<IReadOnlyList<ProductDto>> GetAllAsync(
-        bool foodOnly = false, bool includeArchived = false, CancellationToken ct = default) =>
-        GetAsync<IReadOnlyList<ProductDto>>($"{Base}?foodOnly={foodOnly}&includeArchived={includeArchived}", ct);
+        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, CancellationToken ct = default)
+    {
+        var url = $"{Base}?foodOnly={foodOnly}&includeArchived={includeArchived}";
+        if (categoryId is { } id)
+            url += $"&categoryId={id}";
+        return GetAsync<IReadOnlyList<ProductDto>>(url, ct);
+    }
 
     public Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         FindAsync<ProductDto>($"{Base}/{id}", ct);
@@ -21,4 +26,12 @@ public sealed class ProductsApi(IHttpClientFactory factory) : ApiClientBase(fact
 
     public Task ArchiveAsync(Guid id, CancellationToken ct = default) => PostAsync($"{Base}/{id}/archive", ct);
     public Task RestoreAsync(Guid id, CancellationToken ct = default) => PostAsync($"{Base}/{id}/restore", ct);
+
+    // Nach dem Speichern aufrufen. Ohne Änderung kein Request.
+    public async Task<ProductDto> ApplyImageAsync(ProductDto product, ImageChange? change, CancellationToken ct = default) => change switch
+    {
+        null => product,
+        { IsRemove: true } => await DeleteAsync<ProductDto>($"{Base}/{product.Id}/image", ct),
+        _ => await PutFileAsync<ProductDto>($"{Base}/{product.Id}/image", change.Data, change.ContentType, "image", ct),
+    };
 }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -54,6 +55,24 @@ public abstract class ApiClientBase(IHttpClientFactory factory)
     protected async Task DeleteAsync(string url, CancellationToken ct)
     {
         using var _ = await SendAsync(http => http.DeleteAsync(url, ct));
+    }
+
+    protected async Task<T> DeleteAsync<T>(string url, CancellationToken ct)
+    {
+        using var response = await SendAsync(http => http.DeleteAsync(url, ct));
+        return await ReadAsync<T>(response, ct);
+    }
+
+    // Datei-Upload als multipart/form-data, wie ein HTML-Formular mit <input type="file" name="file">.
+    // Der Feldname muss zum Parameternamen in der API passen (IFormFile file).
+    protected async Task<T> PutFileAsync<T>(string url, byte[] data, string contentType, string fileName, CancellationToken ct)
+    {
+        using var file = new ByteArrayContent(data);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        using var form = new MultipartFormDataContent { { file, "file", fileName } };
+
+        using var response = await SendAsync(http => http.PutAsync(url, form, ct));
+        return await ReadAsync<T>(response, ct);
     }
 
     private async Task<HttpResponseMessage> SendAsync(

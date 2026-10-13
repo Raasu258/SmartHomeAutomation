@@ -2,6 +2,7 @@
 @page "/recipes/{Id:guid}/edit"
 @inject RecipesApi RecipesApi
 @inject ProductsApi ProductsApi
+@inject ImageUrls ImageUrls
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
@@ -28,6 +29,9 @@ else
     <MudStack Spacing="4">
         <MudPaper Outlined="true" Class="pa-4">
             <MudGrid Spacing="2">
+                <MudItem xs="12">
+                    <ImagePicker CurrentSrc="@ImageUrls.Recipe(_imageId)" @bind-Change="_image" Icon="@Icons.Material.Filled.MenuBook" />
+                </MudItem>
                 <MudItem xs="12" sm="8">
                     <MudTextField @bind-Value="_name" Label="Name" MaxLength="200" />
                 </MudItem>
@@ -51,12 +55,18 @@ else
             @foreach (var row in _ingredients)
             {
                 <MudGrid Spacing="1" Class="mb-2" @key="row">
-                    <MudItem xs="12" sm="5" Class="d-flex align-center gap-1">
+                    <MudItem xs="12" sm="5" Class="d-flex align-center gap-2">
+                        @* Bild des gewählten Lebensmittels, damit man auch ohne Aufklappen sieht, was drin ist *@
+                        <Thumbnail Src="@ImageUrls.Product(row.Product?.ImageId)" Alt="@row.Product?.Name"
+                                   Icon="@Icons.Material.Outlined.Restaurant" />
                         <MudSelect T="ProductDto" Value="row.Product" ValueChanged="p => OnProductChanged(row, p)"
                                    Label="Lebensmittel" ToStringFunc="p => p?.Name ?? string.Empty">
                             @foreach (var product in SelectableProducts(row))
                             {
-                                <MudSelectItem T="ProductDto" Value="product">@product.Name</MudSelectItem>
+                                <MudSelectItem T="ProductDto" Value="product">
+                                    <NameWithImage Name="@product.Name" Src="@ImageUrls.Product(product.ImageId)"
+                                                   Icon="@Icons.Material.Outlined.Restaurant" />
+                                </MudSelectItem>
                             }
                         </MudSelect>
                         @* Fehlt das Lebensmittel noch: direkt hier anlegen, ohne das halb ausgefüllte Rezept zu verlassen. *@
@@ -120,7 +130,10 @@ else
                                            ToStringFunc="r => r?.Product?.Name ?? string.Empty">
                                     @foreach (var ingredient in _ingredients.Where(r => r.Product is not null))
                                     {
-                                        <MudSelectItem T="IngredientRow" Value="ingredient">@ingredient.Product!.Name</MudSelectItem>
+                                        <MudSelectItem T="IngredientRow" Value="ingredient">
+                                            <NameWithImage Name="@ingredient.Product!.Name" Src="@ImageUrls.Product(ingredient.Product.ImageId)"
+                                                           Icon="@Icons.Material.Outlined.Restaurant" />
+                                        </MudSelectItem>
                                     }
                                 </MudSelect>
                             </MudItem>
@@ -156,6 +169,8 @@ else
     private string? _creator;
     private List<IngredientRow> _ingredients = [];
     private List<StepRow> _steps = [];
+    private Guid? _imageId;
+    private ImageChange? _image;
 
     private bool _loading = true;
     private bool _saving;
@@ -201,6 +216,7 @@ else
         _name = recipe.Name;
         _description = recipe.Description;
         _servings = recipe.Servings;
+        _imageId = recipe.ImageId;
 
         var foodsById = _foods.ToDictionary(p => p.Id);
         var rowsByIngredientId = new Dictionary<Guid, IngredientRow>();
@@ -303,6 +319,7 @@ else
                 ? await RecipesApi.CreateAsync(new CreateRecipeRequest(_name, description, _servings, _creator!, ingredients, steps))
                 : await RecipesApi.UpdateAsync(Id!.Value, new UpdateRecipeRequest(_name, description, _servings, ingredients, steps));
 
+            await ApplyImageAsync(saved);
             Snackbar.Add("Rezept gespeichert.", Severity.Success);
             Navigation.NavigateTo($"recipes/{saved.Id}");
         }
@@ -313,6 +330,20 @@ else
         finally
         {
             _saving = false;
+        }
+    }
+
+    // Das Rezept ist da schon gespeichert. Scheitert nur das Bild, trotzdem weiter zur Detailseite:
+    // Ein zweites "Speichern" auf /recipes/new würde das Rezept sonst doppelt anlegen.
+    private async Task ApplyImageAsync(RecipeDto saved)
+    {
+        try
+        {
+            await RecipesApi.ApplyImageAsync(saved, _image);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Bild nicht gespeichert: {ex.Message}", Severity.Warning);
         }
     }
 

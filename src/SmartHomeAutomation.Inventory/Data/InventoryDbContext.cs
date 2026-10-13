@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Domain.Entities;
+using SmartHomeAutomation.SharedKernel.Images;
 
 namespace SmartHomeAutomation.Inventory.Data;
 
@@ -17,9 +18,15 @@ internal sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> op
     // Enthält Products und FoodProducts (TPH). Nur Lebensmittel: Products.OfType<FoodProduct>().
     public DbSet<Product> Products => Set<Product>();
     public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<StockEntry> StockEntries => Set<StockEntry>();
+
+    // Nur die Definitionen. Die Werte hängen an Product und werden über Products geladen.
+    public DbSet<CustomField> CustomFields => Set<CustomField>();
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<InventorySettings> Settings => Set<InventorySettings>();
+    public DbSet<StoredImage> Images => Set<StoredImage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

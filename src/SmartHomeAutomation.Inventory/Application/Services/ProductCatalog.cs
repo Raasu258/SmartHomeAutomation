@@ -18,6 +18,7 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
             : new Product(request.Name, request.DefaultUnit);
 
         await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
+        await SetCategoryAsync(product, request.CategoryId, ct);
         await EnsureUniqueNameAsync(product.Id, product.Name, ct);
 
         db.Products.Add(product);
@@ -41,11 +42,14 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
         return products.ToDictionary(p => p.Id, p => p.ToDto());
     }
 
-    public async Task<IReadOnlyList<ProductDto>> GetAllAsync(bool foodOnly = false, bool includeArchived = false, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ProductDto>> GetAllAsync(
+        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, CancellationToken ct = default)
     {
         IQueryable<Product> query = foodOnly ? db.Products.OfType<FoodProduct>() : db.Products;
         if (!includeArchived)
             query = query.Where(p => !p.IsArchived);
+        if (categoryId is { } id)
+            query = query.Where(p => p.CategoryId == id);
 
         var products = await query.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
         return products.Select(p => p.ToDto()).ToList();
@@ -61,6 +65,7 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
         product.Rename(request.Name);
         product.ChangeDefaultUnit(request.DefaultUnit);
         await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
+        await SetCategoryAsync(product, request.CategoryId, ct);
 
         switch (product, request.Food)
         {
@@ -74,6 +79,7 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
         }
 
         await EnsureUniqueNameAsync(product.Id, product.Name, ct);
+        await ConvertStockAsync(product.Id, oldUnit, product.DefaultUnit, ct);
         await ConvertBarcodePackageSizesAsync(product.Id, oldUnit, product.DefaultUnit, ct);
         await db.SaveChangesAsync(ct);
         return product.ToDto();
@@ -114,6 +120,30 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
             throw new ArgumentException($"Lagerort {id} existiert nicht.");
 
         product.ChangeDefaultStorageLocation(locationId);
+    }
+
+    // Gleiches Prinzip wie beim Lagerort: Unbekannte Kategorie = Eingabefehler (400).
+    private async Task SetCategoryAsync(Product product, Guid? categoryId, CancellationToken ct)
+    {
+        if (categoryId is { } id && !await db.ProductCategories.AnyAsync(c => c.Id == id, ct))
+            throw new ArgumentException($"Kategorie {id} existiert nicht.");
+
+        product.ChangeCategory(categoryId);
+    }
+
+    // Bestand ist in der DefaultUnit gespeichert und wandert mit (1500 g → 1,5 kg). Anders als Packungsgrößen darf er
+    // dabei nicht verschwinden: Geht die Umrechnung nicht (g → Stück), wird die ganze Änderung abgelehnt.
+    private async Task ConvertStockAsync(Guid productId, MeasuringUnit from, MeasuringUnit to, CancellationToken ct)
+    {
+        if (from == to)
+            return;
+
+        var entries = await db.StockEntries.Where(e => e.ProductId == productId).ToListAsync(ct);
+        if (entries.Count > 0 && !from.CanConvertTo(to))
+            throw new ConflictException($"Das Produkt hat noch Bestand in {from}. Daraus lässt sich {to} nicht umrechnen.");
+
+        foreach (var entry in entries)
+            entry.ConvertAmount(from, to);
     }
 
     // Packungsgrößen der Barcodes sind in der DefaultUnit angegeben und müssen bei einer Änderung mitwandern.

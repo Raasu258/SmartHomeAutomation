@@ -13,12 +13,16 @@ COPY src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj src/
 COPY src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj     src/SmartHomeAutomation.Kitchen.Contracts/
 COPY src/SmartHomeAutomation.Inventory.Contracts/SmartHomeAutomation.Inventory.Contracts.csproj src/SmartHomeAutomation.Inventory.Contracts/
 COPY src/SmartHomeAutomation.SharedKernel/SmartHomeAutomation.SharedKernel.csproj               src/SmartHomeAutomation.SharedKernel/
-RUN dotnet restore src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj
+# Nur die native Bildbibliothek (libvips) für die eigene Plattform holen statt für alle zehn (spart ca. 160 MB).
+# uname -m liefert x86_64 bzw. aarch64 (Raspberry Pi), .NET erwartet x64 bzw. arm64.
+# Nicht $TARGETARCH: Das setzt nur BuildKit, der klassische Docker-Builder lässt es leer.
+RUN uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/' > /tmp/arch && \
+    dotnet restore src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj -a $(cat /tmp/arch)
 
 # Dann den eigentlichen Code.
 COPY src/ src/
 RUN dotnet publish src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj \
-    --configuration Release --no-restore --output /app
+    --configuration Release --no-restore -a $(cat /tmp/arch) --self-contained false --output /app
 
 # --- Stage 2: ausführen (kleines Runtime-Image, ohne SDK und Quellcode) ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

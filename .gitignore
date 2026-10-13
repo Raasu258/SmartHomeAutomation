@@ -4,3 +4,5 @@ obj/
 riderModule.iml
 /_ReSharper.Caches/
 .idea/
+# Testbild für SmartHomeAutomation.Api.http (privat, nicht einchecken)
+src/SmartHomeAutomation.Api/bild.jpg

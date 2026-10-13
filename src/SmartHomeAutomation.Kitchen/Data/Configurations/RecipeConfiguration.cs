@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
+using SmartHomeAutomation.SharedKernel.Images;
 
 namespace SmartHomeAutomation.Kitchen.Data.Configurations;
 
@@ -30,5 +31,11 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
             .WithOne()
             .HasForeignKey(s => s.RecipeId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Fehlt das Bild, bleibt das Rezept. Das Bild beim Löschen des Rezepts mitzunehmen, erledigt der RecipeService.
+        builder.HasOne<StoredImage>()
+            .WithMany()
+            .HasForeignKey(r => r.ImageId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

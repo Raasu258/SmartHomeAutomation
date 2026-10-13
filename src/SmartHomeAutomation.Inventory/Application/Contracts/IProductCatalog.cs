@@ -10,7 +10,9 @@ public interface IProductCatalog
     // Für andere Module (Kitchen): viele Produkte in einer Abfrage statt N einzelner.
     Task<IReadOnlyDictionary<Guid, ProductDto>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
 
-    Task<IReadOnlyList<ProductDto>> GetAllAsync(bool foodOnly = false, bool includeArchived = false, CancellationToken ct = default);
+    // categoryId: nur Produkte dieser Kategorie. null = alle.
+    Task<IReadOnlyList<ProductDto>> GetAllAsync(
+        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, CancellationToken ct = default);
     Task<ProductDto?> UpdateAsync(Guid id, UpdateProductRequest request, CancellationToken ct = default);
     Task<bool> ArchiveAsync(Guid id, CancellationToken ct = default);
     Task<bool> RestoreAsync(Guid id, CancellationToken ct = default);

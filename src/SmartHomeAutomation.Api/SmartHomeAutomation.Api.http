@@ -92,6 +92,96 @@ Content-Type: application/json
 ### Lagerort löschen (Produkte behalten, nur ihr Standard-Lagerort wird leer)
 DELETE {{host}}/api/inventory/locations/{{locationId}}
 
+### ---------- Inventory: Kategorien ----------
+
+### Kategorie anlegen
+POST {{host}}/api/inventory/categories
+Content-Type: application/json
+
+{ "name": "Putzmittel" }
+
+> {% client.global.set("categoryId", response.body.id); %}
+
+### Alle Kategorien
+GET {{host}}/api/inventory/categories
+
+### Kategorie umbenennen
+PUT {{host}}/api/inventory/categories/{{categoryId}}
+Content-Type: application/json
+
+{ "name": "Reinigung" }
+
+### Fehlerfall: doppelter Name → 409 (Groß-/Kleinschreibung egal)
+POST {{host}}/api/inventory/categories
+Content-Type: application/json
+
+{ "name": "reinigung" }
+
+### Produkt mit Kategorie anlegen (optional)
+POST {{host}}/api/inventory/products
+Content-Type: application/json
+
+{ "name": "Spülmittel", "defaultUnit": "Milliliter", "categoryId": "{{categoryId}}" }
+
+### Fehlerfall: unbekannte Kategorie → 400
+POST {{host}}/api/inventory/products
+Content-Type: application/json
+
+{ "name": "Glasreiniger", "defaultUnit": "Milliliter", "categoryId": "00000000-0000-0000-0000-000000000001" }
+
+### Produkte einer Kategorie
+GET {{host}}/api/inventory/products?categoryId={{categoryId}}
+
+### Kategorie löschen (Produkte behalten, nur ihre Kategorie wird leer)
+DELETE {{host}}/api/inventory/categories/{{categoryId}}
+
+### ---------- Inventory: Bestand ----------
+
+### Lagerort für den Bestand anlegen (der obere wurde schon gelöscht)
+POST {{host}}/api/inventory/locations
+Content-Type: application/json
+
+{ "name": "Vorratsschrank", "kind": "Ambient" }
+
+> {% client.global.set("pantryId", response.body.id); %}
+
+### Einlagern: legt eine Charge an. Parmesan ist in g, 0,2 kg werden zu 200 g umgerechnet
+POST {{host}}/api/inventory/stock
+Content-Type: application/json
+
+{ "productId": "{{cheeseId}}", "storageLocationId": "{{pantryId}}", "amount": 0.2, "unit": "Kilogram", "bestBefore": "2026-12-01" }
+
+### Zweite Charge ohne MHD (wird beim Verbrauchen zuletzt genommen)
+POST {{host}}/api/inventory/stock
+Content-Type: application/json
+
+{ "productId": "{{cheeseId}}", "storageLocationId": "{{pantryId}}", "amount": 150, "unit": "Gram" }
+
+### Gesamter Bestand (Filter: productId, locationId), zuerst ablaufende Charge zuerst
+GET {{host}}/api/inventory/stock
+
+### Bestand eines Produkts
+GET {{host}}/api/inventory/stock?productId={{cheeseId}}
+
+### Fehlerfall: Einheit passt nicht zum Produkt (g → Stück) → 400
+POST {{host}}/api/inventory/stock
+Content-Type: application/json
+
+{ "productId": "{{cheeseId}}", "storageLocationId": "{{pantryId}}", "amount": 1, "unit": "Piece" }
+
+### Fehlerfall: Einheit ändern, obwohl Bestand in g da ist (g → Stück) → 409
+PUT {{host}}/api/inventory/products/{{cheeseId}}
+Content-Type: application/json
+
+{
+  "name": "Parmesan",
+  "defaultUnit": "Piece",
+  "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] }
+}
+
+### Fehlerfall: Lagerort mit Bestand löschen → bisher 500 (FK Restrict). Deine Übung: vorher prüfen → 409
+DELETE {{host}}/api/inventory/locations/{{pantryId}}
+
 ### ---------- Inventory: Einstellungen ----------
 
 ### Einstellungen lesen
@@ -177,6 +267,43 @@ DELETE {{host}}/api/inventory/stores/{{storeId}}
 ### Barcode löschen
 DELETE {{host}}/api/inventory/barcodes/{{barcodeId}}
 
+### ---------- Inventory: Bilder ----------
+### Bild-Dateien: Ein beliebiges JPG/PNG/WebP/GIF als "bild.jpg" neben diese Datei legen (ist nicht eingecheckt).
+### Max. 10 MB und 50 Megapixel. Gespeichert werden zwei WebP-Varianten (≤1280 px und 256×256), ohne Metadaten.
+
+### Produktbild setzen/ersetzen (das alte Bild wird gelöscht → alte URL liefert 404)
+PUT {{host}}/api/inventory/products/{{pastaId}}/image
+Content-Type: multipart/form-data; boundary=Bild
+
+--Bild
+Content-Disposition: form-data; name="file"; filename="bild.jpg"
+Content-Type: image/jpeg
+
+< ./bild.jpg
+--Bild--
+
+> {% client.global.set("productImageId", response.body.imageId); %}
+
+### Vorschaubild (256×256, Standard) – unveränderlich, darf ein Jahr gecacht werden
+GET {{host}}/api/inventory/images/{{productImageId}}
+
+### Großes Bild
+GET {{host}}/api/inventory/images/{{productImageId}}?size=full
+
+### Fehlerfall: keine Bilddatei → 400
+PUT {{host}}/api/inventory/products/{{pastaId}}/image
+Content-Type: multipart/form-data; boundary=Bild
+
+--Bild
+Content-Disposition: form-data; name="file"; filename="bild.jpg"
+Content-Type: image/jpeg
+
+kein Bild
+--Bild--
+
+### Produktbild entfernen
+DELETE {{host}}/api/inventory/products/{{pastaId}}/image
+
 ### ---------- Kitchen: Rezepte ----------
 
 ### Rezept anlegen. ingredientIndex = Position in "ingredients" (0-basiert)
@@ -221,6 +348,25 @@ Content-Type: application/json
     { "name": "Nudeln kochen", "duration": "00:11:00", "usedIngredients": [ { "ingredientIndex": 0, "amount": 400 } ] }
   ]
 }
+
+### Rezeptbild setzen/ersetzen
+PUT {{host}}/api/kitchen/recipes/{{recipeId}}/image
+Content-Type: multipart/form-data; boundary=Bild
+
+--Bild
+Content-Disposition: form-data; name="file"; filename="bild.jpg"
+Content-Type: image/jpeg
+
+< ./bild.jpg
+--Bild--
+
+> {% client.global.set("recipeImageId", response.body.imageId); %}
+
+### Rezeptbild (Vorschau / groß)
+GET {{host}}/api/kitchen/images/{{recipeImageId}}?size=full
+
+### Rezeptbild entfernen
+DELETE {{host}}/api/kitchen/recipes/{{recipeId}}/image
 
 ### Rezept löschen (409, solange es in einem Job steckt)
 DELETE {{host}}/api/kitchen/recipes/{{recipeId}}

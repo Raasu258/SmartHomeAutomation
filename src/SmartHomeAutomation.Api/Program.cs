@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
 using SmartHomeAutomation.Api.Endpoints;
+using SmartHomeAutomation.Api.Images;
 using SmartHomeAutomation.Api.Infrastructure;
 using SmartHomeAutomation.Inventory;
 using SmartHomeAutomation.Kitchen;
@@ -18,6 +19,9 @@ builder.Services.AddKitchenModule(connectionString);
 // Die Entities prüfen trotzdem selbst (EnumGuard), denn nicht jeder Aufruf kommt über JSON.
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+
+// Zustandslos und threadsicher, eine Instanz reicht.
+builder.Services.AddSingleton<ImageProcessor>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
@@ -53,10 +57,13 @@ app.MapGet("/api/health", () => TypedResults.Ok(new { status = "ok" })).WithTags
 
 app.MapProductEndpoints();
 app.MapStorageLocationEndpoints();
+app.MapProductCategoryEndpoints();
+app.MapStockEndpoints();
 app.MapStoreEndpoints();
 app.MapInventorySettingsEndpoints();
 app.MapBarcodeEndpoints();
 app.MapRecipeEndpoints();
+app.MapImageEndpoints();
 app.MapJobEndpoints();
 
 app.Run();

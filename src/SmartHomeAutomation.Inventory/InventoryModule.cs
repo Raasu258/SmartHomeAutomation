@@ -16,9 +16,12 @@ public static class InventoryModule
 
         services.AddScoped<IProductCatalog, ProductCatalog>();
         services.AddScoped<IStorageLocationService, StorageLocationService>();
+        services.AddScoped<IProductCategoryService, ProductCategoryService>();
+        services.AddScoped<IStockService, StockService>();
         services.AddScoped<IStoreService, StoreService>();
         services.AddScoped<IProductBarcodeService, ProductBarcodeService>();
         services.AddScoped<IInventorySettingsService, InventorySettingsService>();
+        services.AddScoped<IProductImageService, ProductImageService>();
 
         return services;
     }

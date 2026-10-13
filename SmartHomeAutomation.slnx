@@ -5,6 +5,7 @@
     <Platform Name="x86" />
   </Configurations>
   <Folder Name="/src/">
+    <File Path="src\ToDo.md" />
     <Project Path="src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj" />
     <Project Path="src/SmartHomeAutomation.Inventory.Contracts/SmartHomeAutomation.Inventory.Contracts.csproj" />
     <Project Path="src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj" />
@@ -15,6 +16,7 @@
     <Project Path="src/SmartHomeAutomation.Web/SmartHomeAutomation.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SmartHomeAutomation.Api.Tests/SmartHomeAutomation.Api.Tests.csproj" />
     <Project Path="tests/SmartHomeAutomation.Inventory.Tests/SmartHomeAutomation.Inventory.Tests.csproj" />
     <Project Path="tests/SmartHomeAutomation.Kitchen.Tests/SmartHomeAutomation.Kitchen.Tests.csproj" />
   </Folder>

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartHomeAutomation.Inventory.Domain.Entities;
+using SmartHomeAutomation.SharedKernel.Images;
 
 namespace SmartHomeAutomation.Inventory.Data.Configurations;
 
@@ -27,6 +28,24 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasOne<StorageLocation>()
             .WithMany()
             .HasForeignKey(p => p.DefaultStorageLocationId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Die Werte der Zusatzfelder gehören zum Produkt. EF findet das Backing Field _customFieldValues per Namenskonvention.
+        builder.HasMany(p => p.CustomFieldValues)
+            .WithOne()
+            .HasForeignKey(v => v.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Gleiches Prinzip bei der Kategorie.
+        builder.HasOne<ProductCategory>()
+            .WithMany()
+            .HasForeignKey(p => p.CategoryId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Gleiches Prinzip beim Bild: Fehlt es, bleibt das Produkt.
+        builder.HasOne<StoredImage>()
+            .WithMany()
+            .HasForeignKey(p => p.ImageId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

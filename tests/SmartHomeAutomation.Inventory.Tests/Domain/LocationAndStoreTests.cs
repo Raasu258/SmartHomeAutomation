@@ -46,3 +46,26 @@ public class StoreTests
     public void Blank_Throws(string name) =>
         Assert.ThrowsAny<ArgumentException>(() => new Store(name));
 }
+
+public class ProductCategoryTests
+{
+    [Fact]
+    public void Constructor_TrimsName()
+    {
+        Assert.Equal("Putzmittel", new ProductCategory("  Putzmittel ").Name);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Blank_Throws(string name) =>
+        Assert.ThrowsAny<ArgumentException>(() => new ProductCategory(name));
+
+    [Fact]
+    public void Rename_TooLong_Throws()
+    {
+        var category = new ProductCategory("Putzmittel");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => category.Rename(new string('a', ProductCategory.MaxNameLength + 1)));
+    }
+}

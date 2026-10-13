@@ -76,6 +76,42 @@ public class ProductTests
     public void DefaultStorageLocation_EmptyGuid_Throws() =>
         // Guid.Empty ist fast immer ein Fehler im Client (nicht ausgewählt), nicht "kein Lagerort".
         Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece).ChangeDefaultStorageLocation(Guid.Empty));
+
+    [Fact]
+    public void Category_IsOptionalAndCanBeRemoved()
+    {
+        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        Assert.Null(product.CategoryId);
+
+        var household = Guid.NewGuid();
+        product.ChangeCategory(household);
+        Assert.Equal(household, product.CategoryId);
+
+        product.ChangeCategory(null);
+        Assert.Null(product.CategoryId);
+    }
+
+    [Fact]
+    public void Category_EmptyGuid_Throws() =>
+        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece).ChangeCategory(Guid.Empty));
+
+    [Fact]
+    public void Image_IsOptionalAndCanBeRemoved()
+    {
+        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        Assert.Null(product.ImageId);
+
+        var image = Guid.NewGuid();
+        product.ChangeImage(image);
+        Assert.Equal(image, product.ImageId);
+
+        product.ChangeImage(null);
+        Assert.Null(product.ImageId);
+    }
+
+    [Fact]
+    public void Image_EmptyGuid_Throws() =>
+        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece).ChangeImage(Guid.Empty));
 }
 
 public class FoodProductTests

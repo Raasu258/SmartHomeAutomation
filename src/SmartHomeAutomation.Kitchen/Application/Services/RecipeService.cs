@@ -44,11 +44,11 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         var rows = await db.Recipes
             .AsNoTracking()
             .OrderBy(r => r.Name)
-            .Select(r => new { r.Id, r.Name, r.Servings, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
+            .Select(r => new { r.Id, r.Name, r.Servings, r.ImageId, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
             .ToListAsync(ct);
 
         return rows
-            .Select(r => new RecipeSummaryDto(r.Id, r.Name, r.Servings, r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b)))
+            .Select(r => new RecipeSummaryDto(r.Id, r.Name, r.Servings, r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b), r.ImageId))
             .ToList();
     }
 
@@ -83,8 +83,16 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         if (await db.Jobs.AnyAsync(j => j.Items.Any(i => i.RecipeId == id), ct))
             throw new ConflictException($"Recipe {id} wird noch in mindestens einem Job verwendet.");
 
+        var imageId = await db.Recipes.Where(r => r.Id == id).Select(r => r.ImageId).FirstOrDefaultAsync(ct);
+
         // Direktes DELETE ohne vorheriges Laden. Zutaten und Schritte löscht Postgres per ON DELETE CASCADE.
+        // Das Bild nicht: Der FK zeigt vom Rezept aufs Bild, nicht umgekehrt. Deshalb selbst löschen, in derselben Transaktion.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var deleted = await db.Recipes.Where(r => r.Id == id).ExecuteDeleteAsync(ct);
+        if (imageId is { } image)
+            await db.Images.Where(i => i.Id == image).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+
         return deleted > 0;
     }
 

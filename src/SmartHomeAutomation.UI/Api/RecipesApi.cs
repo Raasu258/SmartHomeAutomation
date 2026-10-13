@@ -19,4 +19,12 @@ public sealed class RecipesApi(IHttpClientFactory factory) : ApiClientBase(facto
         PutAsync<RecipeDto>($"{Base}/{id}", request, ct);
 
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
+
+    // Nach dem Speichern aufrufen. Ohne Änderung kein Request.
+    public async Task<RecipeDto> ApplyImageAsync(RecipeDto recipe, ImageChange? change, CancellationToken ct = default) => change switch
+    {
+        null => recipe,
+        { IsRemove: true } => await DeleteAsync<RecipeDto>($"{Base}/{recipe.Id}/image", ct),
+        _ => await PutFileAsync<RecipeDto>($"{Base}/{recipe.Id}/image", change.Data, change.ContentType, "image", ct),
+    };
 }

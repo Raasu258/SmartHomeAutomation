@@ -23,8 +23,8 @@ internal static class ProductEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<ProductDto>>> GetAll(
-        IProductCatalog catalog, CancellationToken ct, bool foodOnly = false, bool includeArchived = false) =>
-        TypedResults.Ok(await catalog.GetAllAsync(foodOnly, includeArchived, ct));
+        IProductCatalog catalog, CancellationToken ct, bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null) =>
+        TypedResults.Ok(await catalog.GetAllAsync(foodOnly, includeArchived, categoryId, ct));
 
     private static async Task<Results<Ok<ProductDto>, NotFound>> GetById(
         Guid id, IProductCatalog catalog, CancellationToken ct) =>

@@ -2,6 +2,7 @@
 @page "/jobs/{Id:guid}/edit"
 @inject JobsApi JobsApi
 @inject RecipesApi RecipesApi
+@inject ImageUrls ImageUrls
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
@@ -47,12 +48,17 @@ else
             @foreach (var row in _items)
             {
                 <MudGrid Spacing="1" Class="mb-2" @key="row">
-                    <MudItem xs="7" sm="8">
+                    <MudItem xs="7" sm="8" Class="d-flex align-center gap-2">
+                        <Thumbnail Src="@ImageUrls.Recipe(row.Recipe?.ImageId)" Alt="@row.Recipe?.Name"
+                                   Icon="@Icons.Material.Outlined.MenuBook" />
                         <MudSelect T="RecipeSummaryDto" @bind-Value="row.Recipe" Label="Rezept"
                                    ToStringFunc="r => r?.Name ?? string.Empty">
                             @foreach (var recipe in _recipes)
                             {
-                                <MudSelectItem T="RecipeSummaryDto" Value="recipe">@recipe.Name</MudSelectItem>
+                                <MudSelectItem T="RecipeSummaryDto" Value="recipe">
+                                    <NameWithImage Name="@recipe.Name" Src="@ImageUrls.Recipe(recipe.ImageId)"
+                                                   Icon="@Icons.Material.Outlined.MenuBook" />
+                                </MudSelectItem>
                             }
                         </MudSelect>
                     </MudItem>

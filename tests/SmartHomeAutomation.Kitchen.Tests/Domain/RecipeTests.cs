@@ -24,6 +24,11 @@ public class RecipeTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new Recipe("Pasta", "muster", servings));
 
     [Fact]
+    public void Image_EmptyGuid_Throws() =>
+        // Kein Bild = null. Guid.Empty ist fast immer ein Fehler im Aufrufer.
+        Assert.Throws<ArgumentException>(() => new Recipe("Pasta", "muster", 2).ChangeImage(Guid.Empty));
+
+    [Fact]
     public void AddIngredient_AmountZero_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => NewRecipe().AddIngredient(Guid.NewGuid(), 0, MeasuringUnit.Gram));
 

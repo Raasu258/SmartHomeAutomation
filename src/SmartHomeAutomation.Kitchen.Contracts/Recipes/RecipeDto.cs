@@ -2,6 +2,7 @@ using SmartHomeAutomation.Inventory.Contracts;
 
 namespace SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
+// ImageId: Bild abrufen über GET /api/kitchen/images/{imageId}. Null = kein Bild.
 public sealed record RecipeDto(
     Guid Id,
     string Name,
@@ -9,6 +10,7 @@ public sealed record RecipeDto(
     int Servings,
     string Creator,
     DateTime CreatedAt,
+    Guid? ImageId,
     TimeSpan CookingTime,
     DietType? Diet,
     IReadOnlyList<Allergen> Allergens,
