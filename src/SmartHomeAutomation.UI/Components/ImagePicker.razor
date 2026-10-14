@@ -1,0 +1,90 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@inject ISnackbar Snackbar
+
+@* Zeigt das aktuelle Bild und lässt es ersetzen oder entfernen. Lädt nichts hoch:
+   Die Änderung geht als ImageChange an den Aufrufer, der sie nach dem Speichern anwendet. *@
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+    <Thumbnail Src="@PreviewSrc" Alt="Bild" Size="96" Icon="@Icon" />
+    <MudStack Spacing="1">
+        <MudFileUpload T="IBrowserFile" @ref="_upload" Accept="image/*" FilesChanged="OnFileChosenAsync" Disabled="_reading">
+            <CustomContent>
+                @* Auf dem Handy bietet "image/*" Kamera und Galerie zur Auswahl an. *@
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.PhotoCamera"
+                           OnClick="@context.OpenFilePickerAsync" Disabled="_reading">
+                    @(_reading ? "Lese Bild…" : HasImage ? "Bild ändern" : "Bild wählen")
+                </MudButton>
+            </CustomContent>
+        </MudFileUpload>
+        @if (HasImage)
+        {
+            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                       OnClick="RemoveAsync" Disabled="_reading">Entfernen</MudButton>
+        }
+    </MudStack>
+</MudStack>
+
+@code {
+    // Kantenlänge, auf die schon im Browser verkleinert wird. Der Server macht daraus höchstens 1280 px.
+    private const int MaxSize = 1600;
+    private const long MaxBytes = 10 * 1024 * 1024;
+
+    // URL des gespeicherten Bildes, null = bisher keins.
+    [Parameter] public string? CurrentSrc { get; set; }
+    [Parameter] public ImageChange? Change { get; set; }
+    [Parameter] public EventCallback<ImageChange?> ChangeChanged { get; set; }
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Image;
+
+    private MudFileUpload<IBrowserFile>? _upload;
+    private string? _preview;
+    private bool _reading;
+
+    private string? PreviewSrc => Change switch
+    {
+        null => CurrentSrc,
+        { IsRemove: true } => null,
+        _ => _preview,
+    };
+
+    private bool HasImage => PreviewSrc is not null;
+
+    private async Task OnFileChosenAsync(IBrowserFile? file)
+    {
+        if (file is null)
+            return;
+
+        _reading = true;
+        try
+        {
+            // Schon im Browser bzw. auf dem Handy verkleinern: Aus einem 8-MB-Foto werden so ein paar hundert KB,
+            // der Upload geht schneller. Der Browser dreht das Bild dabei laut EXIF richtig herum.
+            var resized = await file.RequestImageFileAsync("image/jpeg", MaxSize, MaxSize);
+            await using var stream = resized.OpenReadStream(MaxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var data = buffer.ToArray();
+
+            _preview = $"data:image/jpeg;base64,{Convert.ToBase64String(data)}";
+            await ChangeChanged.InvokeAsync(ImageChange.Upload(data, "image/jpeg"));
+        }
+        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException)
+        {
+            // z. B. HEIC (iPhone) in einem Browser, der das Format nicht kennt, oder eine sehr große Datei.
+            Snackbar.Add($"Bild konnte nicht gelesen werden: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _reading = false;
+            // Sonst löst dieselbe Datei ein zweites Mal kein Ereignis aus (z. B. nach "Entfernen").
+            if (_upload is not null)
+                await _upload.ClearAsync();
+        }
+    }
+
+    private Task RemoveAsync()
+    {
+        _preview = null;
+        // War vorher gar kein Bild gespeichert, gibt es nichts zu löschen: einfach "keine Änderung".
+        return ChangeChanged.InvokeAsync(CurrentSrc is null ? null : ImageChange.Remove);
+    }
+}

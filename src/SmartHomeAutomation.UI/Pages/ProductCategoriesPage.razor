@@ -1,0 +1,115 @@
+@page "/products/categories"
+@inject ProductCategoriesApi CategoriesApi
+@inject ProductsApi ProductsApi
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Kategorien</PageTitle>
+
+@* Unter /products, damit in der Navigation weiter "Katalog" markiert ist. *@
+<PageHeader Title="Kategorien" BackHref="products">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="() => OpenDialogAsync(null)">Neu</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else
+{
+    <MudTable T="ProductCategoryDto" Items="_categories" Loading="_loading" Hover="true" Dense="true"
+              Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Produkte</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">@context.Name</MudTd>
+            <MudTd DataLabel="Produkte">@ProductCount(context.Id)</MudTd>
+            <MudTd Style="text-align: right; white-space: nowrap;">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                               OnClick="() => OpenDialogAsync(context)" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="Löschen"
+                               OnClick="() => DeleteAsync(context)" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText Color="Color.Secondary">Noch keine Kategorien. Zum Beispiel: Putzmittel, Batterien, Drogerie.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    private IReadOnlyList<ProductCategoryDto> _categories = [];
+    private Dictionary<Guid, int> _productCounts = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            // Unabhängig voneinander, also parallel.
+            var categories = CategoriesApi.GetAllAsync();
+            var products = ProductsApi.GetAllAsync(includeArchived: true);
+
+            _categories = await categories;
+            _productCounts = (await products)
+                .Where(p => p.CategoryId is not null)
+                .CountBy(p => p.CategoryId!.Value)
+                .ToDictionary();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private int ProductCount(Guid categoryId) => _productCounts.GetValueOrDefault(categoryId);
+
+    private async Task OpenDialogAsync(ProductCategoryDto? category)
+    {
+        var parameters = new DialogParameters<ProductCategoryDialog> { { d => d.Category, category } };
+        var dialog = await DialogService.ShowAsync<ProductCategoryDialog>(
+            category is null ? "Neue Kategorie" : "Kategorie bearbeiten", parameters, Dialogs.Options);
+
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task DeleteAsync(ProductCategoryDto category)
+    {
+        // Die Datenbank setzt die Kategorie der Produkte auf "keine" (ON DELETE SET NULL). Vorher sagen.
+        var count = ProductCount(category.Id);
+        var message = count == 0
+            ? $"'{category.Name}' wird gelöscht."
+            : $"'{category.Name}' wird gelöscht. {count} Produkt(e) haben danach keine Kategorie mehr.";
+
+        var confirmed = await DialogService.ShowMessageBoxAsync("Kategorie löschen?", message, yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await CategoriesApi.DeleteAsync(category.Id);
+            Snackbar.Add($"'{category.Name}' gelöscht.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -1,0 +1,33 @@
+@* Quadratisches Vorschaubild in fester Größe. Fehlt das Bild oder lädt es nicht, steht dort ein Icon.
+   Das Bild wird zugeschnitten (object-fit: cover), nicht verzerrt. *@
+<span class="sh-thumb @Class" style="--sh-thumb-size: @(Size)px;" title="@Alt">
+    @if (Src is not null && !_failed)
+    {
+        @* lazy: In langen Listen lädt der Browser nur, was sichtbar ist. *@
+        <img src="@Src" alt="@Alt" loading="lazy" @onerror="() => _failed = true" />
+    }
+    else
+    {
+        <MudIcon Icon="@Icon" Style="@($"font-size: {Size / 2}px;")" />
+    }
+</span>
+
+@code {
+    [Parameter] public string? Src { get; set; }
+    [Parameter] public string? Alt { get; set; }
+    [Parameter] public int Size { get; set; } = 40;
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Image;
+    [Parameter] public string? Class { get; set; }
+
+    private bool _failed;
+    private string? _shownSrc;
+
+    // Neues Bild: Fehlerzustand vom alten vergessen.
+    protected override void OnParametersSet()
+    {
+        if (Src == _shownSrc)
+            return;
+        _shownSrc = Src;
+        _failed = false;
+    }
+}

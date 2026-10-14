@@ -1,0 +1,255 @@
+@page "/stock"
+@implements IDisposable
+@inject StockApi StockApi
+@inject ProductsApi ProductsApi
+@inject StorageLocationsApi LocationsApi
+@inject ProductCategoriesApi CategoriesApi
+@inject AppFeatures Features
+@inject ImageUrls ImageUrls
+@inject IDialogService DialogService
+
+<PageTitle>Bestand</PageTitle>
+
+@* Bestand = wie viel wovon wo liegt. Was es überhaupt gibt, steht im Katalog (/products). *@
+<PageHeader Title="Bestand">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Warehouse" Href="storage">Lagerorte</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="() => OpenAddDialogAsync(null)">Einlagern</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (!Features.StorageEnabled)
+{
+    @* Erreichbar über direkten Link, obwohl der Menüpunkt fehlt. Die Daten sind nicht weg, nur ausgeblendet. *@
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
+        Das Lager ist in den <MudLink Href="settings">Einstellungen</MudLink> ausgeschaltet.
+    </MudAlert>
+}
+
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="4" Class="mb-3">
+    <MudTextField @bind-Value="_search" Placeholder="Suchen…" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 220px; flex: 1;" />
+    <MudSelect T="Guid?" @bind-Value="_locationId" Label="Lagerort" Clearable="true" Variant="Variant.Outlined"
+               Margin="Margin.Dense" ToStringFunc="LocationName" Style="min-width: 160px; max-width: 220px;">
+        @foreach (var location in _locations.Values)
+        {
+            <MudSelectItem T="Guid?" Value="location.Id">@location.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="Guid?" @bind-Value="_categoryId" Label="Kategorie" Clearable="true" Variant="Variant.Outlined"
+               Margin="Margin.Dense" ToStringFunc="CategoryName" Style="min-width: 160px; max-width: 220px;">
+        @foreach (var category in _categories)
+        {
+            <MudSelectItem T="Guid?" Value="category.Id">@category.Name</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSwitch T="bool" @bind-Value="_expiringOnly" Color="Color.Warning" Label="@($"Läuft in {ExpiringSoonDays} Tagen ab")" />
+</MudStack>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else
+{
+    @* Eine Zeile pro Produkt mit der Summe. Aufgeklappt: die einzelnen Chargen (Menge, Ort, MHD). *@
+    <MudTable T="StockRow" Items="Rows" Loading="_loading" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm"
+              Elevation="0" Outlined="true">
+        <HeaderContent>
+            <MudTh>Produkt</MudTh>
+            <MudTh>Menge</MudTh>
+            <MudTh>Lagerort</MudTh>
+            <MudTh>Nächstes MHD</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Produkt">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <Thumbnail Src="@ImageUrls.Product(context.Product.ImageId)" Alt="@context.Product.Name"
+                               Icon="@Icons.Material.Outlined.Restaurant" />
+                    <MudText Typo="Typo.body1">@context.Product.Name</MudText>
+                </MudStack>
+            </MudTd>
+            <MudTd DataLabel="Menge"><b>@FormatAmount(context.Total, context.Product.DefaultUnit)</b></MudTd>
+            <MudTd DataLabel="Lagerort">@string.Join(", ", context.LocationIds.Select(id => LocationName(id)))</MudTd>
+            <MudTd DataLabel="Nächstes MHD">
+                <MudText Typo="Typo.body2" Color="BestBeforeColor(context.NextBestBefore)">@FormatDate(context.NextBestBefore)</MudText>
+            </MudTd>
+            <MudTd Style="text-align: right; white-space: nowrap;">
+                <MudTooltip Text="Chargen anzeigen">
+                    <MudIconButton Icon="@(_expanded.Contains(context.Product.Id) ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                                   Size="Size.Small" aria-label="Chargen anzeigen" OnClick="() => ToggleExpanded(context.Product.Id)" />
+                </MudTooltip>
+                <MudTooltip Text="Mehr einlagern">
+                    <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Size="Size.Small" aria-label="Mehr einlagern"
+                                   OnClick="() => OpenAddDialogAsync(context.Product.Id)" />
+                </MudTooltip>
+            </MudTd>
+        </RowTemplate>
+        <ChildRowContent>
+            @if (_expanded.Contains(context.Product.Id))
+            {
+                <MudTr>
+                    <td colspan="5" class="pa-0">
+                        <MudSimpleTable Dense="true" Elevation="0" Class="ml-12 mb-2">
+                            <thead>
+                                <tr>
+                                    <th>Charge</th>
+                                    <th>Lagerort</th>
+                                    <th>MHD</th>
+                                    <th>Eingelagert</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var entry in context.Entries)
+                                {
+                                    <tr>
+                                        <td>@FormatAmount(entry.Amount, entry.Unit)</td>
+                                        <td>@LocationName(entry.StorageLocationId)</td>
+                                        <td><MudText Typo="Typo.body2" Color="BestBeforeColor(entry.BestBefore)">@FormatDate(entry.BestBefore)</MudText></td>
+                                        <td>@entry.StockedAt.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </td>
+                </MudTr>
+            }
+        </ChildRowContent>
+        <NoRecordsContent>
+            <MudText Color="Color.Secondary">
+                @(_entries.Count == 0 ? "Noch nichts eingelagert. Oben auf \"Einlagern\" tippen." : "Nichts passt zu den Filtern.")
+            </MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    // Ab wann eine Charge als "läuft bald ab" gilt (gelb markiert, Filter oben).
+    private const int ExpiringSoonDays = 3;
+
+    // Eine Zeile pro Produkt. Entries kommen von der API schon sortiert: zuerst ablaufende zuerst.
+    private sealed record StockRow(ProductDto Product, IReadOnlyList<StockEntryDto> Entries)
+    {
+        public decimal Total => Entries.Sum(e => e.Amount);
+        public DateOnly? NextBestBefore => Entries.FirstOrDefault(e => e.BestBefore is not null)?.BestBefore;
+        public IEnumerable<Guid> LocationIds => Entries.Select(e => e.StorageLocationId).Distinct();
+    }
+
+    private IReadOnlyList<StockEntryDto> _entries = [];
+    private Dictionary<Guid, ProductDto> _products = [];
+    private Dictionary<Guid, StorageLocationDto> _locations = [];
+    private IReadOnlyList<ProductCategoryDto> _categories = [];
+    private readonly HashSet<Guid> _expanded = [];
+    private bool _loading = true;
+    private string? _error;
+
+    private string? _search;
+    private Guid? _locationId;
+    private Guid? _categoryId;
+    private bool _expiringOnly;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    // Alle Filter laufen im Client: Die Daten sind ohnehin geladen, und so reagiert die Seite sofort.
+    // Lagerort und "läuft ab" filtern Chargen (die Summe zeigt dann nur den passenden Teil),
+    // Suche und Kategorie filtern Produkte.
+    private IEnumerable<StockRow> Rows
+    {
+        get
+        {
+            var entries = _entries.AsEnumerable();
+            if (_locationId is { } locationId)
+                entries = entries.Where(e => e.StorageLocationId == locationId);
+            if (_expiringOnly)
+                entries = entries.Where(e => e.BestBefore is { } date && date <= Today.AddDays(ExpiringSoonDays));
+
+            var rows = entries
+                .GroupBy(e => e.ProductId)
+                .Where(g => _products.ContainsKey(g.Key))
+                .Select(g => new StockRow(_products[g.Key], g.ToList()));
+
+            if (_categoryId is { } categoryId)
+                rows = rows.Where(r => r.Product.CategoryId == categoryId);
+            if (!string.IsNullOrWhiteSpace(_search))
+                rows = rows.Where(r => r.Product.Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
+
+            return rows.OrderBy(r => r.Product.Name);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Features.Changed += OnFeaturesChanged;
+        await Task.WhenAll(LoadAsync(), Features.EnsureLoadedAsync());
+    }
+
+    private void OnFeaturesChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Features.Changed -= OnFeaturesChanged;
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            // Unabhängig voneinander, also parallel. Archivierte Produkte mitladen: Ihr Bestand ist ja noch da.
+            var entries = StockApi.GetAllAsync();
+            var products = ProductsApi.GetAllAsync(includeArchived: true);
+            var locations = LocationsApi.GetAllAsync();
+            var categories = CategoriesApi.GetAllAsync();
+
+            _entries = await entries;
+            _products = (await products).ToDictionary(p => p.Id);
+            _locations = (await locations).ToDictionary(l => l.Id);
+            _categories = await categories;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenAddDialogAsync(Guid? productId)
+    {
+        var parameters = new DialogParameters<AddToStockDialog> { { d => d.ProductId, productId } };
+        var dialog = await DialogService.ShowAsync<AddToStockDialog>("Einlagern", parameters, Dialogs.Options);
+
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private void ToggleExpanded(Guid productId)
+    {
+        if (!_expanded.Remove(productId))
+            _expanded.Add(productId);
+    }
+
+    private string LocationName(Guid? id) => id is { } locationId
+        ? _locations.GetValueOrDefault(locationId)?.Name ?? ""
+        : "";
+
+    private string CategoryName(Guid? id) => id is { } categoryId
+        ? _categories.FirstOrDefault(c => c.Id == categoryId)?.Name ?? ""
+        : "";
+
+    private static string FormatAmount(decimal amount, MeasuringUnit unit) => $"{amount:0.###} {unit.ToLabel()}";
+
+    private static string FormatDate(DateOnly? date) => date?.ToString("dd.MM.yyyy") ?? "–";
+
+    // Abgelaufen rot, bald ablaufend gelb.
+    private static Color BestBeforeColor(DateOnly? date) => date switch
+    {
+        null => Color.Default,
+        { } d when d < Today => Color.Error,
+        { } d when d <= Today.AddDays(ExpiringSoonDays) => Color.Warning,
+        _ => Color.Default,
+    };
+}

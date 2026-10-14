@@ -1,0 +1,19 @@
+@* Für Auswahllisten: Name links, Bild rechts dahinter. ChildContent für Zusatzinfos unter dem Namen. *@
+<span class="sh-name-image">
+    <span class="sh-name-image-text">
+        <span>@Name</span>
+        @if (ChildContent is not null)
+        {
+            <span class="mud-text-secondary" style="font-size: 0.8em;">@ChildContent</span>
+        }
+    </span>
+    <Thumbnail Src="@Src" Alt="@Name" Size="@Size" Icon="@Icon" />
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string? Src { get; set; }
+    [Parameter] public int Size { get; set; } = 32;
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Image;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

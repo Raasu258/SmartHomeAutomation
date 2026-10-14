@@ -1,0 +1,49 @@
+@inject ProductCategoriesApi CategoriesApi
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="_name" Label="Name" Placeholder="z. B. Putzmittel" MaxLength="50"
+                      AutoFocus="true" Immediate="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">Speichern</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    // null = neue Kategorie anlegen
+    [Parameter] public ProductCategoryDto? Category { get; set; }
+
+    private string? _name;
+    private bool _saving;
+
+    protected override void OnParametersSet() => _name = Category?.Name;
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            var saved = Category is null
+                ? await CategoriesApi.CreateAsync(new CreateProductCategoryRequest(_name!))
+                : await CategoriesApi.UpdateAsync(Category.Id, new UpdateProductCategoryRequest(_name!));
+
+            Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (ApiException ex)
+        {
+            // Dialog bleibt offen, damit man den Fehler korrigieren kann (z. B. Name schon vergeben).
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}
