@@ -16,6 +16,7 @@ internal sealed class Ingredient
     public Guid ProductId { get; private set; }
 
     public decimal Amount { get; private set; }
+    
     public MeasuringUnit Unit { get; private set; }
     public string? Note { get; private set; }
 
