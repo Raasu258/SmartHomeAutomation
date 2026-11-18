@@ -125,6 +125,11 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .UseCollation("case_insensitive");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(20)

@@ -21,8 +21,12 @@ internal class Product
     public Guid? DefaultStorageLocationId { get; private set; }
     public Guid? CategoryId { get; private set; }
 
+    
+
     // Verweis auf ein StoredImage. Die Bytes liegen in einer eigenen Tabelle, damit Produktlisten sie nicht mitladen.
     public Guid? ImageId { get; private set; }
+    
+    public ProductOrigin Origin { get; private set; }
 
     // Archivieren statt Löschen: Andere Module (Kitchen) verweisen per Id auf Produkte,
     // ohne dass Inventory davon weiß. Ein hartes Löschen würde dort verwaiste Ids hinterlassen.
@@ -34,12 +38,14 @@ internal class Product
 
     protected Product() { }  // für EF Core
 
-    public Product(string name, MeasuringUnit defaultUnit)
+    public Product(string name, MeasuringUnit defaultUnit, ProductOrigin origin)
     {
         Id = Guid.CreateVersion7();
         CreatedAt = DateTime.UtcNow;
         Rename(name);
         ChangeDefaultUnit(defaultUnit);
+        EnumGuard.ThrowIfUndefined(origin);
+        this.Origin = origin;
     }
 
     public void Rename(string name)

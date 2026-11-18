@@ -8,7 +8,7 @@ public class ProductTests
     [Fact]
     public void Constructor_TrimsName()
     {
-        var product = new Product("  Alufolie ", MeasuringUnit.Piece);
+        var product = new Product("  Alufolie ", MeasuringUnit.Piece, ProductOrigin.UserCreated);
 
         Assert.Equal("Alufolie", product.Name);
         Assert.False(product.IsArchived);
@@ -19,7 +19,7 @@ public class ProductTests
     [InlineData("   ")]
     public void Rename_Blank_Throws(string name)
     {
-        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
 
         Assert.ThrowsAny<ArgumentException>(() => product.Rename(name));
     }
@@ -27,7 +27,7 @@ public class ProductTests
     [Fact]
     public void Rename_TooLong_Throws()
     {
-        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => product.Rename(new string('a', Product.MaxNameLength + 1)));
     }
@@ -35,7 +35,7 @@ public class ProductTests
     [Fact]
     public void Rename_ExactlyMaxLength_IsAllowed()
     {
-        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
 
         product.Rename(new string('a', Product.MaxNameLength));
 
@@ -45,7 +45,7 @@ public class ProductTests
     [Fact]
     public void ArchiveAndRestore_ToggleFlag()
     {
-        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
 
         product.Archive();
         Assert.True(product.IsArchived);
@@ -56,12 +56,12 @@ public class ProductTests
 
     [Fact]
     public void ChangeDefaultUnit_Undefined_Throws() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Product("Alufolie", (MeasuringUnit)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Product("Alufolie", (MeasuringUnit)99, ProductOrigin.UserCreated));
 
     [Fact]
     public void DefaultStorageLocation_IsOptional()
     {
-        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
         Assert.Null(product.DefaultStorageLocationId);
 
         var drawer = Guid.NewGuid();
@@ -75,12 +75,12 @@ public class ProductTests
     [Fact]
     public void DefaultStorageLocation_EmptyGuid_Throws() =>
         // Guid.Empty ist fast immer ein Fehler im Client (nicht ausgewählt), nicht "kein Lagerort".
-        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece).ChangeDefaultStorageLocation(Guid.Empty));
+        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated).ChangeDefaultStorageLocation(Guid.Empty));
 
     [Fact]
     public void Category_IsOptionalAndCanBeRemoved()
     {
-        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
         Assert.Null(product.CategoryId);
 
         var household = Guid.NewGuid();
@@ -93,12 +93,12 @@ public class ProductTests
 
     [Fact]
     public void Category_EmptyGuid_Throws() =>
-        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece).ChangeCategory(Guid.Empty));
+        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated).ChangeCategory(Guid.Empty));
 
     [Fact]
     public void Image_IsOptionalAndCanBeRemoved()
     {
-        var product = new Product("Alufolie", MeasuringUnit.Piece);
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
         Assert.Null(product.ImageId);
 
         var image = Guid.NewGuid();
@@ -111,7 +111,7 @@ public class ProductTests
 
     [Fact]
     public void Image_EmptyGuid_Throws() =>
-        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece).ChangeImage(Guid.Empty));
+        Assert.Throws<ArgumentException>(() => new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated).ChangeImage(Guid.Empty));
 }
 
 public class FoodProductTests
@@ -120,7 +120,7 @@ public class FoodProductTests
     public void Allergens_AreDeduplicatedAndSorted()
     {
         // Sortiert nach Enum-Wert, damit Vergleiche und Anzeige stabil sind, egal in welcher Reihenfolge die UI schickt.
-        var food = new FoodProduct("Pesto", MeasuringUnit.Gram, FoodCategory.Other, DietType.Vegetarian,
+        var food = new FoodProduct("Pesto", MeasuringUnit.Gram, ProductOrigin.UserCreated, FoodCategory.Other, DietType.Vegetarian,
             [Allergen.Nuts, Allergen.Milk, Allergen.Nuts]);
 
         Assert.Equal([Allergen.Milk, Allergen.Nuts], food.Allergens);
@@ -129,7 +129,7 @@ public class FoodProductTests
     [Fact]
     public void Allergens_NullMeansNone()
     {
-        var food = new FoodProduct("Tomate", MeasuringUnit.Piece, FoodCategory.Vegetable, DietType.Vegan, allergens: null);
+        var food = new FoodProduct("Tomate", MeasuringUnit.Piece, ProductOrigin.UserCreated, FoodCategory.Vegetable, DietType.Vegan, allergens: null);
 
         Assert.Empty(food.Allergens);
     }
@@ -137,7 +137,7 @@ public class FoodProductTests
     [Fact]
     public void ChangeFoodDetails_ReplacesAllergens_DoesNotMerge()
     {
-        var food = new FoodProduct("Brot", MeasuringUnit.Piece, FoodCategory.Grain, DietType.Vegan, [Allergen.Gluten, Allergen.Sesame]);
+        var food = new FoodProduct("Brot", MeasuringUnit.Piece, ProductOrigin.UserCreated, FoodCategory.Grain, DietType.Vegan, [Allergen.Gluten, Allergen.Sesame]);
 
         food.ChangeFoodDetails(FoodCategory.Grain, DietType.Vegetarian, [Allergen.Milk]);
 
@@ -149,23 +149,23 @@ public class FoodProductTests
     [Fact]
     public void UndefinedDiet_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new FoodProduct("Tofu", MeasuringUnit.Gram, FoodCategory.Other, (DietType)99));
+            new FoodProduct("Tofu", MeasuringUnit.Gram, ProductOrigin.UserCreated, FoodCategory.Other, (DietType)99));
 
     [Fact]
     public void UndefinedCategory_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new FoodProduct("Tofu", MeasuringUnit.Gram, (FoodCategory)99, DietType.Vegan));
+            new FoodProduct("Tofu", MeasuringUnit.Gram, ProductOrigin.UserCreated, (FoodCategory)99, DietType.Vegan));
 
     [Fact]
     public void UndefinedAllergen_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new FoodProduct("Tofu", MeasuringUnit.Gram, FoodCategory.Other, DietType.Vegan, [Allergen.Soy, (Allergen)99]));
+            new FoodProduct("Tofu", MeasuringUnit.Gram, ProductOrigin.UserCreated,FoodCategory.Other, DietType.Vegan, [Allergen.Soy, (Allergen)99]));
 
     [Fact]
     public void FoodProduct_IsAProduct()
     {
         // TPH: Überall, wo Product erwartet wird (Katalog, Barcodes), funktioniert auch ein Lebensmittel.
-        Product product = new FoodProduct("Milch", MeasuringUnit.Liter, FoodCategory.Dairy, DietType.Vegetarian, [Allergen.Milk]);
+        Product product = new FoodProduct("Milch", MeasuringUnit.Liter, ProductOrigin.UserCreated, FoodCategory.Dairy, DietType.Vegetarian, [Allergen.Milk]);
 
         Assert.IsType<FoodProduct>(product);
     }

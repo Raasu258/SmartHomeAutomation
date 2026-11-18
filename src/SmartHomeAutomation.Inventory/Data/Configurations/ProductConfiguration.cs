@@ -23,6 +23,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => p.Name).IsUnique();
 
         builder.Property(p => p.DefaultUnit).HasConversion<string>().HasMaxLength(20);
+        
+        builder.Property(p => p.Origin).HasConversion<string>().HasMaxLength(30);
 
         // Wird der Lagerort gelöscht, verliert das Produkt nur seinen Standard-Ort (SET NULL), nicht sich selbst.
         builder.HasOne<StorageLocation>()

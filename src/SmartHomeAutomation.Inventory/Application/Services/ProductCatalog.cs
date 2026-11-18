@@ -14,8 +14,8 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
     public async Task<ProductDto> CreateAsync(CreateProductRequest request, CancellationToken ct = default)
     {
         Product product = request.Food is { } food
-            ? new FoodProduct(request.Name, request.DefaultUnit, food.Category, food.Diet, food.Allergens)
-            : new Product(request.Name, request.DefaultUnit);
+            ? new FoodProduct(request.Name, request.DefaultUnit, ProductOrigin.UserCreated, food.Category, food.Diet, food.Allergens)
+            : new Product(request.Name, request.DefaultUnit, ProductOrigin.UserCreated);
 
         await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
         await SetCategoryAsync(product, request.CategoryId, ct);
@@ -43,7 +43,7 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
     }
 
     public async Task<IReadOnlyList<ProductDto>> GetAllAsync(
-        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, CancellationToken ct = default)
+        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, ProductOrigin? origin = null,  CancellationToken ct = default)
     {
         IQueryable<Product> query = foodOnly ? db.Products.OfType<FoodProduct>() : db.Products;
         if (!includeArchived)

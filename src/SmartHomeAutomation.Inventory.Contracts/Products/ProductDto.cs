@@ -7,6 +7,7 @@ public sealed record ProductDto(
     Guid Id,
     string Name,
     MeasuringUnit DefaultUnit,
+    ProductOrigin Origin,
     bool IsArchived,
     DateTime CreatedAt,
     FoodDetailsDto? Food,

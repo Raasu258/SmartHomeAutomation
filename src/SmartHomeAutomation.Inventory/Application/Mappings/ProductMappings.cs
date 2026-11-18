@@ -9,6 +9,7 @@ internal static class ProductMappings
         product.Id,
         product.Name,
         product.DefaultUnit,
+        product.Origin,
         product.IsArchived,
         product.CreatedAt,
         product is FoodProduct food

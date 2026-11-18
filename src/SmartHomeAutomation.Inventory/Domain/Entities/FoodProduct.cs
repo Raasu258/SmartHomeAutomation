@@ -17,10 +17,11 @@ internal sealed class FoodProduct : Product
     public FoodProduct(
         string name,
         MeasuringUnit defaultUnit,
+        ProductOrigin origin,
         FoodCategory category,
         DietType diet,
         IEnumerable<Allergen>? allergens = null)
-        : base(name, defaultUnit)
+        : base(name, defaultUnit, origin)
     {
         ChangeFoodDetails(category, diet, allergens ?? []);
     }

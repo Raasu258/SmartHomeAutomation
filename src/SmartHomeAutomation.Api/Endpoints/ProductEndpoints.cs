@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 
 namespace SmartHomeAutomation.Api.Endpoints;
@@ -23,8 +24,8 @@ internal static class ProductEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<ProductDto>>> GetAll(
-        IProductCatalog catalog, CancellationToken ct, bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null) =>
-        TypedResults.Ok(await catalog.GetAllAsync(foodOnly, includeArchived, categoryId, ct));
+        IProductCatalog catalog, CancellationToken ct, bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, ProductOrigin? origin = null) =>
+        TypedResults.Ok(await catalog.GetAllAsync(foodOnly, includeArchived, categoryId, origin, ct));
 
     private static async Task<Results<Ok<ProductDto>, NotFound>> GetById(
         Guid id, IProductCatalog catalog, CancellationToken ct) =>

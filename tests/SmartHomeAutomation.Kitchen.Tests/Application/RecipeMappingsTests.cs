@@ -10,7 +10,7 @@ namespace SmartHomeAutomation.Kitchen.Tests.Application;
 public class RecipeMappingsTests
 {
     private static ProductDto Food(string name, DietType diet, params Allergen[] allergens) => new(
-        Guid.NewGuid(), name, MeasuringUnit.Gram, IsArchived: false, CreatedAt: DateTime.UtcNow,
+        Guid.NewGuid(), name, MeasuringUnit.Gram, ProductOrigin.UserCreated, IsArchived: false, CreatedAt: DateTime.UtcNow,
         new FoodDetailsDto(FoodCategory.Other, diet, allergens), DefaultStorageLocationId: null, ImageId: null, CategoryId: null, CustomFieldValues: []);
 
     private static (Recipe Recipe, Dictionary<Guid, ProductDto> Products) RecipeWith(params ProductDto[] products)

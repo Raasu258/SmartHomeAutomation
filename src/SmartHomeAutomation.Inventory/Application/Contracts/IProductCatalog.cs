@@ -1,3 +1,4 @@
+using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 
 namespace SmartHomeAutomation.Inventory.Application.Contracts;
@@ -12,7 +13,7 @@ public interface IProductCatalog
 
     // categoryId: nur Produkte dieser Kategorie. null = alle.
     Task<IReadOnlyList<ProductDto>> GetAllAsync(
-        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, CancellationToken ct = default);
+        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, ProductOrigin? origin = null, CancellationToken ct = default);
     Task<ProductDto?> UpdateAsync(Guid id, UpdateProductRequest request, CancellationToken ct = default);
     Task<bool> ArchiveAsync(Guid id, CancellationToken ct = default);
     Task<bool> RestoreAsync(Guid id, CancellationToken ct = default);
