@@ -1,0 +1,7 @@
+[
+  { "key": "pasta", "name": "Nudeln", "defaultUnit": "Gram",
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"] } },
+  { "key": "tomato_sauce", "name": "Passierte Tomaten", "defaultUnit": "Milliliter",
+    "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [] } },
+  { "key": "salt", "name": "Salz", "defaultUnit": "Gram", "food": null }
+]

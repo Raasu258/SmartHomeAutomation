@@ -1,0 +1,109 @@
+[
+  {
+    "name": "Nudeln mit Tomatensauce",
+    "creator": "Seed",
+    "servings": 2,
+    "description": "Veganes Basisrezept: Nudeln, Tomatensauce, Öl.",
+    "ingredients": [
+      { "ref": "water", "productKey": "water", "amount": 1000, "unit": "Milliliter" },
+      { "ref": "salt", "productKey": "salt", "amount": 5, "unit": "Gram" },
+      { "ref": "pasta", "productKey": "pasta", "amount": 200, "unit": "Gram" },
+      { "ref": "sauce", "productKey": "tomato_sauce", "amount": 250, "unit": "Milliliter" },
+      { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" }
+    ],
+    "steps": [
+      { "name": "Wasser aufkochen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
+      { "name": "Nudeln kochen", "durationMinutes": 10,
+        "usedIngredients": [ { "ref": "pasta", "amount": 200 } ] },
+      { "name": "Sauce erhitzen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
+      { "name": "Anrichten", "durationMinutes": 1, "usedIngredients": [] }
+    ]
+  },
+  {
+    "name": "Nudeln mit Tomatensauce und Käse",
+    "creator": "Seed",
+    "servings": 2,
+    "description": "Wie die vegane Variante, zusätzlich mit geriebenem Käse.",
+    "ingredients": [
+      { "ref": "water", "productKey": "water", "amount": 1000, "unit": "Milliliter" },
+      { "ref": "salt", "productKey": "salt", "amount": 5, "unit": "Gram" },
+      { "ref": "pasta", "productKey": "pasta", "amount": 200, "unit": "Gram" },
+      { "ref": "sauce", "productKey": "tomato_sauce", "amount": 250, "unit": "Milliliter" },
+      { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" },
+      { "ref": "cheese", "productKey": "cheese", "amount": 30, "unit": "Gram" }
+    ],
+    "steps": [
+      { "name": "Wasser aufkochen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
+      { "name": "Nudeln kochen", "durationMinutes": 10,
+        "usedIngredients": [ { "ref": "pasta", "amount": 200 } ] },
+      { "name": "Sauce erhitzen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
+      { "name": "Käse darüberstreuen", "durationMinutes": 1,
+        "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] }
+    ]
+  },
+  {
+    "name": "Nudeln mit Sahnesauce und Käse",
+    "creator": "Seed",
+    "servings": 2,
+    "description": "Vegetarisch, mit Milch und Gluten.",
+    "ingredients": [
+      { "ref": "water", "productKey": "water", "amount": 1000, "unit": "Milliliter" },
+      { "ref": "salt", "productKey": "salt", "amount": 5, "unit": "Gram" },
+      { "ref": "pasta", "productKey": "pasta", "amount": 200, "unit": "Gram" },
+      { "ref": "cream", "productKey": "cream", "amount": 200, "unit": "Milliliter" },
+      { "ref": "cheese", "productKey": "cheese", "amount": 30, "unit": "Gram" }
+    ],
+    "steps": [
+      { "name": "Wasser aufkochen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
+      { "name": "Nudeln kochen", "durationMinutes": 10,
+        "usedIngredients": [ { "ref": "pasta", "amount": 200 } ] },
+      { "name": "Sahnesauce erhitzen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "cream", "amount": 200 } ] },
+      { "name": "Käse einrühren", "durationMinutes": 1,
+        "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] }
+    ]
+  },
+  {
+    "name": "Reis mit Tomatensauce",
+    "creator": "Seed",
+    "servings": 2,
+    "description": "Veganes Basisrezept mit Reis statt Nudeln.",
+    "ingredients": [
+      { "ref": "water", "productKey": "water", "amount": 400, "unit": "Milliliter" },
+      { "ref": "salt", "productKey": "salt", "amount": 3, "unit": "Gram" },
+      { "ref": "rice", "productKey": "rice", "amount": 180, "unit": "Gram" },
+      { "ref": "sauce", "productKey": "tomato_sauce", "amount": 250, "unit": "Milliliter" },
+      { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" }
+    ],
+    "steps": [
+      { "name": "Wasser aufkochen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "water", "amount": 400 }, { "ref": "salt", "amount": 3 } ] },
+      { "name": "Reis kochen", "durationMinutes": 18,
+        "usedIngredients": [ { "ref": "rice", "amount": 180 } ] },
+      { "name": "Sauce erhitzen", "durationMinutes": 5,
+        "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] }
+    ]
+  },
+  {
+    "name": "Haferbrei mit Milch",
+    "creator": "Seed",
+    "servings": 1,
+    "description": "Vegetarisch, einfachstes Rezept: erhitzen, einrühren, quellen lassen.",
+    "ingredients": [
+      { "ref": "milk", "productKey": "milk", "amount": 300, "unit": "Milliliter" },
+      { "ref": "oats", "productKey": "oats", "amount": 80, "unit": "Gram" }
+    ],
+    "steps": [
+      { "name": "Milch erhitzen", "durationMinutes": 4,
+        "usedIngredients": [ { "ref": "milk", "amount": 300 } ] },
+      { "name": "Haferflocken einrühren", "durationMinutes": 1,
+        "usedIngredients": [ { "ref": "oats", "amount": 80 } ] },
+      { "name": "Quellen lassen", "durationMinutes": 5, "usedIngredients": [] }
+    ]
+  }
+]

@@ -15,6 +15,10 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Seed-Rohdaten reisen als Resource in der DLL mit statt als lose Datei im Ausgabeverzeichnis. -->
+    <EmbeddedResource Include="Data\Seed\*.json" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Kitchen darf Inventory kennen (Katalog), nie umgekehrt. -->
     <ProjectReference Include="..\SmartHomeAutomation.Inventory\SmartHomeAutomation.Inventory.csproj" />
   </ItemGroup>

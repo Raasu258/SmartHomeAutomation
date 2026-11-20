@@ -1,0 +1,34 @@
+[
+  { "key": "pasta", "name": "Nudeln", "defaultUnit": "Gram",
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"] } },
+
+  { "key": "rice", "name": "Reis", "defaultUnit": "Gram",
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": [] } },
+
+  { "key": "oats", "name": "Haferflocken", "defaultUnit": "Gram",
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"] } },
+
+  { "key": "water", "name": "Wasser", "defaultUnit": "Milliliter",
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [] } },
+
+  { "key": "salt", "name": "Salz", "defaultUnit": "Gram",
+    "food": { "category": "Spice", "diet": "Vegan", "allergens": [] } },
+
+  { "key": "tomato_sauce", "name": "Passierte Tomaten", "defaultUnit": "Milliliter",
+    "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [] } },
+
+  { "key": "cream", "name": "Sahne", "defaultUnit": "Milliliter",
+    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] } },
+
+  { "key": "milk", "name": "Milch", "defaultUnit": "Milliliter",
+    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] } },
+
+  { "key": "cheese", "name": "Käse, gerieben", "defaultUnit": "Gram",
+    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] } },
+
+  { "key": "olive_oil", "name": "Olivenöl", "defaultUnit": "Milliliter",
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [] } },
+
+  { "key": "vegetable_stock", "name": "Gemüsebrühe", "defaultUnit": "Milliliter",
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [] } }
+]

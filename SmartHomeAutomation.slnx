@@ -18,6 +18,7 @@
     <File Path="src/docu/TODO.md" />
     <Folder Name="/src/docu/plan/">
       <File Path="src/docu/plan/inventory_stock_guide.md" />
+      <File Path="src/docu/plan/seed_data_guide.md" />
       <File Path="src/docu/plan/smarthome_roadmap.md" />
     </Folder>
   </Folder>

@@ -11,6 +11,10 @@
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Seed-Rohdaten reisen als Resource in der DLL mit statt als lose Datei im Ausgabeverzeichnis. -->
+    <EmbeddedResource Include="Data\Seed\*.json" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Öffentliche DTOs/Enums liegen in einem eigenen Projekt, damit Frontends sie ohne EF nutzen können. -->
