@@ -71,21 +71,26 @@ Konstruktoren/Methoden, die schon alle Validierung enthalten). Es wird keine neu
 selbst. Der Seeder ist im Kern eine Schleife über die JSON-Einträge, die diese vorhandenen Bausteine in der
 richtigen Reihenfolge aufruft.
 
-## Geplante Dateien (noch nicht geschrieben)
+## Dateien
 
 ```
+src/SmartHomeAutomation.SharedKernel/
+└── EmbeddedJson.cs                              ✅ liest EmbeddedResource-JSON (beide Seeder)
+
 src/SmartHomeAutomation.Inventory/
 ├── Data/Seed/products.json                      ✅ angelegt
-├── Application/Contracts/IProductSeeder.cs      ⬜ zu schreiben
-└── Application/Services/ProductSeeder.cs        ⬜ zu schreiben
+├── Data/Seed/ProductSeedEntry.cs                ✅ Records zum Deserialisieren
+├── Application/Contracts/IProductSeeder.cs      ✅
+└── Application/Services/ProductSeeder.cs        ✅
 
 src/SmartHomeAutomation.Kitchen/
 ├── Data/Seed/recipes.json                       ✅ angelegt
-├── Application/Contracts/IRecipeSeeder.cs        ⬜ zu schreiben
-└── Application/Services/RecipeSeeder.cs          ⬜ zu schreiben
+├── Data/Seed/RecipeSeedEntry.cs                 ✅ Records zum Deserialisieren
+├── Application/Contracts/IRecipeSeeder.cs       ✅
+└── Application/Services/RecipeSeeder.cs         ✅
 
 src/SmartHomeAutomation.Api/
-└── Endpoints/DevSeedEndpoints.cs                 ⬜ zu schreiben, nur in Development gemappt
+└── Endpoints/DevSeedEndpoints.cs                ✅ POST /api/dev/seed, nur in Development gemappt
 ```
 
 Reihenfolge beim Schreiben: zuerst die Deserialisierungs-Records (`SeedProductEntry` usw.), dann

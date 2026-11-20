@@ -7,6 +7,7 @@
 @inject AppFeatures Features
 @inject ImageUrls ImageUrls
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Bestand</PageTitle>
 
@@ -70,6 +71,12 @@ else
                     <Thumbnail Src="@ImageUrls.Product(context.Product.ImageId)" Alt="@context.Product.Name"
                                Icon="@Icons.Material.Outlined.Restaurant" />
                     <MudText Typo="Typo.body1">@context.Product.Name</MudText>
+                    @if (context.Product.DeletionRequestedAt is not null)
+                    {
+                        <MudTooltip Text="Wird gelöscht, sobald der Bestand aufgebraucht ist.">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Löschen vorgemerkt</MudChip>
+                        </MudTooltip>
+                    }
                 </MudStack>
             </MudTd>
             <MudTd DataLabel="Menge"><b>@FormatAmount(context.Total, context.Product.DefaultUnit)</b></MudTd>
@@ -82,10 +89,18 @@ else
                     <MudIconButton Icon="@(_expanded.Contains(context.Product.Id) ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
                                    Size="Size.Small" aria-label="Chargen anzeigen" OnClick="() => ToggleExpanded(context.Product.Id)" />
                 </MudTooltip>
-                <MudTooltip Text="Mehr einlagern">
-                    <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Size="Size.Small" aria-label="Mehr einlagern"
-                                   OnClick="() => OpenAddDialogAsync(context.Product.Id)" />
+                <MudTooltip Text="Entnehmen">
+                    <MudIconButton Icon="@Icons.Material.Filled.RemoveCircleOutline" Size="Size.Small" aria-label="Entnehmen"
+                                   OnClick="() => OpenConsumeDialogAsync(context.Product)" />
                 </MudTooltip>
+                @* Archivierte Produkte kann man nicht einlagern (die API lehnt es ab), nur aufbrauchen. *@
+                @if (!context.Product.IsArchived)
+                {
+                    <MudTooltip Text="Mehr einlagern">
+                        <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Size="Size.Small" aria-label="Mehr einlagern"
+                                       OnClick="() => OpenAddDialogAsync(context.Product.Id)" />
+                    </MudTooltip>
+                }
             </MudTd>
         </RowTemplate>
         <ChildRowContent>
@@ -100,6 +115,7 @@ else
                                     <th>Lagerort</th>
                                     <th>MHD</th>
                                     <th>Eingelagert</th>
+                                    <th></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -110,6 +126,13 @@ else
                                         <td>@LocationName(entry.StorageLocationId)</td>
                                         <td><MudText Typo="Typo.body2" Color="BestBeforeColor(entry.BestBefore)">@FormatDate(entry.BestBefore)</MudText></td>
                                         <td>@entry.StockedAt.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                                        <td style="text-align: right;">
+                                            @* Ganze Charge weg, unabhängig vom MHD: weggeworfen, verschenkt, verdorben. *@
+                                            <MudTooltip Text="Charge ausbuchen">
+                                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small"
+                                                               aria-label="Charge ausbuchen" OnClick="() => RemoveEntryAsync(context.Product, entry)" />
+                                            </MudTooltip>
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -224,6 +247,42 @@ else
 
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
+    }
+
+    private async Task OpenConsumeDialogAsync(ProductDto product)
+    {
+        // Gesamtbestand aus allen Chargen, nicht nur aus den gefilterten: Verbraucht wird immer über alle.
+        var available = _entries.Where(e => e.ProductId == product.Id).Sum(e => e.Amount);
+        var parameters = new DialogParameters<ConsumeStockDialog>
+        {
+            { d => d.Product, product },
+            { d => d.Available, available },
+        };
+        var dialog = await DialogService.ShowAsync<ConsumeStockDialog>($"{product.Name} entnehmen", parameters, Dialogs.Options);
+
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task RemoveEntryAsync(ProductDto product, StockEntryDto entry)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Charge ausbuchen",
+            $"{FormatAmount(entry.Amount, entry.Unit)} {product.Name} ({LocationName(entry.StorageLocationId)}) komplett ausbuchen?",
+            yesText: "Ausbuchen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await StockApi.RemoveAsync(entry.Id);
+            Snackbar.Add($"Charge {product.Name} ausgebucht.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 
     private void ToggleExpanded(Guid productId)

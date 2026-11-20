@@ -23,6 +23,9 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // Zustandslos und threadsicher, eine Instanz reicht.
 builder.Services.AddSingleton<ImageProcessor>();
 
+// Löscht zum Löschen vorgemerkte Produkte, sobald sie frei sind (stündlich).
+builder.Services.AddHostedService<ProductPurgeWorker>();
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddOpenApi();
@@ -48,6 +51,7 @@ if (app.Environment.IsDevelopment())
 
     app.MapOpenApi();            // /openapi/v1.json
     app.MapScalarApiReference(); // /scalar – UI zum Ausprobieren
+    app.MapDevEndpoints();       // /api/dev/seed, /api/dev/purge-products
 }
 
 app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();

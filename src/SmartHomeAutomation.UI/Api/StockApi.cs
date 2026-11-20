@@ -12,4 +12,11 @@ public sealed class StockApi(IHttpClientFactory factory) : ApiClientBase(factory
 
     public Task<StockEntryDto> AddAsync(AddToStockRequest request, CancellationToken ct = default) =>
         PostAsync<StockEntryDto>(Base, request, ct);
+
+    // Welche Chargen es trifft, entscheidet der Server (zuerst ablaufende zuerst). Zu wenig Bestand → ApiException (409).
+    public Task ConsumeAsync(Guid productId, ConsumeStockRequest request, CancellationToken ct = default) =>
+        PostAsync($"api/inventory/products/{productId}/consume", request, ct);
+
+    // Eine Charge komplett ausbuchen.
+    public Task RemoveAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
 }

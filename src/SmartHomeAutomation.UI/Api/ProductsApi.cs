@@ -1,3 +1,4 @@
+using System.Net;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 
 namespace SmartHomeAutomation.UI.Api;
@@ -26,6 +27,11 @@ public sealed class ProductsApi(IHttpClientFactory factory) : ApiClientBase(fact
 
     public Task ArchiveAsync(Guid id, CancellationToken ct = default) => PostAsync($"{Base}/{id}/archive", ct);
     public Task RestoreAsync(Guid id, CancellationToken ct = default) => PostAsync($"{Base}/{id}/restore", ct);
+
+    // true = sofort gelöscht (204). false = noch Bestand oder in Rezepten, deshalb nur vorgemerkt (202).
+    // Grundbestand (Origin Seed) → ApiException (409).
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default) =>
+        await DeleteWithStatusAsync($"{Base}/{id}", ct) == HttpStatusCode.NoContent;
 
     // Nach dem Speichern aufrufen. Ohne Änderung kein Request.
     public async Task<ProductDto> ApplyImageAsync(ProductDto product, ImageChange? change, CancellationToken ct = default) => change switch

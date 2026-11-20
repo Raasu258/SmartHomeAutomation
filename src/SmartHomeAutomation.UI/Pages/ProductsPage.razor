@@ -61,6 +61,12 @@ else
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <Thumbnail Src="@ImageUrls.Product(context.ImageId)" Alt="@context.Name" Icon="@Icons.Material.Outlined.Restaurant" />
                     <MudText Typo="Typo.body1" Style="@(context.IsArchived ? "text-decoration: line-through;" : null)">@context.Name</MudText>
+                    @if (context.DeletionRequestedAt is not null)
+                    {
+                        <MudTooltip Text="Wird gelöscht, sobald kein Bestand mehr da ist und kein Rezept es nutzt.">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Löschen vorgemerkt</MudChip>
+                        </MudTooltip>
+                    }
                 </MudStack>
             </MudTd>
             <MudTd DataLabel="Kategorie">@CategoryName(context.CategoryId)</MudTd>
@@ -78,13 +84,26 @@ else
                                OnClick="() => OpenDialogAsync(context)" />
                 @if (context.IsArchived)
                 {
-                    <MudIconButton Icon="@Icons.Material.Filled.Unarchive" Size="Size.Small" aria-label="Wiederherstellen"
-                                   OnClick="() => SetArchivedAsync(context, false)" />
+                    @* Wiederherstellen hebt auch eine Löschvormerkung auf (Product.Restore). *@
+                    <MudTooltip Text="@(context.DeletionRequestedAt is null ? "Wiederherstellen" : "Löschen abbrechen")">
+                        <MudIconButton Icon="@Icons.Material.Filled.Unarchive" Size="Size.Small" aria-label="Wiederherstellen"
+                                       OnClick="() => SetArchivedAsync(context, false)" />
+                    </MudTooltip>
                 }
                 else
                 {
-                    <MudIconButton Icon="@Icons.Material.Filled.Archive" Size="Size.Small" aria-label="Archivieren"
-                                   OnClick="() => SetArchivedAsync(context, true)" />
+                    <MudTooltip Text="Archivieren">
+                        <MudIconButton Icon="@Icons.Material.Filled.Archive" Size="Size.Small" aria-label="Archivieren"
+                                       OnClick="() => SetArchivedAsync(context, true)" />
+                    </MudTooltip>
+                }
+                @* Grundbestand lässt sich nur archivieren (API: 409). Schon vorgemerkte brauchen keinen zweiten Klick. *@
+                @if (context.Origin != ProductOrigin.Seed && context.DeletionRequestedAt is null)
+                {
+                    <MudTooltip Text="Löschen">
+                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error"
+                                       aria-label="Löschen" OnClick="() => DeleteAsync(context)" />
+                    </MudTooltip>
                 }
             </MudTd>
         </RowTemplate>
@@ -192,6 +211,32 @@ else
                 await ProductsApi.RestoreAsync(product.Id);
 
             Snackbar.Add(archive ? $"'{product.Name}' archiviert." : $"'{product.Name}' wiederhergestellt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    // Ob sofort gelöscht oder nur vorgemerkt wird, entscheidet der Server (Bestand, Rezepte). Die Meldung erklärt beides vorab.
+    private async Task DeleteAsync(ProductDto product)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Produkt löschen",
+            $"'{product.Name}' löschen? Liegt noch Bestand im Lager oder nutzt ein Rezept das Produkt, wird es archiviert "
+            + "und automatisch gelöscht, sobald beides nicht mehr der Fall ist.",
+            yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            var deleted = await ProductsApi.DeleteAsync(product.Id);
+            Snackbar.Add(deleted
+                    ? $"'{product.Name}' gelöscht."
+                    : $"'{product.Name}' ist noch in Bestand oder Rezepten und wurde zum Löschen vorgemerkt.",
+                deleted ? Severity.Success : Severity.Info);
             await LoadAsync();
         }
         catch (ApiException ex)

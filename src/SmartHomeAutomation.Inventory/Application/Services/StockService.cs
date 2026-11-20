@@ -4,11 +4,12 @@ using SmartHomeAutomation.Inventory.Application.Mappings;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Inventory.Data;
+using SmartHomeAutomation.Inventory.Domain;
 using SmartHomeAutomation.Inventory.Domain.Entities;
 
 namespace SmartHomeAutomation.Inventory.Application.Services;
 
-internal sealed class StockService(InventoryDbContext db) : IStockService
+internal sealed class StockService(InventoryDbContext db, IProductCatalog catalog) : IStockService
 {
     public async Task<IReadOnlyList<StockEntryDto>> GetAllAsync(Guid? productId = null, Guid? locationId = null, CancellationToken ct = default)
     {
@@ -58,8 +59,54 @@ internal sealed class StockService(InventoryDbContext db) : IStockService
         return entry.ToDto(product.DefaultUnit);
     }
 
+    // Archivierte und zum Löschen vorgemerkte Produkte dürfen verbraucht werden, genau dafür ist der Restbestand ja da.
+    public async Task<bool> ConsumeAsync(Guid productId, ConsumeStockRequest request, CancellationToken ct = default)
+    {
+        var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId, ct);
+        if (product is null)
+            return false;
+
+        var amount = ToDefaultUnit(request.Amount, request.Unit, product.DefaultUnit);
+        var entries = await db.StockEntries.Where(e => e.ProductId == productId).ToListAsync(ct);
+
+        // Wirft bei zu wenig Bestand, bevor irgendeine Charge geändert wurde. Dann wird auch nichts gespeichert.
+        StockConsumption.Consume(entries, amount);
+
+        db.StockEntries.RemoveRange(entries.Where(e => e.IsEmpty));
+        await db.SaveChangesAsync(ct);
+
+        await PurgeIfFreedAsync(product, ct);
+        return true;
+    }
+
+    public async Task<bool> RemoveAsync(Guid id, CancellationToken ct = default)
+    {
+        var entry = await db.StockEntries.FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (entry is null)
+            return false;
+
+        db.StockEntries.Remove(entry);
+        await db.SaveChangesAsync(ct);
+
+        var product = await db.Products.AsNoTracking().FirstAsync(p => p.Id == entry.ProductId, ct);
+        await PurgeIfFreedAsync(product, ct);
+        return true;
+    }
+
+    // War die letzte Charge eines vorgemerkten Produkts weg, gleich löschen statt auf den stündlichen Worker zu warten.
+    // Ob noch ein Rezept das Produkt nutzt, prüft der ProductCatalog. Der Worker bleibt das Sicherheitsnetz.
+    private async Task PurgeIfFreedAsync(Product product, CancellationToken ct)
+    {
+        if (product.DeletionRequestedAt is null)
+            return;
+        if (await db.StockEntries.AnyAsync(e => e.ProductId == product.Id, ct))
+            return;
+
+        await catalog.PurgePendingDeletionsAsync(ct);
+    }
+
     // Bestand wird immer in der DefaultUnit gespeichert (Entscheidung im inventory_stock_guide.md).
-    // Diesen Helfer brauchst du in Aufgabe 4 wieder: Verbrauchen nimmt ebenfalls Menge + beliebige Einheit an.
+    // Einlagern und Verbrauchen nehmen beide Menge + beliebige umrechenbare Einheit an.
     internal static decimal ToDefaultUnit(decimal amount, MeasuringUnit unit, MeasuringUnit defaultUnit)
     {
         if (unit.IsEstimate())

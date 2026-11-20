@@ -15,6 +15,10 @@ internal static class StockEndpoints
         group.MapGet("/", GetAll);
         group.MapGet("/{id:guid}", GetById).WithName(GetStockEntryById);
         group.MapPost("/", Add);
+        group.MapDelete("/{id:guid}", Remove);
+
+        // Verbrauchen gehört zum Produkt, nicht zu einer Charge: Welche Chargen es trifft, entscheidet der Server.
+        app.MapPost("/api/inventory/products/{id:guid}/consume", Consume).WithTags("Inventory: Bestand");
 
         return app;
     }
@@ -34,4 +38,14 @@ internal static class StockEndpoints
         var entry = await stock.AddAsync(request, ct);
         return TypedResults.CreatedAtRoute(entry, GetStockEntryById, new { id = entry.Id });
     }
+
+    // Zu wenig Bestand → ConflictException → 409 über den DomainExceptionHandler.
+    private static async Task<Results<NoContent, NotFound>> Consume(
+        Guid id, ConsumeStockRequest request, IStockService stock, CancellationToken ct) =>
+        await stock.ConsumeAsync(id, request, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // Charge komplett ausbuchen (weggeworfen, verschenkt).
+    private static async Task<Results<NoContent, NotFound>> Remove(
+        Guid id, IStockService stock, CancellationToken ct) =>
+        await stock.RemoveAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 }

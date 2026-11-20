@@ -9,7 +9,8 @@ using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Inventory.Application.Services;
 
-internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
+// usageChecks: Antworten anderer Module auf "Verwendest du das Produkt noch?". Leer, wenn kein Modul fragt.
+internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProductUsageCheck> usageChecks) : IProductCatalog
 {
     public async Task<ProductDto> CreateAsync(CreateProductRequest request, CancellationToken ct = default)
     {
@@ -102,6 +103,70 @@ internal sealed class ProductCatalog(InventoryDbContext db) : IProductCatalog
 
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    public async Task<ProductDeletionResult> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (product is null)
+            return ProductDeletionResult.NotFound;
+
+        // Der nächste Seed-Lauf würde ein gelöschtes Seed-Produkt ohnehin neu anlegen. Ausblenden reicht.
+        if (product.Origin == ProductOrigin.Seed)
+            throw new ConflictException($"'{product.Name}' gehört zum Grundbestand und kann nur archiviert werden.");
+
+        if (await IsFreeAsync(product.Id, ct))
+        {
+            await HardDeleteAsync([product], ct);
+            return ProductDeletionResult.Deleted;
+        }
+
+        product.RequestDeletion();
+        await db.SaveChangesAsync(ct);
+        return ProductDeletionResult.DeletionRequested;
+    }
+
+    public async Task<int> PurgePendingDeletionsAsync(CancellationToken ct = default)
+    {
+        var pending = await db.Products.Where(p => p.DeletionRequestedAt != null).ToListAsync(ct);
+
+        var free = new List<Product>();
+        foreach (var product in pending)
+            if (await IsFreeAsync(product.Id, ct))
+                free.Add(product);
+
+        await HardDeleteAsync(free, ct);
+        return free.Count;
+    }
+
+    // Frei = kein Bestand und von keinem anderen Modul mehr verwendet.
+    private async Task<bool> IsFreeAsync(Guid productId, CancellationToken ct)
+    {
+        if (await db.StockEntries.AnyAsync(e => e.ProductId == productId, ct))
+            return false;
+
+        foreach (var check in usageChecks)
+            if (await check.IsInUseAsync(productId, ct))
+                return false;
+
+        return true;
+    }
+
+    // Barcodes und Zusatzfeld-Werte löscht Postgres per ON DELETE CASCADE. Das Bild nicht: Der FK zeigt vom Produkt
+    // aufs Bild, nicht umgekehrt. Deshalb selbst löschen, in derselben Transaktion (wie beim Rezept).
+    private async Task HardDeleteAsync(IReadOnlyList<Product> products, CancellationToken ct)
+    {
+        if (products.Count == 0)
+            return;
+
+        var imageIds = products.Select(p => p.ImageId).OfType<Guid>().ToList();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        db.Products.RemoveRange(products);
+        await db.SaveChangesAsync(ct);
+        if (imageIds.Count > 0)
+            await db.Images.Where(i => imageIds.Contains(i.Id)).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 
     // Der Unique-Index in der DB ist die letzte Absicherung. Diese Prüfung liefert vorher eine verständliche Meldung.

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Application.Services;
 using SmartHomeAutomation.Kitchen.Data;
@@ -17,6 +18,10 @@ public static class KitchenModule
         services.AddScoped<IRecipeService, RecipeService>();
         services.AddScoped<IJobService, JobService>();
         services.AddScoped<IRecipeImageService, RecipeImageService>();
+        services.AddScoped<IRecipeSeeder, RecipeSeeder>();
+
+        // Kitchen beantwortet Inventorys Frage "Wird das Produkt noch verwendet?" (für das Löschen von Produkten).
+        services.AddScoped<IProductUsageCheck, RecipeProductUsageCheck>();
 
         return services;
     }

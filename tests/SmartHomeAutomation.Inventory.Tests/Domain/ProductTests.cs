@@ -55,6 +55,32 @@ public class ProductTests
     }
 
     [Fact]
+    public void RequestDeletion_ArchivesAndKeepsFirstTimestamp()
+    {
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
+
+        product.RequestDeletion();
+        var first = product.DeletionRequestedAt;
+        product.RequestDeletion();
+
+        Assert.True(product.IsArchived);
+        Assert.NotNull(first);
+        Assert.Equal(first, product.DeletionRequestedAt);
+    }
+
+    [Fact]
+    public void Restore_CancelsDeletionRequest()
+    {
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
+        product.RequestDeletion();
+
+        product.Restore();
+
+        Assert.False(product.IsArchived);
+        Assert.Null(product.DeletionRequestedAt);
+    }
+
+    [Fact]
     public void ChangeDefaultUnit_Undefined_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new Product("Alufolie", (MeasuringUnit)99, ProductOrigin.UserCreated));
 

@@ -46,6 +46,12 @@ public abstract class ApiClientBase(IHttpClientFactory factory)
         using var _ = await SendAsync(http => http.PostAsync(url, content: null, ct));
     }
 
+    // Body hin, keiner zurück (204), z. B. Bestand verbrauchen.
+    protected async Task PostAsync(string url, object body, CancellationToken ct)
+    {
+        using var _ = await SendAsync(http => http.PostAsJsonAsync(url, body, Json, ct));
+    }
+
     protected async Task<T> PutAsync<T>(string url, object body, CancellationToken ct)
     {
         using var response = await SendAsync(http => http.PutAsJsonAsync(url, body, Json, ct));
@@ -55,6 +61,13 @@ public abstract class ApiClientBase(IHttpClientFactory factory)
     protected async Task DeleteAsync(string url, CancellationToken ct)
     {
         using var _ = await SendAsync(http => http.DeleteAsync(url, ct));
+    }
+
+    // Wenn der Erfolgs-Status selbst die Antwort ist: Produkt löschen gibt 204 (weg) oder 202 (vorgemerkt).
+    protected async Task<HttpStatusCode> DeleteWithStatusAsync(string url, CancellationToken ct)
+    {
+        using var response = await SendAsync(http => http.DeleteAsync(url, ct));
+        return response.StatusCode;
     }
 
     protected async Task<T> DeleteAsync<T>(string url, CancellationToken ct)

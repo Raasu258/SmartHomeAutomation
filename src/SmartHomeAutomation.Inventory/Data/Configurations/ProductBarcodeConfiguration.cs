@@ -21,7 +21,7 @@ internal sealed class ProductBarcodeConfiguration : IEntityTypeConfiguration<Pro
         builder.HasIndex(b => new { b.Code, b.StoreId }).IsUnique().AreNullsDistinct(false);
 
         // Keine Navigation-Properties: Der Barcode verweist auf Produkt und Laden, nicht umgekehrt.
-        // Produkte werden nur archiviert, Cascade greift also praktisch nie. Läden: Löschen verweigert der Service,
+        // Produkt endgültig gelöscht (ProductCatalog.DeleteAsync) → seine Barcodes gehen mit. Läden: Löschen verweigert der Service,
         // solange Codes daran hängen. Restrict ist die Absicherung dahinter.
         builder.HasOne<Product>().WithMany().HasForeignKey(b => b.ProductId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Store>().WithMany().HasForeignKey(b => b.StoreId).OnDelete(DeleteBehavior.Restrict);

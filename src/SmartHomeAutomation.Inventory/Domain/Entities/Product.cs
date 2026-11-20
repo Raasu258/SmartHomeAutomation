@@ -31,6 +31,10 @@ internal class Product
     // Archivieren statt Löschen: Andere Module (Kitchen) verweisen per Id auf Produkte,
     // ohne dass Inventory davon weiß. Ein hartes Löschen würde dort verwaiste Ids hinterlassen.
     public bool IsArchived { get; private set; }
+
+    // Zum Löschen vorgemerkt: Das Produkt hat noch Bestand oder steckt in einem Rezept. Der ProductPurgeWorker
+    // löscht es endgültig, sobald beides nicht mehr zutrifft. Bis dahin ist es archiviert.
+    public DateTime? DeletionRequestedAt { get; private set; }
     public DateTime CreatedAt { get; private set; }
 
     // Werte der vom Nutzer angelegten Zusatzfelder (CustomField). Pro Feld höchstens ein Wert.
@@ -87,5 +91,17 @@ internal class Product
 
     public void Archive() => IsArchived = true;
 
-    public void Restore() => IsArchived = false;
+    // Wiederherstellen nimmt auch die Löschvormerkung zurück: Wer das Produkt zurückholt, will es behalten.
+    public void Restore()
+    {
+        IsArchived = false;
+        DeletionRequestedAt = null;
+    }
+
+    // Ob sofort gelöscht werden darf (kein Bestand, in keinem Rezept), prüft der ProductCatalog.
+    public void RequestDeletion()
+    {
+        Archive();
+        DeletionRequestedAt ??= DateTime.UtcNow;   // Zweiter Löschversuch verschiebt den Zeitpunkt nicht.
+    }
 }

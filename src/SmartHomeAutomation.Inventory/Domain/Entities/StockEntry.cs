@@ -19,6 +19,9 @@ internal sealed class StockEntry
     // Wann eingelagert wurde. Bei gleichem MHD wird die ältere Charge zuerst verbraucht.
     public DateTime StockedAt { get; private set; }
 
+    // Leere Chargen bleiben nicht stehen, der StockService löscht sie nach dem Verbrauchen.
+    public bool IsEmpty => Amount == 0;
+
     private StockEntry() { }  // für EF Core
 
     // Ob Produkt und Lagerort existieren und die Menge schon umgerechnet ist, prüft der StockService.
@@ -36,6 +39,17 @@ internal sealed class StockEntry
         Amount = amount;
         BestBefore = bestBefore;
         StockedAt = DateTime.UtcNow;
+    }
+
+    // Zieht höchstens den vorhandenen Bestand ab und gibt zurück, wie viel tatsächlich abgezogen wurde.
+    // Den Rest nimmt StockConsumption von der nächsten Charge. Die Menge ist schon in der DefaultUnit.
+    public decimal Consume(decimal amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+
+        var taken = Math.Min(amount, Amount);
+        Amount -= taken;
+        return taken;
     }
 
     // Ändert sich die DefaultUnit des Produkts, wandert die Menge mit: 1500 g → 1,5 kg.

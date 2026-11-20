@@ -19,6 +19,7 @@ internal static class ProductEndpoints
         group.MapPut("/{id:guid}", Update);
         group.MapPost("/{id:guid}/archive", Archive);
         group.MapPost("/{id:guid}/restore", Restore);
+        group.MapDelete("/{id:guid}", Delete);
 
         return app;
     }
@@ -49,4 +50,15 @@ internal static class ProductEndpoints
     private static async Task<Results<NoContent, NotFound>> Restore(
         Guid id, IProductCatalog catalog, CancellationToken ct) =>
         await catalog.RestoreAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // 204: sofort gelöscht. 202: noch Bestand oder in einem Rezept, archiviert und vorgemerkt.
+    // Location zeigt auf das Produkt, dort steht DeletionRequestedAt. Abbrechen per /restore.
+    private static async Task<Results<NoContent, Accepted, NotFound>> Delete(
+        Guid id, IProductCatalog catalog, CancellationToken ct) =>
+        await catalog.DeleteAsync(id, ct) switch
+        {
+            ProductDeletionResult.Deleted => TypedResults.NoContent(),
+            ProductDeletionResult.DeletionRequested => TypedResults.Accepted($"/api/inventory/products/{id}"),
+            _ => TypedResults.NotFound()
+        };
 }

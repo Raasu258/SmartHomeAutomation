@@ -11,6 +11,7 @@ internal static class ProductMappings
         product.DefaultUnit,
         product.Origin,
         product.IsArchived,
+        product.DeletionRequestedAt,
         product.CreatedAt,
         product is FoodProduct food
             ? new FoodDetailsDto(food.Category, food.Diet, food.Allergens)

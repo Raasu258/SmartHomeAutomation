@@ -22,6 +22,7 @@ public static class InventoryModule
         services.AddScoped<IProductBarcodeService, ProductBarcodeService>();
         services.AddScoped<IInventorySettingsService, InventorySettingsService>();
         services.AddScoped<IProductImageService, ProductImageService>();
+        services.AddScoped<IProductSeeder, ProductSeeder>();
 
         return services;
     }

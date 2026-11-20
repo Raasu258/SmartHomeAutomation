@@ -113,6 +113,9 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime?>("DeletionRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ImageId")
                         .HasColumnType("uuid");
 
@@ -388,7 +391,7 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.StorageLocation", null)

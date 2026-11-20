@@ -17,4 +17,11 @@ public interface IProductCatalog
     Task<ProductDto?> UpdateAsync(Guid id, UpdateProductRequest request, CancellationToken ct = default);
     Task<bool> ArchiveAsync(Guid id, CancellationToken ct = default);
     Task<bool> RestoreAsync(Guid id, CancellationToken ct = default);
+
+    // Endgültig löschen, wenn kein Bestand und in keinem Rezept. Sonst archivieren und vormerken.
+    // Seed-Produkte: ConflictException, die können nur archiviert werden.
+    Task<ProductDeletionResult> DeleteAsync(Guid id, CancellationToken ct = default);
+
+    // Löscht alle vorgemerkten Produkte, die inzwischen frei sind. Rückgabe: Anzahl gelöschter Produkte.
+    Task<int> PurgePendingDeletionsAsync(CancellationToken ct = default);
 }

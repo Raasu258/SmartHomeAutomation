@@ -1,0 +1,88 @@
+@inject StockApi StockApi
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Vorhanden: <b>@FormatAmount(Available, Product.DefaultUnit)</b>. Zuerst ablaufende Chargen werden zuerst verbraucht.
+            </MudText>
+
+            <MudStack Row="true" Spacing="2">
+                <MudNumericField T="decimal" @bind-Value="_amount" Label="Menge" Min="0" HideSpinButtons="true"
+                                 AutoFocus="true" Style="flex: 2;" />
+                @* Wie beim Einlagern: nur Einheiten, die sich in die Einheit des Produkts umrechnen lassen. *@
+                <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1;">
+                    @foreach (var unit in SelectableUnits)
+                    {
+                        <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudStack>
+
+            @* Abkürzung für "Packung leer": nimmt genau den Restbestand in der Einheit des Produkts. *@
+            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.DeleteSweep"
+                       OnClick="TakeAll" Style="align-self: flex-start;">Alles</MudButton>
+
+            @if (Product.DeletionRequestedAt is not null)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                    Das Produkt ist zum Löschen vorgemerkt. Ist der Bestand leer und nutzt es kein Rezept mehr, wird es gelöscht.
+                </MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(!CanSave)">Entnehmen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ProductDto Product { get; set; } = null!;
+
+    // Summe aller Chargen in der DefaultUnit, nur zur Anzeige. Ob es reicht, entscheidet der Server (sonst 409).
+    [Parameter] public decimal Available { get; set; }
+
+    private decimal _amount;
+    private MeasuringUnit _unit;
+    private bool _saving;
+
+    private bool CanSave => !_saving && _amount > 0;
+
+    private IEnumerable<MeasuringUnit> SelectableUnits => Enum.GetValues<MeasuringUnit>()
+        .Where(unit => !unit.IsEstimate() && unit.CanConvertTo(Product.DefaultUnit));
+
+    protected override void OnInitialized() => _unit = Product.DefaultUnit;
+
+    private void TakeAll()
+    {
+        _unit = Product.DefaultUnit;
+        _amount = Available;
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await StockApi.ConsumeAsync(Product.Id, new ConsumeStockRequest(_amount, _unit));
+
+            Snackbar.Add($"{_amount:0.###} {_unit.ToLabel()} {Product.Name} entnommen.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (ApiException ex)
+        {
+            // Dialog bleibt offen, z. B. bei "Nicht genug Bestand" (409) kann man die Menge korrigieren.
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static string FormatAmount(decimal amount, MeasuringUnit unit) => $"{amount:0.###} {unit.ToLabel()}";
+}
