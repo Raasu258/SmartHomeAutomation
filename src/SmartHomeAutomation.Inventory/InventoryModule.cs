@@ -24,6 +24,14 @@ public static class InventoryModule
         services.AddScoped<IProductImageService, ProductImageService>();
         services.AddScoped<IProductSeeder, ProductSeeder>();
 
+        // Timeout kurz halten: Ein unbekannter Scan soll nie lange auf eine externe Quelle warten müssen.
+        services.AddHttpClient<IExternalProductLookupService, OpenFoodFactsLookupService>(http =>
+        {
+            http.BaseAddress = new Uri("https://world.openfoodfacts.org/");
+            http.Timeout = TimeSpan.FromSeconds(5);
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("SmartHomeAutomation/1.0");
+        });
+
         return services;
     }
 

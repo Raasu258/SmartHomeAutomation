@@ -88,6 +88,18 @@ public abstract class ApiClientBase(IHttpClientFactory factory)
         return await ReadAsync<T>(response, ct);
     }
 
+    // Gleich wie PutFileAsync, nur POST -- für Endpunkte, die keine bestehende Ressource ersetzen,
+    // sondern aus der Datei etwas Neues berechnen (z. B. Kassenzettel-Texterkennung).
+    protected async Task<T> PostFileAsync<T>(string url, byte[] data, string contentType, string fileName, CancellationToken ct)
+    {
+        using var file = new ByteArrayContent(data);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        using var form = new MultipartFormDataContent { { file, "file", fileName } };
+
+        using var response = await SendAsync(http => http.PostAsync(url, form, ct));
+        return await ReadAsync<T>(response, ct);
+    }
+
     private async Task<HttpResponseMessage> SendAsync(
         Func<HttpClient, Task<HttpResponseMessage>> send, bool allowNotFound = false)
     {

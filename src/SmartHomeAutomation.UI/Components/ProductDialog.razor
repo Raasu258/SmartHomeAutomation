@@ -84,6 +84,10 @@
     // Aus dem Rezept-Editor: Dort sind nur Lebensmittel erlaubt, also den Schalter fest auf "Lebensmittel".
     [Parameter] public bool FoodOnly { get; set; }
 
+    // Aus dem Scan-Dialog: unbekannter GTIN, aber bei Open Food Facts gefunden. Nur eine Vorausfüllung,
+    // der Name bleibt frei editierbar.
+    [Parameter] public string? PrefilledName { get; set; }
+
     private bool IsEdit => Product is not null;
 
     private string? _name;
@@ -131,7 +135,10 @@
             _isFood = true;
 
         if (Product is null)
+        {
+            _name ??= PrefilledName;
             return;
+        }
 
         _name = Product.Name;
         _unit = Product.DefaultUnit;

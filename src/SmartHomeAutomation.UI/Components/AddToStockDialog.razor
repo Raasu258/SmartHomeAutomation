@@ -7,7 +7,7 @@
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3">
-            @* Tippen filtert die Liste. Später kommt hier ein Barcode-Feld dazu (Handscanner tippt den Code). *@
+            @* Tippen filtert die Liste. Barcode-Scan läuft separat über ScanDialog und liefert ProductId+PrefilledAmount. *@
             <MudAutocomplete T="ProductDto" Value="_product" ValueChanged="OnProductChanged" Label="Produkt"
                              SearchFunc="SearchProducts" ToStringFunc="p => p?.Name ?? string.Empty" MaxItems="50"
                              ResetValueOnEmptyText="true" CoerceText="true" AutoFocus="@(ProductId is null)">
@@ -62,6 +62,9 @@
     // Gesetzt beim "+" in einer Zeile der Bestand-Seite: Produkt ist dann schon ausgewählt.
     [Parameter] public Guid? ProductId { get; set; }
 
+    // Aus dem Scan-Dialog: Packungsgröße des gescannten Barcodes, in der DefaultUnit des Produkts.
+    [Parameter] public decimal? PrefilledAmount { get; set; }
+
     private IReadOnlyList<ProductDto> _products = [];
     private IReadOnlyList<StorageLocationDto> _locations = [];
     private bool _locationsLoaded;
@@ -112,6 +115,8 @@
             return;
 
         _unit = product.DefaultUnit;
+        if (PrefilledAmount is { } amount && _amount == 0)
+            _amount = amount;
         // Standard-Lagerort vorschlagen, eine schon getroffene Auswahl aber nicht überschreiben.
         _locationId ??= product.DefaultStorageLocationId;
     }

@@ -4,6 +4,7 @@
 @inject ProductsApi ProductsApi
 @inject StorageLocationsApi LocationsApi
 @inject ProductCategoriesApi CategoriesApi
+@inject BarcodesApi BarcodesApi
 @inject AppFeatures Features
 @inject ImageUrls ImageUrls
 @inject IDialogService DialogService
@@ -15,6 +16,8 @@
 <PageHeader Title="Bestand">
     <Actions>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Warehouse" Href="storage">Lagerorte</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.QrCodeScanner" OnClick="OpenScanDialogAsync">Scannen</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Receipt" OnClick="OpenReceiptDialogAsync">Kassenzettel</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                    OnClick="() => OpenAddDialogAsync(null)">Einlagern</MudButton>
     </Actions>
@@ -245,6 +248,66 @@ else
         var parameters = new DialogParameters<AddToStockDialog> { { d => d.ProductId, productId } };
         var dialog = await DialogService.ShowAsync<AddToStockDialog>("Einlagern", parameters, Dialogs.Options);
 
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task OpenScanDialogAsync()
+    {
+        var dialog = await DialogService.ShowAsync<ScanDialog>("Scannen", Dialogs.Options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: ScanResult scan })
+            await HandleScanResultAsync(scan);
+    }
+
+    // Treffer: Produkt existiert schon, direkt zum Einlagern (mit Packungsgröße vorbefüllt).
+    // Kein Treffer: neues Produkt anlegen (ggf. mit Open-Food-Facts-Vorschlag), Code dranhängen, dann einlagern.
+    private async Task HandleScanResultAsync(ScanResult scan)
+    {
+        Guid productId;
+        decimal? prefilledAmount;
+
+        if (scan.Match is { } match)
+        {
+            productId = match.Product.Id;
+            prefilledAmount = match.Barcode.PackageSize;
+        }
+        else
+        {
+            Snackbar.Add($"Code '{scan.Code}' unbekannt. Neues Produkt anlegen.", Severity.Info);
+            var parameters = new DialogParameters<ProductDialog> { { d => d.PrefilledName, scan.Suggestion?.Name } };
+            var productDialog = await DialogService.ShowAsync<ProductDialog>("Neues Produkt", parameters, Dialogs.Options);
+            var productResult = await productDialog.Result;
+            if (productResult is not { Canceled: false, Data: ProductDto product })
+                return;
+
+            try
+            {
+                await BarcodesApi.AddAsync(product.Id, new CreateProductBarcodeRequest(scan.Code, scan.StoreId, null, scan.Suggestion?.Brand));
+            }
+            catch (ApiException ex)
+            {
+                // Produkt ist schon gespeichert, nur der Code konnte nicht dran. Einlagern soll trotzdem weitergehen.
+                Snackbar.Add($"Code nicht gespeichert: {ex.Message}", Severity.Warning);
+            }
+
+            productId = product.Id;
+            prefilledAmount = null;
+        }
+
+        var addParameters = new DialogParameters<AddToStockDialog>
+        {
+            { d => d.ProductId, productId },
+            { d => d.PrefilledAmount, prefilledAmount },
+        };
+        var addDialog = await DialogService.ShowAsync<AddToStockDialog>("Einlagern", addParameters, Dialogs.Options);
+        if (await addDialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task OpenReceiptDialogAsync()
+    {
+        var dialog = await DialogService.ShowAsync<ReceiptScanDialog>("Kassenzettel", Dialogs.Options);
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
     }

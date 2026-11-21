@@ -17,6 +17,7 @@ internal static class BarcodeEndpoints
 
         var group = app.MapGroup("/api/inventory/barcodes").WithTags("Inventory: Barcodes");
         group.MapGet("/lookup/{code}", Lookup);
+        group.MapGet("/external/{code}", LookupExternal);
         group.MapGet("/{id:guid}", GetById).WithName(GetBarcodeById);
         group.MapPut("/{id:guid}", Update);
         group.MapDelete("/{id:guid}", Delete);
@@ -38,6 +39,11 @@ internal static class BarcodeEndpoints
     private static async Task<Ok<IReadOnlyList<BarcodeMatchDto>>> Lookup(
         string code, IProductBarcodeService barcodes, CancellationToken ct, Guid? storeId = null) =>
         TypedResults.Ok(await barcodes.LookupAsync(code, storeId, ct));
+
+    // Nur sinnvoll für GTINs. Wird vom Client nur aufgerufen, wenn der lokale Scan nichts findet.
+    private static async Task<Results<Ok<ExternalProductSuggestionDto>, NotFound>> LookupExternal(
+        string code, IExternalProductLookupService external, CancellationToken ct) =>
+        await external.LookupAsync(code, ct) is { } suggestion ? TypedResults.Ok(suggestion) : TypedResults.NotFound();
 
     private static async Task<Results<Ok<ProductBarcodeDto>, NotFound>> GetById(
         Guid id, IProductBarcodeService barcodes, CancellationToken ct) =>

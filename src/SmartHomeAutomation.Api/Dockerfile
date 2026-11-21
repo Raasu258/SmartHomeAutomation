@@ -29,6 +29,13 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 
+# Kassenzettel-Scan: Tesseract ist die native Engine hinter dem .NET-Wrapper (NuGet "Tesseract"),
+# der ruft sie nicht selbst mit -- ohne das Paket + Sprachdaten bleibt der Foto-Scan-Pfad ein 400.
+# tessdata-Pfad: siehe ReceiptOcrOptions.TessDataPath (bei Bedarf per Ocr__TessDataPath überschreiben).
+# Muss vor "USER $APP_UID" laufen, weil apt Root braucht.
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu \
+    && rm -rf /var/lib/apt/lists/*
+
 # Die offiziellen .NET-Images bringen einen unprivilegierten User mit.
 USER $APP_UID
 EXPOSE 8080

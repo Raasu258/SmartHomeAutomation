@@ -3,6 +3,7 @@ using Scalar.AspNetCore;
 using SmartHomeAutomation.Api.Endpoints;
 using SmartHomeAutomation.Api.Images;
 using SmartHomeAutomation.Api.Infrastructure;
+using SmartHomeAutomation.Api.Receipts;
 using SmartHomeAutomation.Inventory;
 using SmartHomeAutomation.Kitchen;
 
@@ -22,6 +23,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Zustandslos und threadsicher, eine Instanz reicht.
 builder.Services.AddSingleton<ImageProcessor>();
+
+// Kassenzettel-Scan: OCR-Sprachdaten-Pfad per Konfiguration überschreibbar (Ocr:TessDataPath).
+builder.Services.Configure<ReceiptOcrOptions>(builder.Configuration.GetSection("Ocr"));
+builder.Services.AddSingleton<ReceiptExtractor>();
 
 // Löscht zum Löschen vorgemerkte Produkte, sobald sie frei sind (stündlich).
 builder.Services.AddHostedService<ProductPurgeWorker>();
@@ -66,6 +71,7 @@ app.MapStockEndpoints();
 app.MapStoreEndpoints();
 app.MapInventorySettingsEndpoints();
 app.MapBarcodeEndpoints();
+app.MapReceiptEndpoints();
 app.MapRecipeEndpoints();
 app.MapImageEndpoints();
 app.MapJobEndpoints();

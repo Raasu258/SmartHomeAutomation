@@ -10,6 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- Für den typisierten HttpClient der Open-Food-Facts-Anbindung (externer Barcode-Vorschlag). -->
+    <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
   <ItemGroup>
     <!-- Seed-Rohdaten reisen als Resource in der DLL mit statt als lose Datei im Ausgabeverzeichnis. -->

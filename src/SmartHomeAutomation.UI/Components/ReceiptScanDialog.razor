@@ -1,0 +1,240 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject ReceiptsApi ReceiptsApi
+@inject ProductsApi ProductsApi
+@inject StorageLocationsApi LocationsApi
+@inject StockApi StockApi
+@inject ImageUrls ImageUrls
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            @if (_rows is null)
+            {
+                <MudText Typo="Typo.body2">
+                    Foto eines Kassenzettels oder ein PDF (z. B. aus einer Supermarkt-App) hochladen. Nichts wird
+                    gespeichert, bevor du jede Zeile unten bestätigst.
+                </MudText>
+                <MudFileUpload T="IBrowserFile" @ref="_upload" Accept="image/*,application/pdf"
+                               FilesChanged="OnFileChosenAsync" Disabled="_busy">
+                    <CustomContent>
+                        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Receipt"
+                                   OnClick="@context.OpenFilePickerAsync" Disabled="_busy">
+                            @(_busy ? "Lese Beleg…" : "Foto oder PDF wählen")
+                        </MudButton>
+                    </CustomContent>
+                </MudFileUpload>
+                @if (_busy)
+                {
+                    <MudProgressLinear Indeterminate="true" />
+                }
+                @if (_error is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@_error</MudAlert>
+                }
+            }
+            else
+            {
+                @if (_source == "ocr")
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        Per Texterkennung (OCR) aus einem Foto gelesen — bitte Zeilen genauer prüfen, Fehler sind normal.
+                    </MudAlert>
+                }
+
+                @if (_locationsLoaded && _locations.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                        Noch kein Lagerort vorhanden. Lege zuerst einen unter <MudLink Href="storage">Lagerorte</MudLink> an.
+                    </MudAlert>
+                }
+                else
+                {
+                    <MudSelect T="Guid?" @bind-Value="_locationId" Label="Lagerort" ToStringFunc="LocationName"
+                               HelperText="Gilt für alle übernommenen Positionen.">
+                        @foreach (var location in _locations)
+                        {
+                            <MudSelectItem T="Guid?" Value="location.Id">@location.Name (@location.Kind.ToLabel())</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+
+                @foreach (var row in _rows)
+                {
+                    <MudPaper Outlined="true" Class="pa-3">
+                        <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2">
+                            <MudCheckBox T="bool" Value="row.Include" ValueChanged="v => row.Include = v" Class="mt-2" />
+                            <MudStack Spacing="2" Style="flex: 1;">
+                                <MudTextField T="string" Value="row.Description" ValueChanged="v => row.Description = v"
+                                              Label="Text" HelperText="@row.RawText" Immediate="true" />
+                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                                    <MudAutocomplete T="ProductDto" Value="row.Product" ValueChanged="p => OnProductChanged(row, p)"
+                                                     Label="Produkt" SearchFunc="SearchProducts" ToStringFunc="p => p?.Name ?? string.Empty"
+                                                     MaxItems="50" ResetValueOnEmptyText="true" CoerceText="true" Style="flex: 2; min-width: 180px;">
+                                        <ItemTemplate Context="product">
+                                            <NameWithImage Name="@product.Name" Src="@ImageUrls.Product(product.ImageId)"
+                                                           Icon="@Icons.Material.Outlined.Restaurant" />
+                                        </ItemTemplate>
+                                    </MudAutocomplete>
+                                    <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Class="mt-2"
+                                                   aria-label="Neues Produkt" OnClick="() => CreateProductAsync(row)" />
+                                    <MudNumericField T="decimal" Value="row.Amount" ValueChanged="v => row.Amount = v"
+                                                      Label="Menge" Min="0" HideSpinButtons="true" Style="flex: 1; min-width: 100px;" />
+                                    <MudSelect T="MeasuringUnit" Value="row.Unit" ValueChanged="v => row.Unit = v"
+                                               Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1; min-width: 120px;">
+                                        @foreach (var unit in Enum.GetValues<MeasuringUnit>())
+                                        {
+                                            <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </MudStack>
+                            </MudStack>
+                            @if (row.Price is { } price)
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-2">@price.ToString("0.00") €</MudText>
+                            }
+                        </MudStack>
+                    </MudPaper>
+                }
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        @if (_rows is not null)
+        {
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="BookAsync" Disabled="@(!CanBook)">Buchen</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const long MaxBytes = 15 * 1024 * 1024;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private sealed class ReceiptRow
+    {
+        public required string RawText { get; init; }
+        public string Description { get; set; } = "";
+        public decimal? Price { get; init; }
+        public decimal Amount { get; set; } = 1;
+        public MeasuringUnit Unit { get; set; } = MeasuringUnit.Piece;
+        public ProductDto? Product { get; set; }
+        public bool Include { get; set; } = true;
+    }
+
+    private MudFileUpload<IBrowserFile>? _upload;
+    private List<ReceiptRow>? _rows;
+    private string? _source;
+    private bool _busy;
+    private string? _error;
+
+    private IReadOnlyList<ProductDto> _products = [];
+    private IReadOnlyList<StorageLocationDto> _locations = [];
+    private bool _locationsLoaded;
+    private Guid? _locationId;
+
+    private bool CanBook => !_busy && _locationId is not null
+        && _rows is { } rows && rows.Any(r => r.Include && r.Product is not null && r.Amount > 0);
+
+    private async Task OnFileChosenAsync(IBrowserFile? file)
+    {
+        if (file is null)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+
+            var productsTask = ProductsApi.GetAllAsync();
+            var locationsTask = LocationsApi.GetAllAsync();
+            var result = await ReceiptsApi.ExtractAsync(buffer.ToArray(), file.ContentType, file.Name);
+
+            _products = await productsTask;
+            _locations = await locationsTask;
+            _locationsLoaded = true;
+            _locationId ??= _locations.FirstOrDefault()?.Id;
+
+            _source = result.Source;
+            _rows = result.Lines.Select(line => new ReceiptRow
+            {
+                RawText = line.RawText,
+                Description = line.Description,
+                Price = line.Price,
+            }).ToList();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            // z. B. eine sehr große Datei oder ein Format, das der Browser nicht lesen kann.
+            _error = $"Datei konnte nicht gelesen werden: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+            if (_upload is not null)
+                await _upload.ClearAsync();
+        }
+    }
+
+    // Suche lokal wie auf der Katalog-Seite.
+    private Task<IEnumerable<ProductDto>> SearchProducts(string? text, CancellationToken ct) =>
+        Task.FromResult(string.IsNullOrWhiteSpace(text)
+            ? _products
+            : _products.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
+
+    private void OnProductChanged(ReceiptRow row, ProductDto? product)
+    {
+        row.Product = product;
+        if (product is not null)
+            row.Unit = product.DefaultUnit;
+    }
+
+    private async Task CreateProductAsync(ReceiptRow row)
+    {
+        var parameters = new DialogParameters<ProductDialog> { { d => d.PrefilledName, row.Description } };
+        var dialog = await DialogService.ShowAsync<ProductDialog>("Neues Produkt", parameters, Dialogs.Options);
+        if (await dialog.Result is { Canceled: false, Data: ProductDto product })
+        {
+            _products = [.. _products, product];
+            OnProductChanged(row, product);
+        }
+    }
+
+    private async Task BookAsync()
+    {
+        if (_rows is null || _locationId is not { } locationId)
+            return;
+
+        _busy = true;
+        var toBook = _rows.Where(r => r.Include && r.Product is not null && r.Amount > 0).ToList();
+        var booked = 0;
+        foreach (var row in toBook)
+        {
+            try
+            {
+                await StockApi.AddAsync(new AddToStockRequest(row.Product!.Id, locationId, row.Amount, row.Unit));
+                booked++;
+            }
+            catch (ApiException ex)
+            {
+                Snackbar.Add($"'{row.Product!.Name}': {ex.Message}", Severity.Error);
+            }
+        }
+        _busy = false;
+
+        Snackbar.Add($"{booked} von {toBook.Count} Positionen eingelagert.", booked == toBook.Count ? Severity.Success : Severity.Warning);
+        MudDialog.Close(DialogResult.Ok(booked > 0));
+    }
+
+    private string LocationName(Guid? id) => id is null ? "" : _locations.FirstOrDefault(l => l.Id == id)?.Name ?? "…";
+}
