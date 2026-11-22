@@ -213,6 +213,32 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.ToTable("ProductCategories", "inventory");
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductReceiptAlias", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("StoreId", "Text")
+                        .IsUnique();
+
+                    b.ToTable("ProductReceiptAliases", "inventory");
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -384,6 +410,21 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductReceiptAlias", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockEntry", b =>

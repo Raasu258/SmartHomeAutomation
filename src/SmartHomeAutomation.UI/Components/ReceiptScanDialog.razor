@@ -3,6 +3,7 @@
 @inject ProductsApi ProductsApi
 @inject StorageLocationsApi LocationsApi
 @inject StockApi StockApi
+@inject StoresApi StoresApi
 @inject ImageUrls ImageUrls
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -43,6 +44,21 @@
                     </MudAlert>
                 }
 
+                <MudSelect T="Guid?" Value="_storeId" ValueChanged="OnStoreChangedAsync" Label="Laden" Clearable="true"
+                           ToStringFunc="StoreName" HelperText="@StoreHelperText">
+                    @foreach (var store in _stores)
+                    {
+                        <MudSelectItem T="Guid?" Value="store.Id">@store.Name</MudSelectItem>
+                    }
+                </MudSelect>
+
+                @if (_rows.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                        Keine Artikel erkannt. Bei einem Foto: schärfer und gerader fotografieren.
+                    </MudAlert>
+                }
+
                 @if (_locationsLoaded && _locations.Count == 0)
                 {
                     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
@@ -69,8 +85,9 @@
                                 <MudTextField T="string" Value="row.Description" ValueChanged="v => row.Description = v"
                                               Label="Text" HelperText="@row.RawText" Immediate="true" />
                                 <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
-                                    <MudAutocomplete T="ProductDto" Value="row.Product" ValueChanged="p => OnProductChanged(row, p)"
+                                    <MudAutocomplete T="ProductDto" Value="row.Product" ValueChanged="p => OnProductPicked(row, p)"
                                                      Label="Produkt" SearchFunc="SearchProducts" ToStringFunc="p => p?.Name ?? string.Empty"
+                                                     HelperText="@(row.AutoMatched ? "Automatisch zugeordnet" : null)"
                                                      MaxItems="50" ResetValueOnEmptyText="true" CoerceText="true" Style="flex: 2; min-width: 180px;">
                                         <ItemTemplate Context="product">
                                             <NameWithImage Name="@product.Name" Src="@ImageUrls.Product(product.ImageId)"
@@ -78,8 +95,7 @@
                                         </ItemTemplate>
                                     </MudAutocomplete>
                                     <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Class="mt-2"
-                                                   aria-label="Neues Produkt" OnClick="() => CreateProductAsync(row)" />
-                                    <MudNumericField T="decimal" Value="row.Amount" ValueChanged="v => row.Amount = v"
+                                                   aria-label="Neues Produkt" OnClick="() => CreateProductAsync(row)" />                                    <MudNumericField T="decimal" Value="row.Amount" ValueChanged="v => row.Amount = v"
                                                       Label="Menge" Min="0" HideSpinButtons="true" Style="flex: 1; min-width: 100px;" />
                                     <MudSelect T="MeasuringUnit" Value="row.Unit" ValueChanged="v => row.Unit = v"
                                                Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1; min-width: 120px;">
@@ -117,11 +133,23 @@
     private sealed class ReceiptRow
     {
         public required string RawText { get; init; }
+
+        // Text, wie der Server ihn gelesen hat. Unter diesem Text merkt sich der Server die Zuordnung,
+        // auch wenn der Nutzer "Description" im Feld umschreibt: Der nächste Bon druckt ja wieder dasselbe.
+        public required string ParsedDescription { get; init; }
         public string Description { get; set; } = "";
         public decimal? Price { get; init; }
+
+        // Menge laut Bon ("8 Stk x 1,11" → 8 Stück), Ausgangspunkt für Amount/Unit, sobald ein Produkt gewählt ist.
+        public decimal ReceiptAmount { get; init; } = 1;
+        public MeasuringUnit ReceiptUnit { get; init; } = MeasuringUnit.Piece;
+
         public decimal Amount { get; set; } = 1;
         public MeasuringUnit Unit { get; set; } = MeasuringUnit.Piece;
         public ProductDto? Product { get; set; }
+
+        // Vom Server vorgeschlagen, nicht vom Nutzer gewählt. Nur solche Zeilen werden beim Ladenwechsel neu zugeordnet.
+        public bool AutoMatched { get; set; }
         public bool Include { get; set; } = true;
     }
 
@@ -136,8 +164,16 @@
     private bool _locationsLoaded;
     private Guid? _locationId;
 
+    private IReadOnlyList<StoreDto> _stores = [];
+    private Guid? _storeId;
+    private bool _storeDetected;
+
     private bool CanBook => !_busy && _locationId is not null
         && _rows is { } rows && rows.Any(r => r.Include && r.Product is not null && r.Amount > 0);
+
+    private string StoreHelperText => _storeDetected
+        ? "Vom Bon erkannt."
+        : "Mit Laden merkt sich die App deine Zuordnungen für den nächsten Bon.";
 
     private async Task OnFileChosenAsync(IBrowserFile? file)
     {
@@ -154,19 +190,33 @@
 
             var productsTask = ProductsApi.GetAllAsync();
             var locationsTask = LocationsApi.GetAllAsync();
+            var storesTask = StoresApi.GetAllAsync();
             var result = await ReceiptsApi.ExtractAsync(buffer.ToArray(), file.ContentType, file.Name);
 
             _products = await productsTask;
             _locations = await locationsTask;
             _locationsLoaded = true;
             _locationId ??= _locations.FirstOrDefault()?.Id;
+            _stores = await storesTask;
+            _storeId = result.StoreId;
+            _storeDetected = result.StoreId is not null;
 
             _source = result.Source;
-            _rows = result.Lines.Select(line => new ReceiptRow
+            _rows = result.Lines.Select(line =>
             {
-                RawText = line.RawText,
-                Description = line.Description,
-                Price = line.Price,
+                var row = new ReceiptRow
+                {
+                    RawText = line.RawText,
+                    ParsedDescription = line.Description,
+                    Description = line.Description,
+                    Price = line.Price,
+                    ReceiptAmount = line.Quantity,
+                    ReceiptUnit = line.Unit,
+                    Amount = line.Quantity,
+                    Unit = line.Unit,
+                };
+                ApplyMatch(row, line.MatchedProductId);
+                return row;
             }).ToList();
         }
         catch (ApiException ex)
@@ -186,17 +236,67 @@
         }
     }
 
+    // Laden nicht erkannt oder falsch erkannt: Mit dem richtigen Laden greifen dessen gelernte Zuordnungen.
+    // Was der Nutzer selbst gewählt hat, bleibt stehen.
+    private async Task OnStoreChangedAsync(Guid? storeId)
+    {
+        _storeId = storeId;
+        _storeDetected = false;
+        if (_rows is null)
+            return;
+
+        var rows = _rows.Where(r => r.Product is null || r.AutoMatched).ToList();
+        if (rows.Count == 0)
+            return;
+
+        try
+        {
+            var matches = await ReceiptsApi.MatchAsync(new MatchReceiptLinesRequest(storeId, rows.Select(r => r.ParsedDescription).ToList()));
+            for (var i = 0; i < rows.Count; i++)
+            {
+                rows[i].Product = null;
+                rows[i].AutoMatched = false;
+                ApplyMatch(rows[i], matches[i]);
+            }
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Zuordnung nicht geladen: {ex.Message}", Severity.Warning);
+        }
+    }
+
+    private void ApplyMatch(ReceiptRow row, Guid? productId)
+    {
+        if (productId is null || _products.FirstOrDefault(p => p.Id == productId) is not { } product)
+            return;
+        SetProduct(row, product);
+        row.AutoMatched = true;
+    }
+
     // Suche lokal wie auf der Katalog-Seite.
     private Task<IEnumerable<ProductDto>> SearchProducts(string? text, CancellationToken ct) =>
         Task.FromResult(string.IsNullOrWhiteSpace(text)
             ? _products
             : _products.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
 
-    private void OnProductChanged(ReceiptRow row, ProductDto? product)
+    private void OnProductPicked(ReceiptRow row, ProductDto? product)
+    {
+        row.AutoMatched = false;
+        SetProduct(row, product);
+    }
+
+    // Eingelagert wird in der Einheit des Produkts. Lässt sich die Bon-Menge umrechnen (0,82 kg → 820 g), wird sie das.
+    // Sonst (8 Stück, Produkt in Litern) bleibt die Zahl stehen und der Nutzer korrigiert sie bei Bedarf.
+    private static void SetProduct(ReceiptRow row, ProductDto? product)
     {
         row.Product = product;
-        if (product is not null)
-            row.Unit = product.DefaultUnit;
+        if (product is null)
+            return;
+
+        row.Amount = MeasuringUnitConversion.TryConvert(row.ReceiptAmount, row.ReceiptUnit, product.DefaultUnit, out var converted)
+            ? converted
+            : row.ReceiptAmount;
+        row.Unit = product.DefaultUnit;
     }
 
     private async Task CreateProductAsync(ReceiptRow row)
@@ -206,7 +306,7 @@
         if (await dialog.Result is { Canceled: false, Data: ProductDto product })
         {
             _products = [.. _products, product];
-            OnProductChanged(row, product);
+            OnProductPicked(row, product);
         }
     }
 
@@ -217,24 +317,44 @@
 
         _busy = true;
         var toBook = _rows.Where(r => r.Include && r.Product is not null && r.Amount > 0).ToList();
-        var booked = 0;
+        var booked = new List<ReceiptRow>();
         foreach (var row in toBook)
         {
             try
             {
                 await StockApi.AddAsync(new AddToStockRequest(row.Product!.Id, locationId, row.Amount, row.Unit));
-                booked++;
+                booked.Add(row);
             }
             catch (ApiException ex)
             {
                 Snackbar.Add($"'{row.Product!.Name}': {ex.Message}", Severity.Error);
             }
         }
+        await RememberAsync(booked);
         _busy = false;
 
-        Snackbar.Add($"{booked} von {toBook.Count} Positionen eingelagert.", booked == toBook.Count ? Severity.Success : Severity.Warning);
-        MudDialog.Close(DialogResult.Ok(booked > 0));
+        Snackbar.Add($"{booked.Count} von {toBook.Count} Positionen eingelagert.", booked.Count == toBook.Count ? Severity.Success : Severity.Warning);
+        MudDialog.Close(DialogResult.Ok(booked.Count > 0));
+    }
+
+    // Nur was wirklich gebucht wurde, gilt als bestätigte Zuordnung. Scheitert das Merken, ist trotzdem alles eingelagert.
+    private async Task RememberAsync(IReadOnlyList<ReceiptRow> booked)
+    {
+        if (_storeId is not { } storeId || booked.Count == 0)
+            return;
+
+        try
+        {
+            var entries = booked.Select(r => new ReceiptAliasEntry(r.ParsedDescription, r.Product!.Id)).ToList();
+            await ReceiptsApi.RememberAliasesAsync(new RememberReceiptAliasesRequest(storeId, entries));
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Zuordnungen nicht gemerkt: {ex.Message}", Severity.Warning);
+        }
     }
 
     private string LocationName(Guid? id) => id is null ? "" : _locations.FirstOrDefault(l => l.Id == id)?.Name ?? "…";
+
+    private string StoreName(Guid? id) => id is null ? "" : _stores.FirstOrDefault(s => s.Id == id)?.Name ?? "…";
 }

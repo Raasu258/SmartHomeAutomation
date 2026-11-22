@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
-using SmartHomeAutomation.Inventory.Contracts.Receipts;
 using Tesseract;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace SmartHomeAutomation.Api.Receipts;
 
@@ -14,7 +14,8 @@ internal sealed class ReceiptExtractor(IOptions<ReceiptOcrOptions> options)
     public const long MaxUploadBytes = 15 * 1024 * 1024;
     private static readonly HashSet<string> SupportedImageTypes = ["image/jpeg", "image/png", "image/webp"];
 
-    public ReceiptExtractResultDto Extract(byte[] bytes, string contentType)
+    // Source: "pdf-text" oder "ocr", siehe ReceiptExtractResultDto.
+    public (ParsedReceipt Receipt, string Source) Extract(byte[] bytes, string contentType)
     {
         if (bytes.Length == 0)
             throw new ArgumentException("Die Datei ist leer.");
@@ -32,13 +33,15 @@ internal sealed class ReceiptExtractor(IOptions<ReceiptOcrOptions> options)
                 ? "Im PDF steht kein Text -- vermutlich ein eingescanntes PDF ohne Textebene. Als Foto erneut versuchen."
                 : "Kein Text erkannt. Anderes Foto versuchen (schärfer, bessere Beleuchtung, flacher fotografiert).");
 
-        return new ReceiptExtractResultDto(ReceiptLineParser.Parse(text), source);
+        return (ReceiptLineParser.Parse(text), source);
     }
 
+    // Nicht page.Text: Das reiht alle Buchstaben ohne Zeilenumbrüche aneinander, der ganze Bon wäre eine Zeile.
+    // ContentOrderTextExtractor setzt die Zeilen anhand der Position auf der Seite wieder zusammen.
     private static string ExtractPdfText(byte[] bytes)
     {
         using var document = PdfDocument.Open(bytes);
-        return string.Join('\n', document.GetPages().Select(page => page.Text));
+        return string.Join('\n', document.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
     }
 
     private string RunOcr(byte[] bytes)

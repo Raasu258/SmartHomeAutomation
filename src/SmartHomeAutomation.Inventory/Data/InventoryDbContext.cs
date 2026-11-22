@@ -25,6 +25,7 @@ internal sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> op
     public DbSet<CustomField> CustomFields => Set<CustomField>();
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
+    public DbSet<ProductReceiptAlias> ProductReceiptAliases => Set<ProductReceiptAlias>();
     public DbSet<InventorySettings> Settings => Set<InventorySettings>();
     public DbSet<StoredImage> Images => Set<StoredImage>();
 
