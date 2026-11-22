@@ -8,10 +8,8 @@ internal static class ProductBarcodeMappings
 {
     public static ProductBarcodeDto ToDto(this ProductBarcode barcode) => new(
         barcode.Id,
-        barcode.ProductId,
+        barcode.VariantId,
         barcode.Code,
         barcode.StoreId is null ? BarcodeKind.Gtin : BarcodeKind.StoreCode,
-        barcode.StoreId,
-        barcode.PackageSize,
-        barcode.Brand);
+        barcode.StoreId);
 }

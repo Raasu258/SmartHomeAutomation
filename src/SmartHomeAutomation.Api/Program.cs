@@ -70,6 +70,7 @@ app.MapProductCategoryEndpoints();
 app.MapStockEndpoints();
 app.MapStoreEndpoints();
 app.MapInventorySettingsEndpoints();
+app.MapVariantEndpoints();
 app.MapBarcodeEndpoints();
 app.MapReceiptEndpoints();
 app.MapRecipeEndpoints();

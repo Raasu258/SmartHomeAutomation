@@ -25,6 +25,7 @@ public static class UiServiceCollectionExtensions
         services.AddScoped<ProductCategoriesApi>();
         services.AddScoped<StockApi>();
         services.AddScoped<StoresApi>();
+        services.AddScoped<VariantsApi>();
         services.AddScoped<BarcodesApi>();
         services.AddScoped<ReceiptsApi>();
         services.AddScoped<InventorySettingsApi>();

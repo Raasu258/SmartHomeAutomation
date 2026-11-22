@@ -82,6 +82,10 @@ else
             <MudTd Style="text-align: right; white-space: nowrap;">
                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
                                OnClick="() => OpenDialogAsync(context)" />
+                <MudTooltip Text="Varianten">
+                    <MudIconButton Icon="@Icons.Material.Filled.Layers" Size="Size.Small" aria-label="Varianten"
+                                   OnClick="() => OpenVariantsAsync(context)" />
+                </MudTooltip>
                 @if (context.IsArchived)
                 {
                     @* Wiederherstellen hebt auch eine Löschvormerkung auf (Product.Restore). *@
@@ -199,6 +203,13 @@ else
         var result = await dialog.Result;
         if (result is { Canceled: false })
             await LoadAsync();
+    }
+
+    private async Task OpenVariantsAsync(ProductDto product)
+    {
+        var parameters = new DialogParameters<ProductVariantsDialog> { { d => d.Product, product } };
+        var dialog = await DialogService.ShowAsync<ProductVariantsDialog>($"Varianten von '{product.Name}'", parameters, Dialogs.Options);
+        await dialog.Result;
     }
 
     private async Task SetArchivedAsync(ProductDto product, bool archive)

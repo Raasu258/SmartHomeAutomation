@@ -1,0 +1,250 @@
+@inject VariantsApi VariantsApi
+@inject ProductsApi ProductsApi
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@* Varianten eines Produkts: Packungsgrößen, Marken, Bon-Texte. Codes und Bon-Zuordnungen hängen an der Variante,
+   beim Umhängen auf ein anderes Produkt wandern sie also mit. *@
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="2">
+            @if (_variants is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                @if (_variants.Count == 0 && _editingId is null)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        Noch keine Varianten. Sie entstehen beim Scannen und beim Kassenzettel oder hier von Hand.
+                    </MudText>
+                }
+
+                @foreach (var variant in _variants)
+                {
+                    <MudPaper Outlined="true" Class="pa-2">
+                        @if (_editingId == variant.Id)
+                        {
+                            @EditForm
+                        }
+                        else if (_movingId == variant.Id)
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudAutocomplete T="ProductDto" @bind-Value="_moveTarget" Label="@($"'{variant.Name}' umhängen nach")"
+                                                 SearchFunc="SearchProducts" ToStringFunc="p => p?.Name ?? string.Empty"
+                                                 MaxItems="50" ResetValueOnEmptyText="true" CoerceText="true" AutoFocus="true"
+                                                 Style="flex: 1;" />
+                                <MudButton Color="Color.Primary" OnClick="() => MoveAsync(variant)"
+                                           Disabled="@(_busy || _moveTarget is null)">Umhängen</MudButton>
+                                <MudButton OnClick="CancelEdit">Abbrechen</MudButton>
+                            </MudStack>
+                        }
+                        else
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudStack Spacing="0" Style="flex: 1;">
+                                    <MudText Typo="Typo.body1">@variant.Name</MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Details(variant)</MudText>
+                                </MudStack>
+                                <MudTooltip Text="Bearbeiten">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                                                   OnClick="() => StartEdit(variant)" Disabled="_busy" />
+                                </MudTooltip>
+                                <MudTooltip Text="Anderem Produkt zuordnen">
+                                    <MudIconButton Icon="@Icons.Material.Filled.MoveUp" Size="Size.Small" aria-label="Umhängen"
+                                                   OnClick="() => StartMove(variant)" Disabled="_busy" />
+                                </MudTooltip>
+                                <MudTooltip Text="Löschen">
+                                    <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error"
+                                                   aria-label="Löschen" OnClick="() => DeleteAsync(variant)" Disabled="_busy" />
+                                </MudTooltip>
+                            </MudStack>
+                        }
+                    </MudPaper>
+                }
+
+                @if (_editingId == Guid.Empty)
+                {
+                    <MudPaper Outlined="true" Class="pa-2">@EditForm</MudPaper>
+                }
+                else
+                {
+                    <div>
+                        <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="StartCreate" Disabled="_busy">Neue Variante</MudButton>
+                    </div>
+                }
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Close()">Schließen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ProductDto Product { get; set; } = null!;
+
+    private List<ProductVariantDto>? _variants;
+    private IReadOnlyList<ProductDto> _products = [];
+    private bool _busy;
+
+    // Guid.Empty = neue Variante, null = nichts in Bearbeitung.
+    private Guid? _editingId;
+    private string? _name;
+    private decimal? _packageSize;
+    private string? _brand;
+
+    private Guid? _movingId;
+    private ProductDto? _moveTarget;
+
+    private RenderFragment EditForm => __builder =>
+    {
+        <MudStack Spacing="1">
+            <MudTextField @bind-Value="_name" Label="Name" Placeholder="z. B. 15er Packung" MaxLength="100"
+                          AutoFocus="true" Immediate="true" />
+            <MudStack Row="true" Spacing="2">
+                <MudNumericField T="decimal?" @bind-Value="_packageSize" Label="@($"Packungsgröße ({Product.DefaultUnit.ToLabel()})")"
+                                 Min="0" HideSpinButtons="true" Clearable="true" Style="flex: 1;" />
+                <MudTextField @bind-Value="_brand" Label="Marke" MaxLength="100" Style="flex: 1;" />
+            </MudStack>
+            <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1">
+                <MudButton OnClick="CancelEdit">Abbrechen</MudButton>
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))">Speichern</MudButton>
+            </MudStack>
+        </MudStack>
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var variants = VariantsApi.GetAllAsync(Product.Id);
+            var products = ProductsApi.GetAllAsync();
+            _variants = [.. await variants];
+            _products = (await products).Where(p => p.Id != Product.Id).ToList();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            _variants = [];
+        }
+    }
+
+    private string Details(ProductVariantDto variant)
+    {
+        var parts = new List<string>();
+        if (variant.PackageSize is { } size)
+            parts.Add($"{size:0.###} {Product.DefaultUnit.ToLabel()}");
+        if (variant.Brand is { } brand)
+            parts.Add(brand);
+        parts.Add($"{variant.BarcodeCount} Codes");
+        parts.Add($"{variant.ReceiptAliasCount} Bon-Zuordnungen");
+        return string.Join(" · ", parts);
+    }
+
+    private Task<IEnumerable<ProductDto>> SearchProducts(string? text, CancellationToken ct) =>
+        Task.FromResult(string.IsNullOrWhiteSpace(text)
+            ? _products
+            : _products.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
+
+    private void StartCreate() => StartEdit(null);
+
+    private void StartEdit(ProductVariantDto? variant)
+    {
+        _movingId = null;
+        _editingId = variant?.Id ?? Guid.Empty;
+        _name = variant?.Name;
+        _packageSize = variant?.PackageSize;
+        _brand = variant?.Brand;
+    }
+
+    private void StartMove(ProductVariantDto variant)
+    {
+        _editingId = null;
+        _movingId = variant.Id;
+        _moveTarget = null;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _movingId = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            if (_editingId == Guid.Empty)
+            {
+                var created = await VariantsApi.CreateAsync(Product.Id, new CreateProductVariantRequest(_name!, _packageSize, _brand));
+                _variants!.Add(created);
+            }
+            else
+            {
+                var updated = await VariantsApi.UpdateAsync(_editingId!.Value, new UpdateProductVariantRequest(_name!, _packageSize, _brand));
+                _variants![_variants.FindIndex(v => v.Id == updated.Id)] = updated;
+            }
+            _editingId = null;
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // Die Packungsgröße rechnet der Server in die Einheit des Zielprodukts um (500 g → 0,5 kg) oder leert sie.
+    private async Task MoveAsync(ProductVariantDto variant)
+    {
+        if (_moveTarget is not { } target)
+            return;
+
+        _busy = true;
+        try
+        {
+            await VariantsApi.MoveAsync(variant.Id, new MoveProductVariantRequest(target.Id));
+            _variants!.Remove(variant);
+            _movingId = null;
+            Snackbar.Add($"'{variant.Name}' hängt jetzt an '{target.Name}'.", Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // Bestand bleibt (der hängt am Produkt), nur Codes und Bon-Zuordnungen der Variante gehen mit.
+    private async Task DeleteAsync(ProductVariantDto variant)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Variante löschen",
+            $"'{variant.Name}' löschen? Ihre {variant.BarcodeCount} Codes und {variant.ReceiptAliasCount} Bon-Zuordnungen "
+            + "werden mitgelöscht. Der Bestand bleibt.",
+            yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await VariantsApi.DeleteAsync(variant.Id);
+            _variants!.Remove(variant);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -19,11 +19,8 @@ public sealed class BarcodesApi(IHttpClientFactory factory) : ApiClientBase(fact
     public Task<ExternalProductSuggestionDto?> LookupExternalAsync(string code, CancellationToken ct = default) =>
         FindAsync<ExternalProductSuggestionDto>($"{Base}/external/{Uri.EscapeDataString(code)}", ct);
 
-    public Task<ProductBarcodeDto> AddAsync(Guid productId, CreateProductBarcodeRequest request, CancellationToken ct = default) =>
-        PostAsync<ProductBarcodeDto>($"api/inventory/products/{productId}/barcodes", request, ct);
-
-    public Task<ProductBarcodeDto> UpdateAsync(Guid id, UpdateProductBarcodeRequest request, CancellationToken ct = default) =>
-        PutAsync<ProductBarcodeDto>($"{Base}/{id}", request, ct);
+    public Task<ProductBarcodeDto> AddAsync(Guid variantId, CreateProductBarcodeRequest request, CancellationToken ct = default) =>
+        PostAsync<ProductBarcodeDto>($"api/inventory/variants/{variantId}/barcodes", request, ct);
 
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
 }

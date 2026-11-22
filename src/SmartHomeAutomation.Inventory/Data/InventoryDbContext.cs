@@ -24,6 +24,7 @@ internal sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> op
     // Nur die Definitionen. Die Werte hängen an Product und werden über Products geladen.
     public DbSet<CustomField> CustomFields => Set<CustomField>();
     public DbSet<Store> Stores => Set<Store>();
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<ProductReceiptAlias> ProductReceiptAliases => Set<ProductReceiptAlias>();
     public DbSet<InventorySettings> Settings => Set<InventorySettings>();

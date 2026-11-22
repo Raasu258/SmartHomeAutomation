@@ -8,7 +8,8 @@ namespace SmartHomeAutomation.Api.Endpoints;
 
 // Foto oder PDF hochladen, Zeilen samt erkanntem Laden und Produkt-Vorschlägen zurückbekommen. Die Datei wird nicht
 // gespeichert, gebucht wird über die normalen Bestand-Endpunkte. Gespeichert wird nur, was der Nutzer beim Buchen
-// zugeordnet hat (/aliases), damit derselbe Bon-Text im selben Laden beim nächsten Mal gleich erkannt wird.
+// zugeordnet hat (/aliases), damit derselbe Bon-Text im selben Laden beim nächsten Mal gleich erkannt wird,
+// und was er per "Fehlende anlegen" ausdrücklich anlegen lässt (/products).
 internal static class ReceiptEndpoints
 {
     public static IEndpointRouteBuilder MapReceiptEndpoints(this IEndpointRouteBuilder app)
@@ -20,6 +21,7 @@ internal static class ReceiptEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(ReceiptExtractor.MaxUploadBytes + 64 * 1024));
         group.MapPost("/match", Match);
         group.MapPost("/aliases", RememberAliases);
+        group.MapPost("/products", CreateProducts);
 
         return app;
     }
@@ -43,7 +45,7 @@ internal static class ReceiptEndpoints
         return TypedResults.Ok(new ReceiptExtractResultDto(lines, source, storeId));
     }
 
-    private static async Task<Ok<IReadOnlyList<Guid?>>> Match(
+    private static async Task<Ok<IReadOnlyList<ReceiptLineMatchDto?>>> Match(
         MatchReceiptLinesRequest request, IReceiptAliasService aliases, CancellationToken ct) =>
         TypedResults.Ok(await aliases.MatchAsync(request.StoreId, request.Texts, ct));
 
@@ -53,4 +55,8 @@ internal static class ReceiptEndpoints
         await aliases.RememberAsync(request, ct);
         return TypedResults.NoContent();
     }
+
+    private static async Task<Ok<IReadOnlyList<ReceiptProductResultDto>>> CreateProducts(
+        CreateReceiptProductsRequest request, IReceiptAliasService aliases, CancellationToken ct) =>
+        TypedResults.Ok(await aliases.CreateProductsAsync(request, ct));
 }

@@ -1,12 +1,10 @@
 namespace SmartHomeAutomation.Inventory.Contracts.Barcodes;
 
 // StoreId ist genau dann gesetzt, wenn Kind == StoreCode.
-// PackageSize ist in der DefaultUnit des Produkts angegeben.
+// Packungsgröße und Marke stehen an der Variante (ProductVariantDto).
 public sealed record ProductBarcodeDto(
     Guid Id,
-    Guid ProductId,
+    Guid VariantId,
     string Code,
     BarcodeKind Kind,
-    Guid? StoreId,
-    decimal? PackageSize,
-    string? Brand);
+    Guid? StoreId);

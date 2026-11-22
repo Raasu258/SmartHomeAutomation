@@ -37,7 +37,7 @@
             }
             else
             {
-                <MudSelect T="Guid?" @bind-Value="_locationId" Label="Lagerort" ToStringFunc="LocationName"
+                <MudSelect T="Guid?" Value="_locationId" ValueChanged="OnLocationPicked" Label="Lagerort" ToStringFunc="LocationName"
                            HelperText="Vorgeschlagen wird der Standard-Lagerort des Produkts.">
                     @foreach (var location in _locations)
                     {
@@ -62,7 +62,7 @@
     // Gesetzt beim "+" in einer Zeile der Bestand-Seite: Produkt ist dann schon ausgewählt.
     [Parameter] public Guid? ProductId { get; set; }
 
-    // Aus dem Scan-Dialog: Packungsgröße des gescannten Barcodes, in der DefaultUnit des Produkts.
+    // Aus dem Scan-Dialog: Packungsgröße der gescannten Variante, in der DefaultUnit des Produkts.
     [Parameter] public decimal? PrefilledAmount { get; set; }
 
     private IReadOnlyList<ProductDto> _products = [];
@@ -73,6 +73,7 @@
     private decimal _amount;
     private MeasuringUnit _unit = MeasuringUnit.Gram;
     private Guid? _locationId;
+    private bool _locationEdited;
     private DateTime? _bestBefore;
     private bool _saving;
 
@@ -117,8 +118,16 @@
         _unit = product.DefaultUnit;
         if (PrefilledAmount is { } amount && _amount == 0)
             _amount = amount;
-        // Standard-Lagerort vorschlagen, eine schon getroffene Auswahl aber nicht überschreiben.
-        _locationId ??= product.DefaultStorageLocationId;
+        // Standard-Lagerort des Produkts vorschlagen, auch beim Wechsel auf ein anderes Produkt.
+        // Nur eine von Hand getroffene Auswahl bleibt stehen.
+        if (!_locationEdited)
+            _locationId = product.DefaultStorageLocationId;
+    }
+
+    private void OnLocationPicked(Guid? locationId)
+    {
+        _locationId = locationId;
+        _locationEdited = true;
     }
 
     private async Task SaveAsync()

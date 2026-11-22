@@ -4,13 +4,12 @@ namespace SmartHomeAutomation.Inventory.Application.Contracts;
 
 public interface IProductBarcodeService
 {
-    // null = Produkt existiert nicht (→ 404). Leere Liste = Produkt ohne Barcodes.
-    Task<IReadOnlyList<ProductBarcodeDto>?> GetForProductAsync(Guid productId, CancellationToken ct = default);
+    // null = Variante existiert nicht (→ 404). Leere Liste = Variante ohne Barcodes.
+    Task<IReadOnlyList<ProductBarcodeDto>?> GetForVariantAsync(Guid variantId, CancellationToken ct = default);
     Task<ProductBarcodeDto?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    // null = Produkt existiert nicht.
-    Task<ProductBarcodeDto?> AddAsync(Guid productId, CreateProductBarcodeRequest request, CancellationToken ct = default);
-    Task<ProductBarcodeDto?> UpdateAsync(Guid id, UpdateProductBarcodeRequest request, CancellationToken ct = default);
+    // null = Variante existiert nicht.
+    Task<ProductBarcodeDto?> AddAsync(Guid variantId, CreateProductBarcodeRequest request, CancellationToken ct = default);
     Task<bool> DeleteAsync(Guid id, CancellationToken ct = default);
 
     // Für den Scan. Mit storeId: GTIN-Treffer + Codes dieses Ladens. Ohne: GTIN-Treffer + Codes aller Läden.

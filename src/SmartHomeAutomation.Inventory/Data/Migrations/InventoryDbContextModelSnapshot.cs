@@ -161,30 +161,22 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Brand")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
-                    b.Property<decimal?>("PackageSize")
-                        .HasPrecision(10, 3)
-                        .HasColumnType("numeric(10,3)");
-
-                    b.Property<Guid>("ProductId")
+                    b.Property<Guid?>("StoreId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("StoreId")
+                    b.Property<Guid>("VariantId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
-
                     b.HasIndex("StoreId");
+
+                    b.HasIndex("VariantId");
 
                     b.HasIndex("Code", "StoreId")
                         .IsUnique();
@@ -218,9 +210,6 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid");
-
                     b.Property<Guid>("StoreId")
                         .HasColumnType("uuid");
 
@@ -229,14 +218,50 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
+                    b.HasIndex("VariantId");
 
                     b.HasIndex("StoreId", "Text")
                         .IsUnique();
 
                     b.ToTable("ProductReceiptAliases", "inventory");
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductVariant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .UseCollation("case_insensitive");
+
+                    b.Property<decimal?>("PackageSize")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("ProductVariants", "inventory");
                 });
 
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockEntry", b =>
@@ -400,29 +425,38 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
 
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductBarcode", b =>
                 {
-                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
-                        .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.ProductVariant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductReceiptAlias", b =>
                 {
-                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
-                        .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.ProductVariant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.ProductVariant", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -11,13 +11,13 @@ namespace SmartHomeAutomation.Inventory.Application.Services;
 
 internal sealed class ProductBarcodeService(InventoryDbContext db) : IProductBarcodeService
 {
-    public async Task<IReadOnlyList<ProductBarcodeDto>?> GetForProductAsync(Guid productId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ProductBarcodeDto>?> GetForVariantAsync(Guid variantId, CancellationToken ct = default)
     {
-        if (!await db.Products.AnyAsync(p => p.Id == productId, ct))
+        if (!await db.ProductVariants.AnyAsync(v => v.Id == variantId, ct))
             return null;
 
         var barcodes = await db.ProductBarcodes.AsNoTracking()
-            .Where(b => b.ProductId == productId)
+            .Where(b => b.VariantId == variantId)
             .OrderBy(b => b.StoreId != null).ThenBy(b => b.Code)   // GTINs zuerst
             .ToListAsync(ct);
         return barcodes.Select(b => b.ToDto()).ToList();
@@ -29,30 +29,19 @@ internal sealed class ProductBarcodeService(InventoryDbContext db) : IProductBar
         return barcode?.ToDto();
     }
 
-    public async Task<ProductBarcodeDto?> AddAsync(Guid productId, CreateProductBarcodeRequest request, CancellationToken ct = default)
+    public async Task<ProductBarcodeDto?> AddAsync(Guid variantId, CreateProductBarcodeRequest request, CancellationToken ct = default)
     {
-        if (!await db.Products.AnyAsync(p => p.Id == productId, ct))
+        if (!await db.ProductVariants.AnyAsync(v => v.Id == variantId, ct))
             return null;
 
         // Unbekannter Laden ist eine ungültige Eingabe im Body (→ 400), kein fehlendes Hauptobjekt (→ 404).
         if (request.StoreId is { } storeId && !await db.Stores.AnyAsync(s => s.Id == storeId, ct))
             throw new ArgumentException($"Laden '{storeId}' existiert nicht.", nameof(request.StoreId));
 
-        var barcode = new ProductBarcode(productId, request.Code, request.StoreId, request.PackageSize, request.Brand);
+        var barcode = new ProductBarcode(variantId, request.Code, request.StoreId);
         await EnsureUniqueAsync(barcode, ct);
 
         db.ProductBarcodes.Add(barcode);
-        await db.SaveChangesAsync(ct);
-        return barcode.ToDto();
-    }
-
-    public async Task<ProductBarcodeDto?> UpdateAsync(Guid id, UpdateProductBarcodeRequest request, CancellationToken ct = default)
-    {
-        var barcode = await db.ProductBarcodes.FirstOrDefaultAsync(b => b.Id == id, ct);
-        if (barcode is null)
-            return null;
-
-        barcode.ChangeDetails(request.PackageSize, request.Brand);
         await db.SaveChangesAsync(ct);
         return barcode.ToDto();
     }
@@ -78,13 +67,24 @@ internal sealed class ProductBarcodeService(InventoryDbContext db) : IProductBar
 
         var matches = await (
                 from b in db.ProductBarcodes.AsNoTracking()
-                join p in db.Products.AsNoTracking() on b.ProductId equals p.Id
+                join v in db.ProductVariants.AsNoTracking() on b.VariantId equals v.Id
+                join p in db.Products.AsNoTracking() on v.ProductId equals p.Id
                 where b.Code == code && (storeId == null || b.StoreId == null || b.StoreId == storeId)
                 orderby b.StoreId != null
                 select new { Barcode = b, Product = p })
             .ToListAsync(ct);
+        if (matches.Count == 0)
+            return [];
 
-        return matches.Select(m => new BarcodeMatchDto(m.Barcode.ToDto(), m.Product.ToDto())).ToList();
+        var variantIds = matches.Select(m => m.Barcode.VariantId).Distinct().ToList();
+        var variants = await db.ProductVariants.AsNoTracking()
+            .Where(v => variantIds.Contains(v.Id))
+            .SelectDto(db)
+            .ToDictionaryAsync(v => v.Id, ct);
+
+        return matches
+            .Select(m => new BarcodeMatchDto(m.Barcode.ToDto(), variants[m.Barcode.VariantId], m.Product.ToDto()))
+            .ToList();
     }
 
     // Der Unique-Index (Code, StoreId) ist die letzte Absicherung. Hier gibt es vorher eine verständliche Meldung.
@@ -92,9 +92,10 @@ internal sealed class ProductBarcodeService(InventoryDbContext db) : IProductBar
     {
         var owner = await (
                 from b in db.ProductBarcodes
-                join p in db.Products on b.ProductId equals p.Id
+                join v in db.ProductVariants on b.VariantId equals v.Id
+                join p in db.Products on v.ProductId equals p.Id
                 where b.Code == barcode.Code && b.StoreId == barcode.StoreId
-                select p.Name)
+                select p.Name + " (" + v.Name + ")")
             .FirstOrDefaultAsync(ct);
 
         if (owner is not null)

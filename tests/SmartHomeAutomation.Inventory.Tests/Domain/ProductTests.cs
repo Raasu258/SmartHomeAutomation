@@ -190,7 +190,7 @@ public class FoodProductTests
     [Fact]
     public void FoodProduct_IsAProduct()
     {
-        // TPH: Überall, wo Product erwartet wird (Katalog, Barcodes), funktioniert auch ein Lebensmittel.
+        // TPH: Überall, wo Product erwartet wird (Katalog, Varianten), funktioniert auch ein Lebensmittel.
         Product product = new FoodProduct("Milch", MeasuringUnit.Liter, ProductOrigin.UserCreated, FoodCategory.Dairy, DietType.Vegetarian, [Allergen.Milk]);
 
         Assert.IsType<FoodProduct>(product);

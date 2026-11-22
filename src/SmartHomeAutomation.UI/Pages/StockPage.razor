@@ -4,6 +4,7 @@
 @inject ProductsApi ProductsApi
 @inject StorageLocationsApi LocationsApi
 @inject ProductCategoriesApi CategoriesApi
+@inject VariantsApi VariantsApi
 @inject BarcodesApi BarcodesApi
 @inject AppFeatures Features
 @inject ImageUrls ImageUrls
@@ -260,8 +261,9 @@ else
             await HandleScanResultAsync(scan);
     }
 
-    // Treffer: Produkt existiert schon, direkt zum Einlagern (mit Packungsgröße vorbefüllt).
-    // Kein Treffer: neues Produkt anlegen (ggf. mit Open-Food-Facts-Vorschlag), Code dranhängen, dann einlagern.
+    // Treffer: Produkt existiert schon, direkt zum Einlagern (mit Packungsgröße der Variante vorbefüllt).
+    // Kein Treffer: neues Produkt anlegen (ggf. mit Open-Food-Facts-Vorschlag), Variante dazu, Code an die Variante,
+    // dann einlagern.
     private async Task HandleScanResultAsync(ScanResult scan)
     {
         Guid productId;
@@ -270,7 +272,7 @@ else
         if (scan.Match is { } match)
         {
             productId = match.Product.Id;
-            prefilledAmount = match.Barcode.PackageSize;
+            prefilledAmount = match.Variant.PackageSize;
         }
         else
         {
@@ -283,7 +285,10 @@ else
 
             try
             {
-                await BarcodesApi.AddAsync(product.Id, new CreateProductBarcodeRequest(scan.Code, scan.StoreId, null, scan.Suggestion?.Brand));
+                // Codes hängen an Varianten. Das neue Produkt hat noch keine, also eine nach dem Vorschlag benennen.
+                var variant = await VariantsApi.CreateAsync(product.Id,
+                    new CreateProductVariantRequest(scan.Suggestion?.Name ?? product.Name, Brand: scan.Suggestion?.Brand));
+                await BarcodesApi.AddAsync(variant.Id, new CreateProductBarcodeRequest(scan.Code, scan.StoreId));
             }
             catch (ApiException ex)
             {

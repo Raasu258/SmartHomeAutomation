@@ -1,9 +1,9 @@
 namespace SmartHomeAutomation.Inventory.Domain.Entities;
 
-// Welches Produkt hinter einem Kassenzettel-Text steckt: "TUERK. APFELTEE" bei Rewe → "Türkischer Apfeltee".
+// Welche Variante hinter einem Kassenzettel-Text steckt: "TOFFIFEE 15ER" bei Rewe → Toffifee, Variante "15er".
 // Gilt nur für einen Laden, weil jede Kette ihre eigenen Abkürzungen druckt (wie laden-interne Barcodes).
 // Wird beim Buchen aus dem Kassenzettel-Dialog gelernt, nicht von Hand gepflegt.
-// Laden und Text sind die Identität, nur das Produkt darf sich ändern (Nutzer hat beim nächsten Bon umgestellt).
+// Laden und Text sind die Identität, nur die Variante darf sich ändern (Nutzer hat beim nächsten Bon umgestellt).
 internal sealed class ProductReceiptAlias
 {
     public const int MaxTextLength = 100;
@@ -11,11 +11,11 @@ internal sealed class ProductReceiptAlias
     public Guid Id { get; private set; }
     public Guid StoreId { get; private set; }
     public string Text { get; private set; } = null!;
-    public Guid ProductId { get; private set; }
+    public Guid VariantId { get; private set; }
 
     private ProductReceiptAlias() { }  // für EF Core
 
-    public ProductReceiptAlias(Guid storeId, string text, Guid productId)
+    public ProductReceiptAlias(Guid storeId, string text, Guid variantId)
     {
         if (storeId == Guid.Empty)
             throw new ArgumentException("Laden-Id darf nicht leer sein.", nameof(storeId));
@@ -26,14 +26,14 @@ internal sealed class ProductReceiptAlias
         Id = Guid.CreateVersion7();
         StoreId = storeId;
         Text = text;
-        ChangeProduct(productId);
+        ChangeVariant(variantId);
     }
 
-    public void ChangeProduct(Guid productId)
+    public void ChangeVariant(Guid variantId)
     {
-        if (productId == Guid.Empty)
-            throw new ArgumentException("Produkt-Id darf nicht leer sein.", nameof(productId));
-        ProductId = productId;
+        if (variantId == Guid.Empty)
+            throw new ArgumentException("Varianten-Id darf nicht leer sein.", nameof(variantId));
+        VariantId = variantId;
     }
 
     // Bons drucken mal "SPRITE  EW2L", mal "SPRITE EW2L" (per OCR erst recht). Gespeichert und gesucht wird

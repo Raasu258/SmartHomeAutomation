@@ -81,7 +81,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
 
         await EnsureUniqueNameAsync(product.Id, product.Name, ct);
         await ConvertStockAsync(product.Id, oldUnit, product.DefaultUnit, ct);
-        await ConvertBarcodePackageSizesAsync(product.Id, oldUnit, product.DefaultUnit, ct);
+        await ConvertVariantPackageSizesAsync(product.Id, oldUnit, product.DefaultUnit, ct);
         await db.SaveChangesAsync(ct);
         return product.ToDto();
     }
@@ -152,8 +152,9 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
         return true;
     }
 
-    // Barcodes und Zusatzfeld-Werte löscht Postgres per ON DELETE CASCADE. Das Bild nicht: Der FK zeigt vom Produkt
-    // aufs Bild, nicht umgekehrt. Deshalb selbst löschen, in derselben Transaktion (wie beim Rezept).
+    // Varianten (samt Barcodes und Bon-Texten) und Zusatzfeld-Werte löscht Postgres per ON DELETE CASCADE.
+    // Das Bild nicht: Der FK zeigt vom Produkt aufs Bild, nicht umgekehrt. Deshalb selbst löschen,
+    // in derselben Transaktion (wie beim Rezept).
     private async Task HardDeleteAsync(IReadOnlyList<Product> products, CancellationToken ct)
     {
         if (products.Count == 0)
@@ -211,14 +212,14 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
             entry.ConvertAmount(from, to);
     }
 
-    // Packungsgrößen der Barcodes sind in der DefaultUnit angegeben und müssen bei einer Änderung mitwandern.
-    private async Task ConvertBarcodePackageSizesAsync(Guid productId, MeasuringUnit from, MeasuringUnit to, CancellationToken ct)
+    // Packungsgrößen der Varianten sind in der DefaultUnit angegeben und müssen bei einer Änderung mitwandern.
+    private async Task ConvertVariantPackageSizesAsync(Guid productId, MeasuringUnit from, MeasuringUnit to, CancellationToken ct)
     {
         if (from == to)
             return;
 
-        var barcodes = await db.ProductBarcodes.Where(b => b.ProductId == productId && b.PackageSize != null).ToListAsync(ct);
-        foreach (var barcode in barcodes)
-            barcode.ConvertPackageSize(from, to);
+        var variants = await db.ProductVariants.Where(v => v.ProductId == productId && v.PackageSize != null).ToListAsync(ct);
+        foreach (var variant in variants)
+            variant.ConvertPackageSize(from, to);
     }
 }

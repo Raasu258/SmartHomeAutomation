@@ -4,6 +4,7 @@
 @inject StorageLocationsApi LocationsApi
 @inject StockApi StockApi
 @inject StoresApi StoresApi
+@inject VariantsApi VariantsApi
 @inject ImageUrls ImageUrls
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -67,13 +68,28 @@
                 }
                 else
                 {
-                    <MudSelect T="Guid?" @bind-Value="_locationId" Label="Lagerort" ToStringFunc="LocationName"
-                               HelperText="Gilt für alle übernommenen Positionen.">
+                    <MudSelect T="Guid?" Value="_locationId" ValueChanged="OnDefaultLocationChanged" Label="Lagerort"
+                               ToStringFunc="LocationName"
+                               HelperText="Für Positionen, deren Produkt keinen Standard-Lagerort hat. Pro Zeile änderbar.">
                         @foreach (var location in _locations)
                         {
                             <MudSelectItem T="Guid?" Value="location.Id">@location.Name (@location.Kind.ToLabel())</MudSelectItem>
                         }
                     </MudSelect>
+                }
+
+                @if (MissingCount > 0)
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PlaylistAdd"
+                                   OnClick="CreateMissingAsync" Disabled="_busy">
+                            Fehlende anlegen (@MissingCount)
+                        </MudButton>
+                        <MudText Typo="Typo.caption">
+                            Legt für markierte Zeilen ohne Produkt Produkt und Variante an. Gibt es den Namen schon, wird
+                            das bestehende Produkt verwendet.
+                        </MudText>
+                    </MudStack>
                 }
 
                 @foreach (var row in _rows)
@@ -87,7 +103,7 @@
                                 <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
                                     <MudAutocomplete T="ProductDto" Value="row.Product" ValueChanged="p => OnProductPicked(row, p)"
                                                      Label="Produkt" SearchFunc="SearchProducts" ToStringFunc="p => p?.Name ?? string.Empty"
-                                                     HelperText="@(row.AutoMatched ? "Automatisch zugeordnet" : null)"
+                                                     HelperText="@row.ProductHint"
                                                      MaxItems="50" ResetValueOnEmptyText="true" CoerceText="true" Style="flex: 2; min-width: 180px;">
                                         <ItemTemplate Context="product">
                                             <NameWithImage Name="@product.Name" Src="@ImageUrls.Product(product.ImageId)"
@@ -95,13 +111,37 @@
                                         </ItemTemplate>
                                     </MudAutocomplete>
                                     <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Class="mt-2"
-                                                   aria-label="Neues Produkt" OnClick="() => CreateProductAsync(row)" />                                    <MudNumericField T="decimal" Value="row.Amount" ValueChanged="v => row.Amount = v"
+                                                   aria-label="Neues Produkt" OnClick="() => CreateProductAsync(row)" />
+                                    @if (row.Product is { } rowProduct)
+                                    {
+                                        <MudSelect T="Guid" Value="row.Variant?.Id ?? Guid.Empty" ValueChanged="id => OnVariantPicked(row, id)"
+                                                   Label="Variante" ToStringFunc="id => VariantLabel(row, id)"
+                                                   HelperText="@(row.Variant is null ? "Wird beim Buchen angelegt." : null)"
+                                                   Style="flex: 2; min-width: 180px;">
+                                            @foreach (var variant in VariantsOf(rowProduct.Id))
+                                            {
+                                                <MudSelectItem T="Guid" Value="variant.Id">@VariantLabel(row, variant.Id)</MudSelectItem>
+                                            }
+                                            <MudSelectItem T="Guid" Value="Guid.Empty">@VariantLabel(row, Guid.Empty)</MudSelectItem>
+                                        </MudSelect>
+                                    }
+                                </MudStack>
+                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                                    <MudNumericField T="decimal" Value="row.Amount" ValueChanged="v => row.Amount = v"
                                                       Label="Menge" Min="0" HideSpinButtons="true" Style="flex: 1; min-width: 100px;" />
                                     <MudSelect T="MeasuringUnit" Value="row.Unit" ValueChanged="v => row.Unit = v"
                                                Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1; min-width: 120px;">
                                         @foreach (var unit in Enum.GetValues<MeasuringUnit>())
                                         {
                                             <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    <MudSelect T="Guid?" Value="row.LocationId" ValueChanged="v => OnRowLocationPicked(row, v)"
+                                               Label="Lagerort" ToStringFunc="LocationName" HelperText="@LocationHint(row)"
+                                               Style="flex: 2; min-width: 160px;">
+                                        @foreach (var location in _locations)
+                                        {
+                                            <MudSelectItem T="Guid?" Value="location.Id">@location.Name (@location.Kind.ToLabel())</MudSelectItem>
                                         }
                                     </MudSelect>
                                 </MudStack>
@@ -148,9 +188,23 @@
         public MeasuringUnit Unit { get; set; } = MeasuringUnit.Piece;
         public ProductDto? Product { get; set; }
 
+        // Null bei gewähltem Produkt = neue Variante mit dem Bon-Text als Namen, angelegt erst beim Buchen.
+        public ProductVariantDto? Variant { get; set; }
+
+        // Nur für diese Buchung. Vorbelegt mit dem Standard-Lagerort des Produkts, der selbst bleibt unverändert.
+        public Guid? LocationId { get; set; }
+        public bool LocationEdited { get; set; }
+
         // Vom Server vorgeschlagen, nicht vom Nutzer gewählt. Nur solche Zeilen werden beim Ladenwechsel neu zugeordnet.
         public bool AutoMatched { get; set; }
+
+        // Hinweis unter dem Produktfeld, z. B. ob "Fehlende anlegen" ein bestehendes Produkt verwendet hat.
+        public string? ProductHint { get; set; }
         public bool Include { get; set; } = true;
+
+        // So wie der Server Bon-Texte vergleicht: Leerzeichen zusammengefasst, Großbuchstaben.
+        public string VariantName =>
+            string.Join(' ', ParsedDescription.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
     }
 
     private MudFileUpload<IBrowserFile>? _upload;
@@ -160,6 +214,7 @@
     private string? _error;
 
     private IReadOnlyList<ProductDto> _products = [];
+    private IReadOnlyList<ProductVariantDto> _variants = [];
     private IReadOnlyList<StorageLocationDto> _locations = [];
     private bool _locationsLoaded;
     private Guid? _locationId;
@@ -168,8 +223,12 @@
     private Guid? _storeId;
     private bool _storeDetected;
 
-    private bool CanBook => !_busy && _locationId is not null
-        && _rows is { } rows && rows.Any(r => r.Include && r.Product is not null && r.Amount > 0);
+    private bool CanBook => !_busy && _rows is { } rows && rows.Any(IsBookable);
+
+    private static bool IsBookable(ReceiptRow row) =>
+        row.Include && row.Product is not null && row.LocationId is not null && row.Amount > 0;
+
+    private int MissingCount => _rows?.Count(r => r.Include && r.Product is null) ?? 0;
 
     private string StoreHelperText => _storeDetected
         ? "Vom Bon erkannt."
@@ -191,9 +250,11 @@
             var productsTask = ProductsApi.GetAllAsync();
             var locationsTask = LocationsApi.GetAllAsync();
             var storesTask = StoresApi.GetAllAsync();
+            var variantsTask = VariantsApi.GetAllAsync();
             var result = await ReceiptsApi.ExtractAsync(buffer.ToArray(), file.ContentType, file.Name);
 
             _products = await productsTask;
+            _variants = await variantsTask;
             _locations = await locationsTask;
             _locationsLoaded = true;
             _locationId ??= _locations.FirstOrDefault()?.Id;
@@ -214,8 +275,9 @@
                     ReceiptUnit = line.Unit,
                     Amount = line.Quantity,
                     Unit = line.Unit,
+                    LocationId = _locationId,
                 };
-                ApplyMatch(row, line.MatchedProductId);
+                ApplyMatch(row, line.Match);
                 return row;
             }).ToList();
         }
@@ -254,8 +316,9 @@
             var matches = await ReceiptsApi.MatchAsync(new MatchReceiptLinesRequest(storeId, rows.Select(r => r.ParsedDescription).ToList()));
             for (var i = 0; i < rows.Count; i++)
             {
-                rows[i].Product = null;
                 rows[i].AutoMatched = false;
+                rows[i].ProductHint = null;
+                SetProduct(rows[i], null);
                 ApplyMatch(rows[i], matches[i]);
             }
         }
@@ -265,12 +328,13 @@
         }
     }
 
-    private void ApplyMatch(ReceiptRow row, Guid? productId)
+    private void ApplyMatch(ReceiptRow row, ReceiptLineMatchDto? match)
     {
-        if (productId is null || _products.FirstOrDefault(p => p.Id == productId) is not { } product)
+        if (match is null || _products.FirstOrDefault(p => p.Id == match.ProductId) is not { } product)
             return;
-        SetProduct(row, product);
+        SetProduct(row, product, _variants.FirstOrDefault(v => v.Id == match.VariantId));
         row.AutoMatched = true;
+        row.ProductHint = "Automatisch zugeordnet";
     }
 
     // Suche lokal wie auf der Katalog-Seite.
@@ -279,25 +343,82 @@
             ? _products
             : _products.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
 
+    // Eine schon angelegte Variante bleibt beim Produktwechsel bestehen, die Zeile zeigt nur auf eine andere.
+    // Falsch zugeordnete Varianten lassen sich im Katalog umhängen.
     private void OnProductPicked(ReceiptRow row, ProductDto? product)
     {
         row.AutoMatched = false;
+        row.ProductHint = null;
         SetProduct(row, product);
     }
 
-    // Eingelagert wird in der Einheit des Produkts. Lässt sich die Bon-Menge umrechnen (0,82 kg → 820 g), wird sie das.
-    // Sonst (8 Stück, Produkt in Litern) bleibt die Zahl stehen und der Nutzer korrigiert sie bei Bedarf.
-    private static void SetProduct(ReceiptRow row, ProductDto? product)
+    // Ohne vorgegebene Variante die mit dem Bon-Text als Namen, sonst "Neu" (null).
+    private void SetProduct(ReceiptRow row, ProductDto? product, ProductVariantDto? variant = null)
     {
         row.Product = product;
-        if (product is null)
+        row.Variant = product is null ? null
+            : variant ?? VariantsOf(product.Id).FirstOrDefault(v => string.Equals(v.Name, row.VariantName, StringComparison.OrdinalIgnoreCase));
+        if (!row.LocationEdited)
+            row.LocationId = product?.DefaultStorageLocationId ?? _locationId;
+        UpdateAmount(row);
+    }
+
+    private void OnVariantPicked(ReceiptRow row, Guid variantId)
+    {
+        row.Variant = _variants.FirstOrDefault(v => v.Id == variantId);
+        UpdateAmount(row);
+    }
+
+    // Eingelagert wird in der Einheit des Produkts. Stück vom Bon mal Packungsgröße der Variante (2 × 125 g → 250 g).
+    // Sonst umrechnen, wenn möglich (0,82 kg → 820 g). Geht beides nicht (8 Stück, Produkt in Litern), bleibt die Zahl
+    // stehen und der Nutzer korrigiert sie bei Bedarf.
+    private static void UpdateAmount(ReceiptRow row)
+    {
+        if (row.Product is not { } product)
             return;
 
-        row.Amount = MeasuringUnitConversion.TryConvert(row.ReceiptAmount, row.ReceiptUnit, product.DefaultUnit, out var converted)
-            ? converted
-            : row.ReceiptAmount;
         row.Unit = product.DefaultUnit;
+        if (row.Variant?.PackageSize is { } size && row.ReceiptUnit == MeasuringUnit.Piece && product.DefaultUnit != MeasuringUnit.Piece)
+            row.Amount = row.ReceiptAmount * size;
+        else
+            row.Amount = MeasuringUnitConversion.TryConvert(row.ReceiptAmount, row.ReceiptUnit, product.DefaultUnit, out var converted)
+                ? converted
+                : row.ReceiptAmount;
     }
+
+    private IEnumerable<ProductVariantDto> VariantsOf(Guid productId) =>
+        _variants.Where(v => v.ProductId == productId).OrderBy(v => v.Name);
+
+    private string VariantLabel(ReceiptRow row, Guid variantId)
+    {
+        if (variantId == Guid.Empty)
+            return $"Neu: {row.VariantName}";
+        if (_variants.FirstOrDefault(v => v.Id == variantId) is not { } variant)
+            return "…";
+        return variant.PackageSize is { } size && row.Product is { } product
+            ? $"{variant.Name} ({size:0.###} {product.DefaultUnit.ToLabel()})"
+            : variant.Name;
+    }
+
+    // Der obere Lagerort ist nur der Ersatz für Produkte ohne Standard. Von Hand geänderte Zeilen bleiben.
+    private void OnDefaultLocationChanged(Guid? locationId)
+    {
+        _locationId = locationId;
+        foreach (var row in _rows ?? [])
+        {
+            if (!row.LocationEdited && row.Product?.DefaultStorageLocationId is null)
+                row.LocationId = locationId;
+        }
+    }
+
+    private static void OnRowLocationPicked(ReceiptRow row, Guid? locationId)
+    {
+        row.LocationId = locationId;
+        row.LocationEdited = true;
+    }
+
+    private static string? LocationHint(ReceiptRow row) =>
+        row.LocationId is not null && row.LocationId == row.Product?.DefaultStorageLocationId ? "Standard des Produkts" : null;
 
     private async Task CreateProductAsync(ReceiptRow row)
     {
@@ -307,22 +428,77 @@
         {
             _products = [.. _products, product];
             OnProductPicked(row, product);
+            row.ProductHint = "Neu angelegt";
         }
     }
 
+    // Pro markierter Zeile ohne Produkt: Produkt (Name aus dem Textfeld, Standard-Lagerort aus der Zeile) und Variante
+    // (Name = Bon-Text). Gibt es ein Produkt mit dem Namen schon, nimmt der Server das. Alles oder nichts.
+    private async Task CreateMissingAsync()
+    {
+        if (_rows is null)
+            return;
+
+        var rows = _rows.Where(r => r.Include && r.Product is null).ToList();
+        var entries = rows
+            .Select(r => new CreateReceiptProductEntry(r.ParsedDescription, ProductName(r), r.ReceiptUnit, r.LocationId))
+            .ToList();
+
+        _busy = true;
+        try
+        {
+            var results = await ReceiptsApi.CreateProductsAsync(new CreateReceiptProductsRequest(entries));
+
+            // Bestehende Produkte können archiviert gewesen sein und fehlen dann in _products.
+            var products = results.Select(r => r.Product).DistinctBy(p => p.Id).ToList();
+            var productIds = products.Select(p => p.Id).ToHashSet();
+            _products = [.. _products.Where(p => !productIds.Contains(p.Id)), .. products];
+            var variantIds = results.Select(r => r.Variant.Id).ToHashSet();
+            _variants = [.. _variants.Where(v => !variantIds.Contains(v.Id)), .. results.Select(r => r.Variant).DistinctBy(v => v.Id)];
+
+            for (var i = 0; i < rows.Count; i++)
+            {
+                rows[i].AutoMatched = false;
+                SetProduct(rows[i], results[i].Product, results[i].Variant);
+                rows[i].ProductHint = results[i].ProductCreated ? "Neu angelegt" : "Bestehendes Produkt verwendet";
+            }
+
+            var created = results.Where(r => r.ProductCreated).Select(r => r.Product.Id).Distinct().Count();
+            var reused = results.Where(r => !r.ProductCreated).Select(r => r.Product.Name).Distinct().ToList();
+            Snackbar.Add(reused.Count == 0
+                    ? $"{created} Produkte angelegt."
+                    : $"{created} Produkte angelegt, bestehende verwendet: {string.Join(", ", reused)}.",
+                Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Nicht angelegt: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // "TOFFIFEE 15ER" → "Toffifee 15er". Der Nutzer kann den Text vorher im Feld anpassen.
+    private static string ProductName(ReceiptRow row) =>
+        System.Globalization.CultureInfo.GetCultureInfo("de-DE").TextInfo.ToTitleCase(row.Description.Trim().ToLowerInvariant());
+
     private async Task BookAsync()
     {
-        if (_rows is null || _locationId is not { } locationId)
+        if (_rows is null)
             return;
 
         _busy = true;
-        var toBook = _rows.Where(r => r.Include && r.Product is not null && r.Amount > 0).ToList();
+        var toBook = _rows.Where(IsBookable).ToList();
+        await CreatePendingVariantsAsync(toBook);
+
         var booked = new List<ReceiptRow>();
         foreach (var row in toBook)
         {
             try
             {
-                await StockApi.AddAsync(new AddToStockRequest(row.Product!.Id, locationId, row.Amount, row.Unit));
+                await StockApi.AddAsync(new AddToStockRequest(row.Product!.Id, row.LocationId!.Value, row.Amount, row.Unit));
                 booked.Add(row);
             }
             catch (ApiException ex)
@@ -337,15 +513,36 @@
         MudDialog.Close(DialogResult.Ok(booked.Count > 0));
     }
 
+    // Zeilen mit "Neu: …" bekommen ihre Variante. Gleicher Text beim gleichen Produkt nur einmal.
+    // Scheitert das, wird trotzdem gebucht, nur ohne Zuordnung für den nächsten Bon.
+    private async Task CreatePendingVariantsAsync(IReadOnlyList<ReceiptRow> rows)
+    {
+        foreach (var group in rows.Where(r => r.Variant is null).GroupBy(r => (r.Product!.Id, r.VariantName)))
+        {
+            try
+            {
+                var variant = await VariantsApi.CreateAsync(group.Key.Id, new CreateProductVariantRequest(group.Key.VariantName));
+                _variants = [.. _variants, variant];
+                foreach (var row in group)
+                    row.Variant = variant;
+            }
+            catch (ApiException ex)
+            {
+                Snackbar.Add($"Variante '{group.Key.VariantName}' nicht angelegt: {ex.Message}", Severity.Warning);
+            }
+        }
+    }
+
     // Nur was wirklich gebucht wurde, gilt als bestätigte Zuordnung. Scheitert das Merken, ist trotzdem alles eingelagert.
     private async Task RememberAsync(IReadOnlyList<ReceiptRow> booked)
     {
-        if (_storeId is not { } storeId || booked.Count == 0)
+        var withVariant = booked.Where(r => r.Variant is not null).ToList();
+        if (_storeId is not { } storeId || withVariant.Count == 0)
             return;
 
         try
         {
-            var entries = booked.Select(r => new ReceiptAliasEntry(r.ParsedDescription, r.Product!.Id)).ToList();
+            var entries = withVariant.Select(r => new ReceiptAliasEntry(r.ParsedDescription, r.Variant!.Id)).ToList();
             await ReceiptsApi.RememberAliasesAsync(new RememberReceiptAliasesRequest(storeId, entries));
         }
         catch (ApiException ex)
