@@ -51,11 +51,67 @@
         }
     </MudSelect>
     <MudSwitch T="bool" @bind-Value="_expiringOnly" Color="Color.Warning" Label="@($"Läuft in {ExpiringSoonDays} Tagen ab")" />
+    <MudSwitch T="bool" @bind-Value="_flatView" Color="Color.Primary" Label="Chargen-Liste" />
 </MudStack>
 
 @if (_error is not null)
 {
     <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_flatView)
+{
+    @* Eine Zeile pro Charge, über Produkte hinweg. Für Massenaktionen: viele Chargen auf einmal verschieben oder löschen. *@
+    @if (_selectedEntries.Count > 0)
+    {
+        <MudPaper Outlined="true" Class="pa-2 mb-3">
+            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="3">
+                <MudText Typo="Typo.body2">@_selectedEntries.Count ausgewählt</MudText>
+                <MudSelect T="Guid?" @bind-Value="_moveTargetLocationId" Label="Nach Lagerort" Clearable="false"
+                           ToStringFunc="LocationName" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 180px;">
+                    @foreach (var location in _locations.Values)
+                    {
+                        <MudSelectItem T="Guid?" Value="location.Id">@location.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.DriveFileMove"
+                           Disabled="@(_moveTargetLocationId is null || _bulkBusy)" OnClick="MoveSelectedAsync">
+                    Verschieben
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteOutline"
+                           Disabled="_bulkBusy" OnClick="DeleteSelectedAsync">
+                    Löschen
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+    <MudTable T="StockEntryDto" Items="FilteredEntries" MultiSelection="true" @bind-SelectedItems="_selectedEntries"
+              Loading="_loading" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
+        <HeaderContent>
+            <MudTh>Produkt</MudTh>
+            <MudTh>Menge</MudTh>
+            <MudTh>Lagerort</MudTh>
+            <MudTh>MHD</MudTh>
+            <MudTh>Eingelagert</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Produkt">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <Thumbnail Src="@ImageUrls.Product(_products[context.ProductId].ImageId)" Alt="@_products[context.ProductId].Name"
+                               Icon="@Icons.Material.Outlined.Restaurant" />
+                    <MudText Typo="Typo.body1">@_products[context.ProductId].Name</MudText>
+                </MudStack>
+            </MudTd>
+            <MudTd DataLabel="Menge">@FormatAmount(context.Amount, context.Unit)</MudTd>
+            <MudTd DataLabel="Lagerort">@LocationName(context.StorageLocationId)</MudTd>
+            <MudTd DataLabel="MHD">
+                <MudText Typo="Typo.body2" Color="BestBeforeColor(context.BestBefore)">@FormatDate(context.BestBefore)</MudText>
+            </MudTd>
+            <MudTd DataLabel="Eingelagert">@context.StockedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText Color="Color.Secondary">Nichts passt zu den Filtern.</MudText>
+        </NoRecordsContent>
+    </MudTable>
 }
 else
 {
@@ -177,35 +233,39 @@ else
     private Guid? _locationId;
     private Guid? _categoryId;
     private bool _expiringOnly;
+    private bool _flatView;
+    private HashSet<StockEntryDto> _selectedEntries = [];
+    private Guid? _moveTargetLocationId;
+    private bool _bulkBusy;
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     // Alle Filter laufen im Client: Die Daten sind ohnehin geladen, und so reagiert die Seite sofort.
-    // Lagerort und "läuft ab" filtern Chargen (die Summe zeigt dann nur den passenden Teil),
-    // Suche und Kategorie filtern Produkte.
-    private IEnumerable<StockRow> Rows
+    // Lagerort und "läuft ab" filtern Chargen direkt, Suche und Kategorie über das Produkt der Charge.
+    private IEnumerable<StockEntryDto> FilteredEntries
     {
         get
         {
-            var entries = _entries.AsEnumerable();
+            var entries = _entries.Where(e => _products.ContainsKey(e.ProductId));
             if (_locationId is { } locationId)
                 entries = entries.Where(e => e.StorageLocationId == locationId);
             if (_expiringOnly)
                 entries = entries.Where(e => e.BestBefore is { } date && date <= Today.AddDays(ExpiringSoonDays));
-
-            var rows = entries
-                .GroupBy(e => e.ProductId)
-                .Where(g => _products.ContainsKey(g.Key))
-                .Select(g => new StockRow(_products[g.Key], g.ToList()));
-
             if (_categoryId is { } categoryId)
-                rows = rows.Where(r => r.Product.CategoryId == categoryId);
+                entries = entries.Where(e => _products[e.ProductId].CategoryId == categoryId);
             if (!string.IsNullOrWhiteSpace(_search))
-                rows = rows.Where(r => r.Product.Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
+                entries = entries.Where(e => _products[e.ProductId].Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
 
-            return rows.OrderBy(r => r.Product.Name);
+            return entries.OrderBy(e => _products[e.ProductId].Name);
         }
     }
+
+    // Für die gruppierte Ansicht: eine Zeile pro Produkt mit der Summe seiner (gefilterten) Chargen.
+    private IEnumerable<StockRow> Rows =>
+        FilteredEntries
+            .GroupBy(e => e.ProductId)
+            .Select(g => new StockRow(_products[g.Key], g.ToList()))
+            .OrderBy(r => r.Product.Name);
 
     protected override async Task OnInitializedAsync()
     {
@@ -351,6 +411,68 @@ else
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+    }
+
+    // Mehrere Chargen auf einmal verschieben, z. B. den ganzen Kühlschrank ins Gefrierfach.
+    private async Task MoveSelectedAsync()
+    {
+        if (_moveTargetLocationId is not { } locationId || _selectedEntries.Count == 0)
+            return;
+
+        _bulkBusy = true;
+        var toMove = _selectedEntries.ToList();
+        var moved = 0;
+        foreach (var entry in toMove)
+        {
+            try
+            {
+                await StockApi.MoveAsync(entry.Id, new MoveStockEntryRequest(locationId));
+                moved++;
+            }
+            catch (ApiException ex)
+            {
+                Snackbar.Add($"'{_products[entry.ProductId].Name}': {ex.Message}", Severity.Error);
+            }
+        }
+        _bulkBusy = false;
+
+        Snackbar.Add($"{moved} von {toMove.Count} Chargen verschoben.", moved == toMove.Count ? Severity.Success : Severity.Warning);
+        _selectedEntries = [];
+        await LoadAsync();
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        if (_selectedEntries.Count == 0)
+            return;
+
+        var toDelete = _selectedEntries.ToList();
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Chargen ausbuchen",
+            $"{toDelete.Count} Chargen komplett ausbuchen?",
+            yesText: "Ausbuchen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        _bulkBusy = true;
+        var removed = 0;
+        foreach (var entry in toDelete)
+        {
+            try
+            {
+                await StockApi.RemoveAsync(entry.Id);
+                removed++;
+            }
+            catch (ApiException ex)
+            {
+                Snackbar.Add($"'{_products[entry.ProductId].Name}': {ex.Message}", Severity.Error);
+            }
+        }
+        _bulkBusy = false;
+
+        Snackbar.Add($"{removed} von {toDelete.Count} Chargen ausgebucht.", removed == toDelete.Count ? Severity.Success : Severity.Warning);
+        _selectedEntries = [];
+        await LoadAsync();
     }
 
     private void ToggleExpanded(Guid productId)

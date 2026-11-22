@@ -122,7 +122,7 @@ internal sealed class ReceiptAliasService(InventoryDbContext db) : IReceiptAlias
             var (product, productCreated) = FindOrCreateProduct(byKey, productName, entry);
             if (productCreated)
                 created.Add(product.Id);
-            var (variant, variantCreated) = await FindOrCreateVariantAsync(product.Id, text, results, ct);
+            var (variant, variantCreated) = await FindOrCreateVariantAsync(product, text, results, ct);
             results.Add((product, variant, created.Contains(product.Id), variantCreated));
         }
 
@@ -153,8 +153,11 @@ internal sealed class ReceiptAliasService(InventoryDbContext db) : IReceiptAlias
         }
 
         // Vom Bon kennt man weder Lebensmittelgruppe noch Ernährungsform. "Sonstiges" und "Omnivor" behaupten nichts,
-        // was nicht stimmt. Als Lebensmittel, weil der Typ später nicht mehr wechseln kann und Rezepte nur die kennen.
-        var product = new FoodProduct(name, entry.Unit, ProductOrigin.UserCreated, FoodCategory.Other, DietType.Omnivore);
+        // was nicht stimmt. Der Nutzer entscheidet im Dialog pro Zeile, ob es ein Lebensmittel ist (der Typ kann
+        // später nicht mehr wechseln, und nur FoodProducts dürfen Zutaten in Rezepten sein).
+        Product product = entry.IsFood
+            ? new FoodProduct(name, entry.Unit, ProductOrigin.UserCreated, FoodCategory.Other, DietType.Omnivore)
+            : new Product(name, entry.Unit, ProductOrigin.UserCreated);
         product.ChangeDefaultStorageLocation(entry.DefaultStorageLocationId);
         db.Products.Add(product);
         byKey[key] = [product];   // Steht derselbe Name zweimal im Request, wird er nur einmal angelegt.
@@ -162,21 +165,29 @@ internal sealed class ReceiptAliasService(InventoryDbContext db) : IReceiptAlias
     }
 
     private async Task<(ProductVariant Variant, bool Created)> FindOrCreateVariantAsync(
-        Guid productId, string text, IEnumerable<(Product Product, ProductVariant Variant, bool, bool)> earlier, CancellationToken ct)
+        Product product, string text, IEnumerable<(Product Product, ProductVariant Variant, bool, bool)> earlier, CancellationToken ct)
     {
         var pending = earlier.Select(r => r.Variant)
-            .FirstOrDefault(v => v.ProductId == productId && string.Equals(v.Name, text, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(v => v.ProductId == product.Id && string.Equals(v.Name, text, StringComparison.OrdinalIgnoreCase));
         if (pending is not null)
             return (pending, false);
 
-        var existing = await db.ProductVariants.FirstOrDefaultAsync(v => v.ProductId == productId && v.Name == text, ct);
+        var existing = await db.ProductVariants.FirstOrDefaultAsync(v => v.ProductId == product.Id && v.Name == text, ct);
         if (existing is not null)
             return (existing, false);
 
-        var variant = new ProductVariant(productId, text, null, null);
+        var variant = new ProductVariant(product.Id, text, TryGetPackageSize(text, product.DefaultUnit), null);
         db.ProductVariants.Add(variant);
         return (variant, true);
     }
+
+    // Größe aus dem Bon-Text in die Einheit des Produkts umrechnen (z. B. "2L" bei einem Produkt in Litern).
+    // Passt die Dimension nicht (z. B. Volumen bei einem in Stück gezählten Produkt), bleibt es ohne Packungsgröße --
+    // genau wie bisher, nur jetzt mit dem Versuch, es wenn möglich besser zu machen.
+    private static decimal? TryGetPackageSize(string text, MeasuringUnit productUnit) =>
+        ReceiptProductSize.TrySplit(text) is (_, { } amount, { } unit) && MeasuringUnitConversion.TryConvert(amount, unit, productUnit, out var converted)
+            ? converted
+            : null;
 
     // Vergleichsschlüssel für Namen: Bons kennen keine Umlaute und kürzen Satzzeichen weg.
     // "Türk. Apfeltee" und "TUERK APFELTEE" ergeben beide "TUERKAPFELTEE".

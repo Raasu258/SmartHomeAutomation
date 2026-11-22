@@ -80,10 +80,16 @@
 
                 @if (MissingCount > 0)
                 {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
                         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PlaylistAdd"
                                    OnClick="CreateMissingAsync" Disabled="_busy">
                             Fehlende anlegen (@MissingCount)
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => MarkMissingAs(isFood: false)" Disabled="_busy">
+                            Alle als Artikel markieren
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => MarkMissingAs(isFood: true)" Disabled="_busy">
+                            Alle als Lebensmittel markieren
                         </MudButton>
                         <MudText Typo="Typo.caption">
                             Legt für markierte Zeilen ohne Produkt Produkt und Variante an. Gibt es den Namen schon, wird
@@ -112,6 +118,27 @@
                                     </MudAutocomplete>
                                     <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Class="mt-2"
                                                    aria-label="Neues Produkt" OnClick="() => CreateProductAsync(row)" />
+                                    @if (row.Product is null)
+                                    {
+                                        <MudSwitch T="bool" Value="row.IsFood" ValueChanged="v => row.IsFood = v"
+                                                   Color="Color.Primary" Class="mt-1"
+                                                   Label="@(row.IsFood ? "Lebensmittel" : "Artikel")" />
+                                    }
+                                </MudStack>
+                                @if (row.Product is null && SuggestedMatches(row) is { Count: > 0 } suggestions)
+                                {
+                                    @* Anderer Laden, anderer Bon-Text, aber vermutlich dasselbe Produkt: ein Klick übernimmt es,
+                                       "Fehlende anlegen" würde sonst stattdessen ein zweites, doppeltes Produkt anlegen. *@
+                                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
+                                        <MudText Typo="Typo.caption">Schon vorhanden?</MudText>
+                                        @foreach (var suggestion in suggestions)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info"
+                                                     OnClick="() => OnProductPicked(row, suggestion)">@suggestion.Name</MudChip>
+                                        }
+                                    </MudStack>
+                                }
+                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
                                     @if (row.Product is { } rowProduct)
                                     {
                                         <MudSelect T="Guid" Value="row.Variant?.Id ?? Guid.Empty" ValueChanged="id => OnVariantPicked(row, id)"
@@ -124,6 +151,8 @@
                                             }
                                             <MudSelectItem T="Guid" Value="Guid.Empty">@VariantLabel(row, Guid.Empty)</MudSelectItem>
                                         </MudSelect>
+                                        <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Class="mt-2"
+                                                       aria-label="Neue Variante" OnClick="() => CreateVariantAsync(row, rowProduct)" />
                                     }
                                 </MudStack>
                                 <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
@@ -201,6 +230,10 @@
         // Hinweis unter dem Produktfeld, z. B. ob "Fehlende anlegen" ein bestehendes Produkt verwendet hat.
         public string? ProductHint { get; set; }
         public bool Include { get; set; } = true;
+
+        // Nur relevant, solange die Zeile noch kein Produkt hat: Legt "Fehlende anlegen" ein Lebensmittel
+        // oder ein sonstiges Produkt an? Der Typ lässt sich danach nicht mehr ändern.
+        public bool IsFood { get; set; } = true;
 
         // So wie der Server Bon-Texte vergleicht: Leerzeichen zusammengefasst, Großbuchstaben.
         public string VariantName =>
@@ -343,6 +376,29 @@
             ? _products
             : _products.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
 
+    // Anderer Laden, anderer Bon-Text, vermutlich aber dasselbe Produkt ("MEHL WEIZ 1KG" bei Aldi, "Weizenmehl 1kg"
+    // schon im Katalog von Rewe). Nur ein Vorschlag, keine automatische Zuordnung: Der Nutzer entscheidet per Klick,
+    // sonst würde "Fehlende anlegen" sonst ein zweites, doppeltes Produkt anlegen statt eine neue Variante.
+    private List<ProductDto> SuggestedMatches(ReceiptRow row)
+    {
+        var tokens = Tokenize(row.Description);
+        if (tokens.Count == 0)
+            return [];
+
+        return _products
+            .Where(p => Tokenize(p.Name).Overlaps(tokens))
+            .OrderBy(p => p.Name)
+            .Take(3)
+            .ToList();
+    }
+
+    // Kurze Füllwörter ("1KG", "ER", …) zählen nicht als Treffer, sonst wäre fast alles ein Vorschlag.
+    private static HashSet<string> Tokenize(string text) =>
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Where(t => t.Length >= 4)
+            .Select(t => t.ToUpperInvariant())
+            .ToHashSet();
+
     // Eine schon angelegte Variante bleibt beim Produktwechsel bestehen, die Zeile zeigt nur auf eine andere.
     // Falsch zugeordnete Varianten lassen sich im Katalog umhängen.
     private void OnProductPicked(ReceiptRow row, ProductDto? product)
@@ -417,6 +473,16 @@
         row.LocationEdited = true;
     }
 
+    // Für den Sammel-Umschalter neben "Fehlende anlegen": trifft nur Zeilen, die noch angelegt werden.
+    private void MarkMissingAs(bool isFood)
+    {
+        foreach (var row in _rows ?? [])
+        {
+            if (row.Include && row.Product is null)
+                row.IsFood = isFood;
+        }
+    }
+
     private static string? LocationHint(ReceiptRow row) =>
         row.LocationId is not null && row.LocationId == row.Product?.DefaultStorageLocationId ? "Standard des Produkts" : null;
 
@@ -432,6 +498,42 @@
         }
     }
 
+    // Statt "Neu: <Bon-Text>" beim Buchen automatisch anlegen zu lassen: hier und jetzt mit eigenem Namen,
+    // Packungsgröße und Marke. Nützlich z. B. bei einem anderen Laden mit anderem Bon-Text für dasselbe Produkt.
+    private async Task CreateVariantAsync(ReceiptRow row, ProductDto product)
+    {
+        var parameters = new DialogParameters<CreateVariantDialog>
+        {
+            { d => d.ProductId, product.Id },
+            { d => d.DefaultUnit, product.DefaultUnit },
+            { d => d.PrefilledName, row.VariantName },
+        };
+        var dialog = await DialogService.ShowAsync<CreateVariantDialog>("Neue Variante", parameters, Dialogs.Options);
+        if (await dialog.Result is { Canceled: false, Data: ProductVariantDto variant })
+        {
+            _variants = [.. _variants, variant];
+            row.Variant = variant;
+            UpdateAmount(row);
+        }
+    }
+
+    // Zeigt, was "Fehlende anlegen" gleich fest anlegt, bevor es passiert: Der Lebensmittel/Artikel-Typ
+    // lässt sich danach nie mehr ändern (siehe FoodProduct). Bricht ab, wenn der Nutzer nicht bestätigt.
+    private Task<bool?> ConfirmCreateMissingAsync(IReadOnlyList<ReceiptRow> rows)
+    {
+        var food = rows.Where(r => r.IsFood).Select(ProductName).ToList();
+        var articles = rows.Where(r => !r.IsFood).Select(ProductName).ToList();
+
+        var message = $"{rows.Count} Produkt(e) werden angelegt (ein schon vorhandenes Produkt mit gleichem Namen wird "
+            + "stattdessen verwendet, dessen Typ bleibt dann wie er ist).";
+        if (food.Count > 0)
+            message += $" Als Lebensmittel: {string.Join(", ", food)}.";
+        if (articles.Count > 0)
+            message += $" Als Artikel: {string.Join(", ", articles)}.";
+
+        return DialogService.ShowMessageBoxAsync("Fehlende anlegen?", message, yesText: "Anlegen", cancelText: "Abbrechen");
+    }
+
     // Pro markierter Zeile ohne Produkt: Produkt (Name aus dem Textfeld, Standard-Lagerort aus der Zeile) und Variante
     // (Name = Bon-Text). Gibt es ein Produkt mit dem Namen schon, nimmt der Server das. Alles oder nichts.
     private async Task CreateMissingAsync()
@@ -440,8 +542,15 @@
             return;
 
         var rows = _rows.Where(r => r.Include && r.Product is null).ToList();
+        if (rows.Count == 0)
+            return;
+
+        // Letzte Chance, den Lebensmittel/Artikel-Schalter noch umzustellen: Der Typ steht danach endgültig fest.
+        if (await ConfirmCreateMissingAsync(rows) != true)
+            return;
+
         var entries = rows
-            .Select(r => new CreateReceiptProductEntry(r.ParsedDescription, ProductName(r), r.ReceiptUnit, r.LocationId))
+            .Select(r => new CreateReceiptProductEntry(r.ParsedDescription, ProductName(r), r.ReceiptUnit, r.LocationId, r.IsFood))
             .ToList();
 
         _busy = true;
@@ -480,9 +589,12 @@
         }
     }
 
-    // "TOFFIFEE 15ER" → "Toffifee 15er". Der Nutzer kann den Text vorher im Feld anpassen.
+    // "TOFFIFEE 15ER" → "Toffifee" (die "15er" bleibt am Variantennamen, nicht am Produkt -- sonst legt
+    // "Fehlende anlegen" für jede Packungsgröße ein eigenes Produkt an statt eine Variante). Der Nutzer kann
+    // den Text vorher im Feld anpassen.
     private static string ProductName(ReceiptRow row) =>
-        System.Globalization.CultureInfo.GetCultureInfo("de-DE").TextInfo.ToTitleCase(row.Description.Trim().ToLowerInvariant());
+        System.Globalization.CultureInfo.GetCultureInfo("de-DE").TextInfo.ToTitleCase(
+            ReceiptProductSize.StripTrailingSize(row.Description.Trim()).ToLowerInvariant());
 
     private async Task BookAsync()
     {
@@ -521,7 +633,8 @@
         {
             try
             {
-                var variant = await VariantsApi.CreateAsync(group.Key.Id, new CreateProductVariantRequest(group.Key.VariantName));
+                var packageSize = TryGetPackageSize(group.Key.VariantName, group.First().Product!.DefaultUnit);
+                var variant = await VariantsApi.CreateAsync(group.Key.Id, new CreateProductVariantRequest(group.Key.VariantName, packageSize));
                 _variants = [.. _variants, variant];
                 foreach (var row in group)
                     row.Variant = variant;
@@ -532,6 +645,13 @@
             }
         }
     }
+
+    // Größe aus dem Bon-Text in die Einheit des Produkts umrechnen (z. B. "2L" bei einem Produkt in Litern).
+    // Passt die Dimension nicht (z. B. Volumen bei einem in Stück gezählten Produkt), bleibt es ohne Packungsgröße.
+    private static decimal? TryGetPackageSize(string text, MeasuringUnit productUnit) =>
+        ReceiptProductSize.TrySplit(text) is (_, { } amount, { } unit) && MeasuringUnitConversion.TryConvert(amount, unit, productUnit, out var converted)
+            ? converted
+            : null;
 
     // Nur was wirklich gebucht wurde, gilt als bestätigte Zuordnung. Scheitert das Merken, ist trotzdem alles eingelagert.
     private async Task RememberAsync(IReadOnlyList<ReceiptRow> booked)

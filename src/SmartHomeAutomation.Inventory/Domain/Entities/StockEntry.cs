@@ -41,6 +41,14 @@ internal sealed class StockEntry
         StockedAt = DateTime.UtcNow;
     }
 
+    // Ob der neue Lagerort existiert, prüft der StockService.
+    public void Move(Guid storageLocationId)
+    {
+        if (storageLocationId == Guid.Empty)
+            throw new ArgumentException("Lagerort-Id darf nicht leer sein.", nameof(storageLocationId));
+        StorageLocationId = storageLocationId;
+    }
+
     // Zieht höchstens den vorhandenen Bestand ab und gibt zurück, wie viel tatsächlich abgezogen wurde.
     // Den Rest nimmt StockConsumption von der nächsten Charge. Die Menge ist schon in der DefaultUnit.
     public decimal Consume(decimal amount)

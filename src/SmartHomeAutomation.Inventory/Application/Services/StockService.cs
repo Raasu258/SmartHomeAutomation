@@ -93,6 +93,23 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
         return true;
     }
 
+    // Unbekanntes Ziel ist eine ungültige Eingabe im Body (→ 400), die Charge selbst gibt es ja.
+    public async Task<StockEntryDto?> MoveAsync(Guid id, MoveStockEntryRequest request, CancellationToken ct = default)
+    {
+        var entry = await db.StockEntries.FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (entry is null)
+            return null;
+
+        if (!await db.StorageLocations.AnyAsync(l => l.Id == request.StorageLocationId, ct))
+            throw new ArgumentException($"Lagerort {request.StorageLocationId} existiert nicht.", nameof(request.StorageLocationId));
+
+        entry.Move(request.StorageLocationId);
+        await db.SaveChangesAsync(ct);
+
+        var unit = await db.Products.AsNoTracking().Where(p => p.Id == entry.ProductId).Select(p => p.DefaultUnit).FirstAsync(ct);
+        return entry.ToDto(unit);
+    }
+
     // War die letzte Charge eines vorgemerkten Produkts weg, gleich löschen statt auf den stündlichen Worker zu warten.
     // Ob noch ein Rezept das Produkt nutzt, prüft der ProductCatalog. Der Worker bleibt das Sicherheitsnetz.
     private async Task PurgeIfFreedAsync(Product product, CancellationToken ct)

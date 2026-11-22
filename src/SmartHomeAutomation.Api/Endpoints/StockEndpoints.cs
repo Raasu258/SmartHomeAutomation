@@ -15,6 +15,7 @@ internal static class StockEndpoints
         group.MapGet("/", GetAll);
         group.MapGet("/{id:guid}", GetById).WithName(GetStockEntryById);
         group.MapPost("/", Add);
+        group.MapPost("/{id:guid}/move", Move);
         group.MapDelete("/{id:guid}", Remove);
 
         // Verbrauchen gehört zum Produkt, nicht zu einer Charge: Welche Chargen es trifft, entscheidet der Server.
@@ -48,4 +49,9 @@ internal static class StockEndpoints
     private static async Task<Results<NoContent, NotFound>> Remove(
         Guid id, IStockService stock, CancellationToken ct) =>
         await stock.RemoveAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // Charge an einen anderen Lagerort umbuchen.
+    private static async Task<Results<Ok<StockEntryDto>, NotFound>> Move(
+        Guid id, MoveStockEntryRequest request, IStockService stock, CancellationToken ct) =>
+        await stock.MoveAsync(id, request, ct) is { } entry ? TypedResults.Ok(entry) : TypedResults.NotFound();
 }

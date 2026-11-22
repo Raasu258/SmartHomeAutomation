@@ -15,4 +15,7 @@ public interface IStockService
 
     // Eine Charge komplett ausbuchen (weggeworfen, verschenkt). false = Charge unbekannt.
     Task<bool> RemoveAsync(Guid id, CancellationToken ct = default);
+
+    // Eine Charge an einen anderen Lagerort umbuchen. null = Charge unbekannt.
+    Task<StockEntryDto?> MoveAsync(Guid id, MoveStockEntryRequest request, CancellationToken ct = default);
 }

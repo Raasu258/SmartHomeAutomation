@@ -19,4 +19,8 @@ public sealed class StockApi(IHttpClientFactory factory) : ApiClientBase(factory
 
     // Eine Charge komplett ausbuchen.
     public Task RemoveAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
+
+    // Eine Charge an einen anderen Lagerort umbuchen.
+    public Task<StockEntryDto> MoveAsync(Guid id, MoveStockEntryRequest request, CancellationToken ct = default) =>
+        PostAsync<StockEntryDto>($"{Base}/{id}/move", request, ct);
 }
