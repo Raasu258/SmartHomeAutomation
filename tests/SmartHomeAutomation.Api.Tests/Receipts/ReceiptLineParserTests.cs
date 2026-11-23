@@ -107,3 +107,68 @@ public class ReceiptLineParserTests
         Assert.Null(receipt.Lines.Single(l => l.Description == "M1LCH 3,5%").Price);
     }
 }
+
+// Text wie ihn ein echter Aldi-Kassenzettel (Foto-OCR) liefert: Mengenzeile VOR dem Artikel statt
+// danach, kein MwSt-Buchstabe hinter dem Preis. Abgetippt von einem echten Beleg (Zahlen gegengerechnet).
+public class ReceiptLineParser_AldiTests
+{
+    private const string AldiEbon = """
+        ALDI
+        Oststraße 56, 99867 Gotha
+        2 x 2,99 €
+        OBSTMIX IM BECHER          5,98
+        BEETPFLANZEN TON IN TO     2,00
+        1,424 kg x 1,19 €/kg
+        BANANEN                    1,69
+        3 x 1,99 €
+        OBST- U. GEMUESEDUENGER    5,97
+        BROKKOLI                   0,99
+        ZU ZAHLEN                 74,49
+        """;
+
+    private readonly ParsedReceipt _receipt = ReceiptLineParser.Parse(AldiEbon);
+
+    [Fact]
+    public void Items_AreOneLineEach_WithoutFooter()
+    {
+        Assert.Equal(
+            ["OBSTMIX IM BECHER", "BEETPFLANZEN TON IN TO", "BANANEN", "OBST- U. GEMUESEDUENGER", "BROKKOLI"],
+            _receipt.Lines.Select(l => l.Description));
+    }
+
+    // "2 x 2,99 €" steht VOR "OBSTMIX IM BECHER" (Aldi), nicht danach (Rewe).
+    [Fact]
+    public void QuantityLine_BelongsToItemBelow()
+    {
+        var obstmix = _receipt.Lines.Single(l => l.Description == "OBSTMIX IM BECHER");
+
+        Assert.Equal((2m, MeasuringUnit.Piece, 2.99m, 5.98m), (obstmix.Quantity, obstmix.Unit, obstmix.UnitPrice, obstmix.Price));
+    }
+
+    [Fact]
+    public void ItemWithoutQuantityLine_IsOnePiece()
+    {
+        var beetpflanzen = _receipt.Lines.Single(l => l.Description == "BEETPFLANZEN TON IN TO");
+
+        Assert.Equal((1m, MeasuringUnit.Piece, (decimal?)null), (beetpflanzen.Quantity, beetpflanzen.Unit, beetpflanzen.UnitPrice));
+    }
+
+    [Fact]
+    public void WeighedItem_IsInKilogram()
+    {
+        var bananen = _receipt.Lines.Single(l => l.Description == "BANANEN");
+
+        Assert.Equal((1.424m, MeasuringUnit.Kilogram, 1.19m), (bananen.Quantity, bananen.Unit, bananen.UnitPrice));
+    }
+
+    // Die Mengenzeile zwischen zwei Artikeln ("BANANEN" davor, "OBST- U. GEMUESEDUENGER" danach) darf
+    // nicht beim falschen (vorherigen) Artikel landen.
+    [Fact]
+    public void QuantityLine_DoesNotLeakToPreviousItem()
+    {
+        var bananen = _receipt.Lines.Single(l => l.Description == "BANANEN");
+
+        Assert.Equal(1.19m, bananen.UnitPrice);
+        Assert.NotEqual(1.99m, bananen.UnitPrice);
+    }
+}

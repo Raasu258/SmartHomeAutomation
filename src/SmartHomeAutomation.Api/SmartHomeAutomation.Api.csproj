@@ -11,7 +11,8 @@
     <PackageReference Include="NetVips" />
     <PackageReference Include="NetVips.Native" />
     <PackageReference Include="PdfPig" />
-    <PackageReference Include="Tesseract" />
+    <PackageReference Include="RapidOcrNet" />
+    <PackageReference Include="SkiaSharp" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

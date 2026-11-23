@@ -24,8 +24,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // Zustandslos und threadsicher, eine Instanz reicht.
 builder.Services.AddSingleton<ImageProcessor>();
 
-// Kassenzettel-Scan: OCR-Sprachdaten-Pfad per Konfiguration überschreibbar (Ocr:TessDataPath).
-builder.Services.Configure<ReceiptOcrOptions>(builder.Configuration.GetSection("Ocr"));
+// Lädt beim ersten Zugriff die ONNX-Modelle (teuer) -- eine Instanz für die ganze Laufzeit.
 builder.Services.AddSingleton<ReceiptExtractor>();
 
 // Löscht zum Löschen vorgemerkte Produkte, sobald sie frei sind (stündlich).
