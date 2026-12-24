@@ -9,9 +9,11 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <!-- Kopiert die OCR-Modelle auch in den bin-Ordner der Tests. Über den Projektverweis kommt nur die DLL mit. -->
     <PackageReference Include="RapidOcrNet" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
