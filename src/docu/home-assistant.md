@@ -58,8 +58,8 @@ actions:
       title: "Einkaufen: {{ states('sensor.smarthome_einkaufsliste') }} Sachen"
       message: "{{ state_attr('sensor.smarthome_einkaufsliste', 'text') }}"
       data:
-        url: "http://192.168.178.20:8081/shopping"          # iPhone: Antippen öffnet die Liste
-        clickAction: "http://192.168.178.20:8081/shopping"  # Android
+        url: "https://192.168.178.20:8443/shopping"          # iPhone: Antippen öffnet die Liste
+        clickAction: "https://192.168.178.20:8443/shopping"  # Android
 ```
 
 **Melden, wenn etwas neu unter den Mindestbestand fällt**
