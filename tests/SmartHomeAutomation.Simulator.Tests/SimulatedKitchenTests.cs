@@ -294,7 +294,7 @@ public class SimulatedKitchenTests
     }
 
     private void FetchPeas(decimal grams) => Assert.True(Run(_freezer,
-        StationCommand.New(StationAction.Fetch, amount: grams, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram)).Result.Succeeded);
+        StationCommand.New(StationAction.Fetch, amount: grams, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, isFrozen: true)).Result.Succeeded);
 
     private StationCommand EmptyBox() =>
         StationCommand.New(StationAction.EmptyBox, targetStationId: _hob.Id, fromStationId: _freezer.Id);

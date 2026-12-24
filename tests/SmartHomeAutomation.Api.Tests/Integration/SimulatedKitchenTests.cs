@@ -51,10 +51,10 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
     }
 
     [Fact]
-    public async Task ExampleKitchen_CooksASeededRecipeAlone_AndBooksTheIngredients()
+    public async Task DefaultKitchen_CooksASeededRecipeAlone_AndBooksTheIngredients()
     {
         await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
-        await SendAsync(HttpMethod.Post, $"{Stations}/example", null);
+        await SendAsync(HttpMethod.Post, $"{Stations}/default", null);
         var products = await GetAsync<List<ProductDto>>($"{Inventory}/products");
         var oats = products.First(p => p is { Name: "Haferflocken", Origin: ProductOrigin.Seed });
         await AddStockAsync(oats, 500);
@@ -89,9 +89,9 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
 
     // Alle Rezepte aus recipes.json. Von Hand ist nur, was Handarbeit sein soll.
     [Fact]
-    public async Task ExampleKitchen_CanCookEverySeededRecipe()
+    public async Task DefaultKitchen_CanCookEverySeededRecipe()
     {
-        var job = await PrepareExampleAsync(_ => true);
+        var job = await PrepareDefaultKitchenAsync(_ => true);
 
         var plan = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!;
 
@@ -101,16 +101,37 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
 
     // Wasser aus der Leitung, Gefrorenes aus dem Gefrierschrank, Trockenes aus dem Schrank.
     [Fact]
-    public async Task ExampleKitchen_CooksFrozenPeas_WithoutAnyRealStock()
+    public async Task DefaultKitchen_CooksFrozenPeas_WithoutAnyRealStock()
     {
-        var job = await PrepareExampleAsync(r => r.Name == "Couscous mit Erbsen");
+        var job = await PrepareDefaultKitchenAsync(r => r.Name == "Couscous mit Erbsen");
         await StartAsync(job.Id, isTest: true);
 
         var run = await WaitForRunAsync(r => r.Status != RunStatus.Cooking);
 
         Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
-        Assert.Contains(run.Steps, s => s.Text == "150 g Erbsen, tiefgekühlt aus 'Gefrierschrank' holen");
-        Assert.Equal(1350, ContentOf((await GetLiveAsync()).Stations, "Gefrierschrank", "Erbsen, tiefgekühlt"));
+        Assert.Contains(run.Steps, s => s.Text == "150 g Erbsen, tiefgekühlt aus 'Kühlschrank' holen");
+        Assert.Equal(1350, ContentOf((await GetLiveAsync()).Stations, "Kühlschrank", "Erbsen, tiefgekühlt"));
+    }
+
+    [Fact]
+    public async Task DefaultKitchen_ReplacesOnlyWhenAsked_AndNewStationsDockAtTheBelt()
+    {
+        var response = await SendAsync(HttpMethod.Post, Stations, new StationRequest("Herd", StationKind.Hob, Somewhere));
+        var hob = await ReadAsync<StationDto>(response);
+        await AssertStatusAsync(await _http.PostAsync($"{Stations}/{hob.Id}/dock", null), HttpStatusCode.Conflict);   // noch kein Band
+        await AssertStatusAsync(await _http.PostAsync($"{Stations}/default", null), HttpStatusCode.Conflict);
+
+        await SendAsync(HttpMethod.Post, $"{Stations}/default?replace=true", null);
+
+        var stations = (await GetLiveAsync()).Stations.Select(s => s.Station).ToList();
+        Assert.DoesNotContain(stations, s => s.Id == hob.Id);
+        Assert.All(stations, s => Assert.NotEqual(false, s.IsAtBelt));
+
+        var shelf = new StationRequest("Regal", StationKind.Cupboard, new Placement(5, 1.7, 5, 0, 0.6, 0.6, 0.35));
+        var far = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, shelf));
+        Assert.False(far.IsAtBelt);
+        Assert.True((await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, $"{Stations}/{far.Id}/dock", null))).IsAtBelt);
+        await AssertStatusAsync(await _http.PostAsync($"{Stations}/{Guid.NewGuid()}/dock", null), HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -264,11 +285,11 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         CreateAsync<ProductDto>($"{Inventory}/products", new CreateProductRequest(Unique("Reis"), MeasuringUnit.Gram,
             new FoodDetailsInput(FoodCategory.Grain, DietType.Vegan, [], DosingKind.Granular)));
 
-    // Beispielküche und ein Job mit den passenden Beispielrezepten, jedes für seine übliche Zahl an Portionen.
-    private async Task<JobDto> PrepareExampleAsync(Func<RecipeSummaryDto, bool> filter)
+    // Standardküche und ein Job mit den passenden Beispielrezepten, jedes für seine übliche Zahl an Portionen.
+    private async Task<JobDto> PrepareDefaultKitchenAsync(Func<RecipeSummaryDto, bool> filter)
     {
         await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
-        await SendAsync(HttpMethod.Post, $"{Stations}/example", null);
+        await SendAsync(HttpMethod.Post, $"{Stations}/default", null);
         var recipes = new List<RecipeSummaryDto>();
         foreach (var recipe in (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).Where(filter))
             if ((await GetAsync<RecipeDto>($"{Kitchen}/recipes/{recipe.Id}")).Creator == "Seed")   // andere Tests legen auch welche an

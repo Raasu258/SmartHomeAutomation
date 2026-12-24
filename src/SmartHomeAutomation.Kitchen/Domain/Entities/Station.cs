@@ -66,8 +66,10 @@ internal sealed class Station
 
     public decimal AmountOf(Guid productId) => _contents.FirstOrDefault(i => i.ProductId == productId)?.Amount ?? 0;
 
-    // Ab jetzt liegt so viel davon hier. 0 = nichts mehr.
-    public void Store(Guid productId, decimal amount)
+    public bool IsFrozen(Guid productId) => _contents.Any(i => i.ProductId == productId && i.IsFrozen);
+
+    // Ab jetzt liegt so viel davon hier. 0 = nichts mehr. isFrozen wählt bei der Kombi das Fach, null = dort lassen, wo es liegt.
+    public void Store(Guid productId, decimal amount, bool? isFrozen = null)
     {
         if (!Kind.IsStorage())
             throw new InvalidOperationException($"{Kind} ist kein Schrank.");
@@ -76,11 +78,25 @@ internal sealed class Station
 
         var item = _contents.FirstOrDefault(i => i.ProductId == productId);
         if (amount == 0)
+        {
             _contents.RemoveAll(i => i.ProductId == productId);
-        else if (item is not null)
-            item.Amount = amount;
-        else
-            _contents.Add(new StoredItem(Id, productId, amount));
+            return;
+        }
+        if (item is null)
+            _contents.Add(item = new StoredItem(Id, productId));
+        item.Amount = amount;
+        item.IsFrozen = Kind switch
+        {
+            StationKind.Freezer => true,
+            StationKind.FridgeFreezer => isFrozen ?? item.IsFrozen,
+            _ => false
+        };
+    }
+
+    public void MoveTo(Placement placement)
+    {
+        ThrowIfInvalid(placement);
+        Placement = placement;
     }
 
     private static void ThrowIfInvalid(Placement placement)

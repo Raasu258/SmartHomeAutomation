@@ -1,21 +1,7 @@
 // Baut aus einer Station ein 3D-Objekt. Nur einfache Grundformen: Größe und Lage stimmen, das Aussehen ist angedeutet.
 // Ursprung jeder Form ist die Mitte ihrer Unterseite, vorne ist +Z.
 import * as THREE from 'three';
-
-const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.1, ...options });
-const STEEL = { roughness: 0.35, metalness: 0.6 };
-
-function box(w, h, d, mat, x = 0, y = 0, z = 0) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    mesh.position.set(x, y + h / 2, z);
-    return mesh;
-}
-
-function cylinder(rTop, rBottom, h, mat, x = 0, y = 0, z = 0, open = false) {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, 32, 1, open), mat);
-    mesh.position.set(x, y + h / 2, z);
-    return mesh;
-}
+import { material, box, cylinder, STEEL } from './shapes.js';
 
 const STRIPE = 0.1;   // Abstand der Streifen auf dem Band, Meter
 
@@ -36,7 +22,8 @@ function createBeltTexture(length) {
 }
 
 // Schrank mit Glastür. Im Regal steht pro Produkt ein Behälter, je nach Menge verschieden voll.
-function createStorage(group, w, h, d, { color, inside, shelves }) {
+// isMine: welche Produkte hierher gehören, für die Kombi mit zwei Fächern.
+function createStorage(group, w, h, d, { color, inside, shelves, isMine = () => true }) {
     const wall = 0.02;
     const body = material(color);
     group.add(box(w, h, wall, material(inside), 0, 0, -d / 2 + wall / 2));
@@ -65,7 +52,7 @@ function createStorage(group, w, h, d, { color, inside, shelves }) {
     }
 
     return ({ station }) => slots.forEach(({ jar, fill, y }, i) => {
-        const item = station.contents[i];
+        const item = station.contents.filter(isMine)[i];
         jar.visible = fill.visible = Boolean(item);
         if (!item)
             return;
@@ -215,6 +202,19 @@ const SHAPES = {
     Fridge: (group, w, h, d) => createStorage(group, w, h, d, { color: 0xcfd6db, inside: 0xf2f8fb, shelves: 4 }),
     Freezer: (group, w, h, d) => createStorage(group, w, h, d, { color: 0xb8c9d6, inside: 0xd9ecf7, shelves: 2 }),
 
+    // Unten gefroren, oben gekühlt
+    FridgeFreezer(group, w, h, d) {
+        const split = h * 0.35;
+        const [freezer, fridge] = [new THREE.Group(), new THREE.Group()];
+        fridge.position.y = split;
+        group.add(freezer, fridge);
+        const updates = [
+            createStorage(freezer, w, split, d, { color: 0xb8c9d6, inside: 0xd9ecf7, shelves: 2, isMine: item => item.isFrozen }),
+            createStorage(fridge, w, h - split, d, { color: 0xcfd6db, inside: 0xf2f8fb, shelves: 3, isMine: item => !item.isFrozen }),
+        ];
+        return live => updates.forEach(update => update(live));
+    },
+
     Sink(group, w, h, d) {
         group.add(box(w, h, d, material(0xe4e0d8)));
         group.add(box(w * 0.8, 0.005, d * 0.7, material(0x8d979f, STEEL), 0, h));
@@ -259,40 +259,6 @@ export function createBox() {
     const fill = box(size * 0.92, height * 0.7, size * 0.92, material(0xd9a441), 0, 0.006);
     group.add(fill);
     return { group, setFull: isFull => { fill.visible = isFull; } };
-}
-
-// Wasserleitung von der Spüle an der Rückwand entlang bis zum Auslauf. points: Eckpunkte.
-// Der rote Hebel ist der Absperrhahn. Wie bei echten: längs zum Rohr = offen, quer = zu.
-export function createPipe(points) {
-    const group = new THREE.Group();
-    const copper = material(0xb87333, { ...STEEL, emissive: 0x2196f3, emissiveIntensity: 0 });
-    for (let i = 1; i < points.length; i++) {
-        const [from, to] = [points[i - 1], points[i]];
-        const length = from.distanceTo(to);
-        if (length < 0.001)
-            continue;
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, length, 16), copper);
-        pipe.position.copy(from).lerp(to, 0.5);
-        pipe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-        group.add(pipe);
-        const joint = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 12), copper);
-        joint.position.copy(to);
-        group.add(joint);
-    }
-
-    const tap = new THREE.Group();
-    tap.position.copy(points[0]).lerp(points[1], 0.5);
-    tap.add(box(0.05, 0.04, 0.04, material(0x9aa3ab, STEEL), 0, -0.02));
-    const lever = box(0.018, 0.1, 0.012, material(0xd32f2f), 0, 0, 0.03);
-    tap.add(lever);
-    group.add(tap);
-    return {
-        group,
-        update(state) {
-            copper.emissiveIntensity = state?.flow > 0 ? 0.5 : 0;
-            lever.rotation.z = state?.pressure === 0 ? Math.PI / 2 : 0;
-        },
-    };
 }
 
 // Schild, das immer zur Kamera schaut. Der Text ist ein kleines Bild auf einer Canvas.

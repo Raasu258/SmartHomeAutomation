@@ -54,6 +54,21 @@ public class StationTests
     public void Furniture_IsNeverSimulated() =>
         Assert.False(new Station("Arbeitsplatte", StationKind.Counter, Somewhere, isSimulated: true).IsSimulated);
 
+    // Nur die Kombi hat zwei Fächer, überall sonst steht es fest.
+    [Theory]
+    [InlineData(StationKind.FridgeFreezer, true)]
+    [InlineData(StationKind.Fridge, false)]
+    [InlineData(StationKind.Cupboard, false)]
+    public void OnlyWhereThereIsAFreezer_ThingsAreFrozen(StationKind kind, bool expected)
+    {
+        var (storage, peas) = (new Station("Schrank", kind, Somewhere), Guid.NewGuid());
+
+        storage.Store(peas, 500, isFrozen: true);
+        storage.Store(peas, 400);   // nur die Menge ändert sich
+
+        Assert.Equal((expected, 400), (storage.IsFrozen(peas), storage.AmountOf(peas)));
+    }
+
     [Fact]
     public void Storage_KnowsTheNewestAmount_AndZeroTakesItOut()
     {

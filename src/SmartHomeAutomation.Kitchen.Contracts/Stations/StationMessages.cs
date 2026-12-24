@@ -41,7 +41,7 @@ public enum StationAction
     Mix,        // Seconds lang rühren
     TakePot,    // leeren Topf holen
     MovePot,    // Topf zu TargetStationId bringen
-    Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen
+    Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen. IsFrozen: aus dem Gefrierfach
     EmptyBox,   // Band: die Dose von FromStationId in den Topf bei TargetStationId kippen, dann leer zurückbringen
 
     // Wirkt sofort, ohne StationResult.
@@ -67,12 +67,14 @@ public sealed record StationCommand(
     int? Power = null,
     Guid? FromStationId = null,
     Guid? ProductId = null,
-    MeasuringUnit? Unit = null)
+    MeasuringUnit? Unit = null,
+    bool? IsFrozen = null)
 {
     public static StationCommand New(
         StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null,
-        Guid? targetStationId = null, int? power = null, Guid? fromStationId = null, Guid? productId = null, MeasuringUnit? unit = null) =>
-        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit);
+        Guid? targetStationId = null, int? power = null, Guid? fromStationId = null, Guid? productId = null, MeasuringUnit? unit = null,
+        bool? isFrozen = null) =>
+        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit, isFrozen);
 }
 
 // Dosed: Wie viel beim Dosieren wirklich im Topf gelandet ist, auch wenn es schiefging. Nur dann darf man wiederholen.
@@ -86,6 +88,7 @@ public sealed record StationState(
     Guid? CommandId = null,
     string? Error = null,
     double? Temperature = null,
+    double? FreezerTemperature = null,
     decimal? Level = null,
     double? PotX = null,
     double? PotZ = null,

@@ -3,7 +3,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Schrank, Kühlschrank oder Gefrierschrank: füllt die gewünschte Menge in eine Dose und stellt sie aufs Band.
+// Schrank, Kühlschrank, Gefrierschrank oder Kombi: füllt die gewünschte Menge in eine Dose und stellt sie aufs Band.
 // Wie viel noch da ist, weiß die Steuerung (Station.Contents), hier zählt nur, wie kalt es ist und wie lange es dauert.
 internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
@@ -14,15 +14,10 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
 
     protected override bool NeedsPot => false;
 
-    private double Temperature => Layout.Kind switch
-    {
-        StationKind.Fridge => 5,
-        StationKind.Freezer => -18,
-        _ => Pot.RoomTemperature
-    };
+    private double? Fridge => Layout.Kind is StationKind.Fridge or StationKind.FridgeFreezer ? 5 : null;
+    private double? Freezer => Layout.Kind is StationKind.Freezer or StationKind.FridgeFreezer ? -18 : null;
 
-    public override StationState GetState() =>
-        base.GetState() with { Temperature = Layout.Kind == StationKind.Cupboard ? null : Temperature };
+    public override StationState GetState() => base.GetState() with { Temperature = Fridge, FreezerTemperature = Freezer };
 
     protected override bool CanDo(StationCommand command) =>
         command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null };
@@ -36,8 +31,9 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
         if (_worked.TotalSeconds < SecondsToFind + grams / GramsPerSecond)
             return;
 
+        var temperature = command.IsFrozen == true ? Freezer : Fridge;
         var position = Kitchen.Belt?.ClosestTo(Layout.X, Layout.Z) ?? (Layout.X, Layout.Z);
-        Kitchen.Box = new Box(Layout.Id, grams, Temperature, position);
+        Kitchen.Box = new Box(Layout.Id, grams, temperature ?? Pot.RoomTemperature, position);
         Finish();
     }
 }

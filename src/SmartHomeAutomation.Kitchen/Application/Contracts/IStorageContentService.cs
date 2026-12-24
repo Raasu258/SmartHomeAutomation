@@ -4,8 +4,8 @@ namespace SmartHomeAutomation.Kitchen.Application.Contracts;
 // false = Station unbekannt. ConflictException, wenn sie kein Schrank ist oder gerade gekocht wird.
 public interface IStorageContentService
 {
-    // 0 = herausnehmen
-    Task<bool> ChangeAsync(Guid stationId, Guid productId, decimal amount, CancellationToken ct = default);
+    // 0 = herausnehmen. isFrozen: Fach der Kühl-Gefrier-Kombi, null = wo es liegt.
+    Task<bool> ChangeAsync(Guid stationId, Guid productId, decimal amount, bool? isFrozen = null, CancellationToken ct = default);
 
     // Übernimmt die Mengen eines echten Lagerorts. Was es nur in der 3D-Küche gibt, bleibt liegen.
     Task<bool> CopyStockAsync(Guid stationId, Guid storageLocationId, CancellationToken ct = default);

@@ -20,7 +20,8 @@ internal static class StationEndpoints
         stations.MapPut("/{id:guid}", Update);
         stations.MapDelete("/{id:guid}", Delete);
         stations.MapDelete("/", DeleteAll);
-        stations.MapPost("/example", CreateExample);
+        stations.MapPost("/default", CreateDefault);
+        stations.MapPost("/{id:guid}/dock", Dock);
 
         stations.MapPut("/{id:guid}/contents/{productId:guid}", ChangeContent);
         stations.MapPost("/{id:guid}/contents/copy", CopyStock);
@@ -63,18 +64,21 @@ internal static class StationEndpoints
 
     private static async Task<Results<NoContent, NotFound>> ChangeContent(
         Guid id, Guid productId, ChangeStoredItemRequest request, IStorageContentService service, CancellationToken ct) =>
-        await service.ChangeAsync(id, productId, request.Amount, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+        await service.ChangeAsync(id, productId, request.Amount, request.IsFrozen, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     private static async Task<Results<NoContent, NotFound>> CopyStock(
         Guid id, CopyStockRequest request, IStorageContentService service, CancellationToken ct) =>
         await service.CopyStockAsync(id, request.StorageLocationId, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     // Legt auch die Beispielprodukte an, falls sie fehlen: Ohne Nudeln kein Nudel-Dosierer.
-    private static async Task<NoContent> CreateExample(IProductSeeder products, IStationService service, CancellationToken ct)
+    private static async Task<NoContent> CreateDefault(IProductSeeder products, IStationService service, CancellationToken ct, bool replace = false)
     {
-        await service.CreateExampleAsync(await products.SeedAsync(ct), ct);
+        await service.CreateDefaultAsync(await products.SeedAsync(ct), replace, ct);
         return TypedResults.NoContent();
     }
+
+    private static async Task<Results<Ok<StationDto>, NotFound>> Dock(Guid id, IStationService service, CancellationToken ct) =>
+        await service.DockAsync(id, ct) is { } station ? TypedResults.Ok(station) : TypedResults.NotFound();
 
     private static Task<Results<NoContent, NotFound>> Refill(Guid id, IStationService service, CancellationToken ct) =>
         SendAsync(id, StationAction.Refill, service, ct);

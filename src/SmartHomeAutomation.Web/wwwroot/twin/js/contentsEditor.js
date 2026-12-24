@@ -5,9 +5,7 @@ import { el } from './dom.js';
 import { unitLabel } from './kinds.js';
 import { t } from '../../lang/language.js';
 
-export const isStorage = kind => ['Cupboard', 'Fridge', 'Freezer'].includes(kind);
-
-const MATCHING_LOCATION = { Cupboard: 'Ambient', Fridge: 'Fridge', Freezer: 'Freezer' };
+const MATCHING_LOCATION = { Cupboard: 'Ambient', Fridge: 'Fridge', Freezer: 'Freezer', FridgeFreezer: 'Fridge' };
 
 export class ContentsEditor {
     element = el('div');
@@ -24,6 +22,8 @@ export class ContentsEditor {
         const location = el('select', {}, ...locations.map(l =>
             el('option', { value: l.id, textContent: l.name, selected: l.kind === MATCHING_LOCATION[station.kind] })));
         const unit = el('span', { className: 'muted' });
+        const compartment = station.kind !== 'FridgeFreezer' ? null : el('select', {},
+            el('option', { value: '', textContent: t('Kühlfach') }), el('option', { value: 'frozen', textContent: t('Gefrierfach') }));
         const showUnit = () => { unit.textContent = unitLabel(foods.find(f => f.id === product.value)?.defaultUnit); };
         product.onchange = showUnit;
         showUnit();
@@ -32,8 +32,8 @@ export class ContentsEditor {
             el('h2', {}, t('Inhalt')),
             el('p', { className: 'muted' }, t('Nur für die 3D-Küche. Dein echter Bestand ändert sich nicht.')),
             this.#rows,
-            el('div', { className: 'content add' }, product, amount, unit,
-                el('button', { className: 'small', textContent: t('Hineinlegen'), onclick: () => this.#change(product.value, Number(amount.value)) })),
+            el('div', { className: 'content add' }, product, amount, unit, compartment,
+                el('button', { className: 'small', textContent: t('Hineinlegen'), onclick: () => this.#change(product.value, Number(amount.value), compartment && compartment.value === 'frozen') })),
             locations.length === 0 ? '' : el('div', { className: 'content add' }, location,
                 el('button', {
                     className: 'small', textContent: t('Echten Bestand übernehmen'),
@@ -51,7 +51,7 @@ export class ContentsEditor {
         this.#rows.replaceChildren(...station.contents.length === 0
             ? [el('p', { className: 'muted' }, t('Noch leer.'))]
             : station.contents.map(item => el('div', { className: 'content' },
-                el('span', {}, item.productName),
+                el('span', {}, item.isFrozen ? `❄ ${item.productName}` : item.productName),
                 el('input', {
                     type: 'number', min: 0, step: 'any', value: item.amount, ariaLabel: item.productName,
                     onchange: e => { e.target.blur(); this.#change(item.productId, Number(e.target.value)); },
@@ -62,8 +62,9 @@ export class ContentsEditor {
                 }))));
     }
 
-    #change(productId, amount) {
+    // isFrozen null = im selben Fach lassen
+    #change(productId, amount, isFrozen = null) {
         this.#shown = null;   // bei einem Fehler wieder den gespeicherten Wert zeigen
-        this.#act(api.changeContent(this.#stationId, productId, amount));
+        this.#act(api.changeContent(this.#stationId, productId, amount, isFrozen));
     }
 }

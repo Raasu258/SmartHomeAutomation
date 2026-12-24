@@ -7,8 +7,9 @@ internal sealed class StoredItem
     public Guid ProductId { get; private set; }   // ohne FK, das Produkt liegt im Inventory-Modul
     public decimal Amount { get; internal set; }  // in der Einheit des Produkts
 
+    public bool IsFrozen { get; internal set; }   // liegt im Gefrierfach
+
     private StoredItem() { }  // für EF Core
 
-    internal StoredItem(Guid stationId, Guid productId, decimal amount) =>
-        (StationId, ProductId, Amount) = (stationId, productId, amount);
+    internal StoredItem(Guid stationId, Guid productId) => (StationId, ProductId) = (stationId, productId);
 }

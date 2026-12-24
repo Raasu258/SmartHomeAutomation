@@ -13,11 +13,14 @@ export const KINDS = {
     Cupboard:    { label: t('Schrank'),       device: true,  y: 1.7,     size: [0.6, 0.65, 0.35] },
     Fridge:      { label: t('Kühlschrank'),   device: true,  y: 0,       size: [0.6, 1.9, 0.65] },
     Freezer:     { label: t('Gefrierschrank'), device: true, y: 0,       size: [0.6, COUNTER, 0.65] },
+    FridgeFreezer: { label: t('Kühl-Gefrier-Kombi'), device: true, y: 0,  size: [0.6, 1.9, 0.65] },
     Serving:     { label: t('Ausgabe'),       device: false, y: COUNTER, size: [0.32, 0.03, 0.4] },
     Counter:     { label: t('Arbeitsplatte'), device: false, y: 0,       size: [1.2, COUNTER, 0.65] },
     Sink:        { label: t('Spüle'),         device: false, y: 0,       size: [0.8, COUNTER, 0.65] },
     Wall:        { label: t('Wand'),          device: false, y: 0,       size: [3, 2.5, 0.1] },
 };
+
+export const isStorage = kind => ['Cupboard', 'Fridge', 'Freezer', 'FridgeFreezer'].includes(kind);
 
 const UNITS = { Gram: 'g', Kilogram: 'kg', Milliliter: 'ml', Liter: 'l', Piece: t('Stück'), Tablespoon: t('EL'), Teaspoon: t('TL') };
 const number = new Intl.NumberFormat(culture, { maximumFractionDigits: 1 });
@@ -38,6 +41,7 @@ export function describeState({ station, state }) {
     if (state.commandId) parts.push(t('arbeitet'));
     if (state.level != null) parts.push(formatAmount(state.level, station.unit));
     if (state.temperature != null) parts.push(`${Math.round(state.temperature)} °C`);
+    if (state.freezerTemperature != null) parts.push(`${Math.round(state.freezerTemperature)} °C`);
     if (state.flow > 0) parts.push(`${number.format(state.flow)} l/min`);
     else if (state.pressure != null) parts.push(`${number.format(state.pressure)} bar`);
     return { text: parts.join(' · ') || t('bereit'), tone: state.commandId ? 'busy' : '' };

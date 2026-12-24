@@ -1,14 +1,14 @@
 // Reiter "Bauen": Sachen hinzufügen, einstellen, löschen. Jede Änderung wird sofort gespeichert.
 import { api } from './api.js';
 import { el } from './dom.js';
-import { KINDS } from './kinds.js';
-import { ContentsEditor, isStorage } from './contentsEditor.js';
+import { KINDS, isStorage } from './kinds.js';
+import { ContentsEditor } from './contentsEditor.js';
 import { t } from '../../lang/language.js';
 
 export class BuildPanel {
     onSelect = () => {};   // (id oder null)
 
-    #act; #scene; #form; #example; #clear;
+    #act; #scene; #form; #empty; #clear;
     #contents = null;      // nur, wenn ein Schrank ausgewählt ist
     #foods = [];           // alles Essbare
     #dosable = [];         // davon das, was ein Dosierer abmessen kann
@@ -20,22 +20,20 @@ export class BuildPanel {
         this.#act = act;
         this.#scene = scene;
         this.#form = el('div');
-        this.#example = el('div', {},
-            el('p', {}, t('Die Küche ist leer. Mit der Beispielküche lassen sich alle Beispielrezepte kochen.')),
-            el('button', { className: 'primary', textContent: t('Beispielküche aufstellen'), onclick: () => act(api.createExample()) }));
-
-        this.#clear = el('div', { className: 'buttons' }, el('button', {
-            className: 'small', textContent: t('Ganze Küche abbauen'),
-            onclick: () => confirm(t('Wirklich alles löschen? Danach lässt sich die Beispielküche neu aufstellen.')) && act(api.deleteAll()),
-        }));
+        this.#empty = el('p', {}, t('Die Küche ist leer. Mit der Standardküche lassen sich alle Beispielrezepte kochen.'));
+        this.#clear = el('button', {
+            textContent: t('Alles abbauen'), onclick: () => confirm(t('Wirklich alles löschen?')) && act(api.deleteAll()),
+        });
 
         container.append(
-            this.#example,
+            this.#empty,
+            el('div', { className: 'buttons' },
+                el('button', { className: 'primary', textContent: t('Standardküche aufstellen'), onclick: () => this.#createDefault() }),
+                this.#clear),
             el('h2', {}, t('Hinzufügen')),
             el('div', { className: 'buttons' }, ...Object.entries(KINDS).map(([kind, { label }]) =>
                 el('button', { className: 'small', textContent: label, onclick: () => this.#add(kind) }))),
-            this.#form,
-            this.#clear);
+            this.#form);
         this.select(null);
     }
 
@@ -50,7 +48,7 @@ export class BuildPanel {
 
     show(live) {
         this.#stations = new Map(live.stations.map(s => [s.station.id, s.station]));
-        this.#example.hidden = live.stations.length > 0;
+        this.#empty.hidden = live.stations.length > 0;
         this.#clear.hidden = live.stations.length === 0;
         if (this.#stations.has(this.#selectedId))
             this.#contents?.show(this.#stations.get(this.#selectedId));
@@ -72,6 +70,12 @@ export class BuildPanel {
         const station = this.#stations.get(id);
         if (station)
             this.#save(station, { placement: { ...station.placement, x, z } });
+    }
+
+    #createDefault() {
+        const isEmpty = this.#stations.size === 0;
+        if (isEmpty || confirm(t('Deine jetzige Küche wird durch die Standardküche ersetzt. Weitermachen?')))
+            this.#act(api.createDefault(!isEmpty), () => this.#scene?.frameAll());
     }
 
     #add(kind) {
@@ -119,6 +123,7 @@ export class BuildPanel {
                 place(t('Rechts (m)'), 'x'), place(t('Vorne (m)'), 'z'), place(t('Höhe (m)'), 'y'),
                 place(t('Breite'), 'width'), place(t('Tiefe'), 'depth'), place(t('Hoch'), 'height'),
                 place(t('Drehung (°)'), 'rotation', 15),
+                this.#createBeltInfo(station),
                 isDevice ? el('label', { className: 'wide' },
                     el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
                     t('Simuliert (aus, wenn ein echtes Gerät dahintersteckt)')) : null),
@@ -134,6 +139,19 @@ export class BuildPanel {
                     onclick: () => confirm(t`'${station.name}' löschen?`) && this.#act(api.deleteStation(station.id)),
                 })),
         ];
+    }
+
+    // isAtBelt null = braucht kein Band, oder es gibt keins
+    #createBeltInfo(station) {
+        if (station.isAtBelt === null)
+            return null;
+        const dock = async () => {
+            await this.#act(api.dock(station.id));
+            this.select(station.id);
+        };
+        return el('div', { className: `wide belt ${station.isAtBelt ? 'ok' : 'bad'}` },
+            el('span', {}, station.isAtBelt ? t('✓ Mit dem Band verbunden') : t('Zu weit weg vom Band')),
+            station.isAtBelt ? null : el('button', { className: 'small', textContent: t('Ans Band stellen'), onclick: dock }));
     }
 
     #createProductSelect(station, save) {

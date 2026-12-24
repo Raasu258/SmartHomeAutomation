@@ -89,3 +89,7 @@ ol.steps li.now::before { content: "▸"; position: absolute; left: 8px; }
 .content input { width: 84px; }
 .content input, .content select { padding: 5px 8px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
 .content.add { margin-top: 8px; flex-wrap: wrap; }
+
+.belt { display: flex; align-items: center; justify-content: space-between; font-size: .88rem; }
+.belt.ok { color: var(--green); }
+.belt.bad > span { color: var(--red); }

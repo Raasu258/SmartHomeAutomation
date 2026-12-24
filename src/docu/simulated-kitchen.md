@@ -21,7 +21,7 @@ Browser (3D-Ansicht) ── HTTP ──► Api ── MQTT ──► Broker ─�
    ```
    Läuft schon ein Broker in Home Assistant: nur `simulation`, und `MQTT_HOST` bleibt dessen Adresse.
 2. `podman compose up -d --build`, dann `http://localhost:8081` → Jobs → **Küche**.
-3. Reiter **Bauen** → "Beispielküche aufstellen". Steht dort noch eine alte Küche: vorher "Ganze Küche abbauen".
+3. Reiter **Bauen** → "Standardküche aufstellen". Der Knopf ersetzt nach Rückfrage auch eine vorhandene Küche.
 4. Beispieldaten einspielen (`POST /api/dev/seed`, siehe [`README.md`](README.md)). Zum Anfangen eignen sich **Grießbrei**, dann
    **Couscous mit Erbsen**.
 5. Einen Job anlegen, Reiter **Kochen** → Zeitraffer wählen → "Kochen".

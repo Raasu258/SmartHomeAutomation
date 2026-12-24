@@ -4,6 +4,7 @@ namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 // ProductId und Unit gibt es nur bei Dosierer und Wasseranschluss, Capacity nur beim Dosierer,
 // Contents nur bei Schränken (StationKinds.IsStorage).
+// IsAtBelt: Kommt das Band hierher? null = es gibt keins, oder die Station braucht keins.
 // IsSimulated: Den Zustand spielt der Simulator vor. Aus, sobald ein echtes Gerät dahintersteckt.
 public sealed record StationDto(
     Guid Id,
@@ -15,4 +16,5 @@ public sealed record StationDto(
     string? ProductName,
     MeasuringUnit? Unit,
     decimal? Capacity,
-    IReadOnlyList<StoredItemDto> Contents);
+    IReadOnlyList<StoredItemDto> Contents,
+    bool? IsAtBelt);

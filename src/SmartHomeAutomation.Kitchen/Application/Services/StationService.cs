@@ -42,7 +42,7 @@ internal sealed class StationService(
             request.Name, request.Kind, request.Placement, request.IsSimulated, request.ProductId, request.Capacity);
         db.Stations.Add(station);
         await SaveAsync(station, ct);
-        return await ToDtoAsync(station, ct);
+        return await ToDtoAsync(station.Id, ct);
     }
 
     public async Task<StationDto?> UpdateAsync(Guid id, StationRequest request, CancellationToken ct = default)
@@ -58,7 +58,7 @@ internal sealed class StationService(
 
         station.Change(request.Name, request.Placement, request.IsSimulated, request.ProductId, request.Capacity);
         await SaveAsync(station, ct);
-        return await ToDtoAsync(station, ct);
+        return await ToDtoAsync(station.Id, ct);
     }
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
@@ -73,13 +73,33 @@ internal sealed class StationService(
         await db.Stations.ExecuteDeleteAsync(ct);
     }
 
-    public async Task CreateExampleAsync(IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct = default)
+    public async Task<StationDto?> DockAsync(Guid id, CancellationToken ct = default)
     {
         EnsureNotCooking();
-        if (await db.Stations.AnyAsync(ct))
+        var stations = await db.Stations.OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
+        if (stations.FirstOrDefault(s => s.Id == id) is not { } station)
+            return null;
+        if (!station.Kind.NeedsBelt())
+            throw new ConflictException(T($"'{station.Name}' braucht kein Band."));
+        if (stations.FirstOrDefault(s => s.Kind == StationKind.Transporter) is not { } belt)
+            throw new ConflictException(T("In der Küche gibt es noch kein Band."));
+
+        var place = BeltDock.Find(station.Placement, belt.Placement, stations.Where(s => s != station))
+                    ?? throw new ConflictException(T($"Am Band ist kein Platz mehr frei für '{station.Name}'."));
+        station.MoveTo(place);
+        await db.SaveChangesAsync(ct);
+        return await ToDtoAsync(station.Id, ct);
+    }
+
+    public async Task CreateDefaultAsync(IReadOnlyDictionary<string, Guid> productIds, bool replace = false, CancellationToken ct = default)
+    {
+        EnsureNotCooking();
+        var existing = await db.Stations.ToListAsync(ct);
+        if (existing.Count > 0 && !replace)
             throw new ConflictException(T("In der Küche steht schon etwas."));
 
-        db.Stations.AddRange(ExampleKitchen.Build(productIds));
+        db.Stations.RemoveRange(existing);   // zusammen mit dem Neuen gespeichert: Geht etwas schief, bleibt die alte Küche
+        db.Stations.AddRange(DefaultKitchen.Build(productIds));
         await db.SaveChangesAsync(ct);
     }
 
@@ -147,25 +167,27 @@ internal sealed class StationService(
     {
         var stations = await db.Stations.AsNoTracking().Include(s => s.Contents).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
         var products = await catalog.GetByIdsAsync(stations.SelectMany(ProductsIn), ct);
-        return stations.Select(s => ToDto(s, products)).ToList();
+        var belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter)?.Placement.ToTrack();
+        return stations.Select(s => ToDto(s, products, belt)).ToList();
     }
 
-    private async Task<StationDto> ToDtoAsync(Station station, CancellationToken ct) =>
-        ToDto(station, await catalog.GetByIdsAsync(ProductsIn(station), ct));
+    // Alle laden, weil im Dto auch steht, wie die Station zu den anderen steht. Es sind nur ein paar Dutzend.
+    private async Task<StationDto> ToDtoAsync(Guid id, CancellationToken ct) => (await LoadAsync(ct)).First(s => s.Id == id);
 
     private static IEnumerable<Guid> ProductsIn(Station station) =>
         station.Contents.Select(i => i.ProductId).Concat(station.ProductId is { } id ? [id] : []);
 
-    private static StationDto ToDto(Station station, IReadOnlyDictionary<Guid, ProductDto> products)
+    private static StationDto ToDto(Station station, IReadOnlyDictionary<Guid, ProductDto> products, BeltTrack? belt)
     {
         var product = station.ProductId is { } id ? products.GetValueOrDefault(id) : null;
         var productName = station.ProductId is { } known ? RecipeMappings.NameOf(known, products) : null;
         var contents = station.Contents
             .Select(i => new StoredItemDto(
-                i.ProductId, RecipeMappings.NameOf(i.ProductId, products), products.GetValueOrDefault(i.ProductId)?.DefaultUnit, i.Amount))
+                i.ProductId, RecipeMappings.NameOf(i.ProductId, products), products.GetValueOrDefault(i.ProductId)?.DefaultUnit, i.Amount, i.IsFrozen))
             .OrderBy(i => i.ProductName)
             .ToList();
         return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
-            station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents);
+            station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents,
+            station.Kind.NeedsBelt() ? belt?.Reaches(station.Placement.X, station.Placement.Z) : null);
     }
 }

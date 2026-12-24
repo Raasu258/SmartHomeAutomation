@@ -13,6 +13,7 @@ public enum StationKind
     Cupboard,      // Trockenes, Raumtemperatur
     Fridge,
     Freezer,
+    FridgeFreezer, // beides in einem Gerät, zwei Fächer (StoredItem.IsFrozen)
 
     Serving,       // Ausgabe: hier landet der fertige Topf
     Counter,
@@ -30,5 +31,10 @@ public static class StationKinds
     public static bool Doses(this StationKind kind) => kind is StationKind.Doser or StationKind.Water;
 
     // Enthält verschiedene Produkte (Station.Contents).
-    public static bool IsStorage(this StationKind kind) => kind is StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer;
+    public static bool IsStorage(this StationKind kind) => 
+        kind is StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer;
+
+    // Hierhin muss das Band kommen, mit dem Topf oder um eine Dose zu holen.
+    public static bool NeedsBelt(this StationKind kind) =>
+        kind == StationKind.Serving || kind.IsDevice() && kind != StationKind.Transporter;
 }

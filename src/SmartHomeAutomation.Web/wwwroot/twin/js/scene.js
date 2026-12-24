@@ -2,14 +2,15 @@
 // (onSelect, onMove). show(live) zeichnet den Stand vom Server.
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { createModel, createPot, createBox, createPipe, createLabel } from './models.js';
-import { KINDS, describeState } from './kinds.js';
+import { createModel, createPot, createBox, createLabel } from './models.js';
+import { Links } from './links.js';
+import { KINDS, describeState, isStorage } from './kinds.js';
 
 const SNAP = 0.05;          // Raster beim Verschieben, Meter
 const CLICK_TOLERANCE = 5;  // Pixel: darunter ist es ein Klick, darüber ein Ziehen
 
 // Bekommen nur ein Schild, wenn sie ausgewählt sind oder etwas nicht stimmt. Sonst sieht man vor Schildern die Küche nicht.
-const QUIET = ['Transporter', 'Cupboard', 'Fridge', 'Freezer'];
+const isQuiet = kind => kind === 'Transporter' || isStorage(kind);
 
 export class KitchenScene {
     onSelect = () => {};
@@ -24,7 +25,7 @@ export class KitchenScene {
     #potTarget = null;
     #box = createBox();
     #boxTarget = null;       // { position, tilt, turn }
-    #pipes = { key: '', items: [] };
+    #links = new Links(this.#scene);
     #selectedId = null;
     #drag = null;            // { id, plane, offset, moved, startX, startY }
     #lastFrame = performance.now();
@@ -96,7 +97,7 @@ export class KitchenScene {
 
         this.#potTarget = this.#findPot(live);
         this.#boxTarget = this.#findBox(live);
-        this.#showPipes(live);
+        this.#links.show(live);
         this.#markSelected();
         if (!this.#framed && live.stations.length > 0) {
             this.#framed = true;
@@ -162,7 +163,7 @@ export class KitchenScene {
         const { station } = live;
         const { text, tone } = live.isDevice ? describeState(live) : { text: '', tone: '' };
         label.sprite.visible = station.id === this.#selectedId || station.kind === 'Serving'
-            || (live.isDevice && (!QUIET.includes(station.kind) || tone === 'bad'));
+            || (live.isDevice && (!isQuiet(station.kind) || tone === 'bad'));
         label.set(station.name, text, tone);
     }
 
@@ -183,7 +184,7 @@ export class KitchenScene {
     #findPot(live) {
         const surface = station => station.placement.y + (['Hob', 'Serving'].includes(station.kind) ? station.placement.height : 0.02);
         const places = live.stations.map(s => s.station)
-            .filter(s => s.kind === 'Serving' || (KINDS[s.kind]?.device && !QUIET.includes(s.kind)));
+            .filter(s => s.kind === 'Serving' || (KINDS[s.kind]?.device && !isQuiet(s.kind)));
 
         const moving = live.stations.find(s => s.state?.potX != null);
         if (moving) {
@@ -215,26 +216,6 @@ export class KitchenScene {
         const turn = Math.atan2(pot.x - x, pot.z - z);
         const above = new THREE.Vector3(pot.x - Math.sin(turn) * 0.13, pot.y + 0.24, pot.z - Math.cos(turn) * 0.13);
         return { position: above, tilt: 2, turn };
-    }
-
-    // Jeder Wasseranschluss bekommt eine Leitung von der nächsten Spüle. Neu gebaut wird nur, wenn etwas verschoben wurde.
-    #showPipes(live) {
-        const sinks = live.stations.filter(s => s.station.kind === 'Sink').map(s => s.station.placement);
-        const waters = live.stations.filter(s => s.station.kind === 'Water');
-        const key = JSON.stringify([sinks, waters.map(w => w.station.placement)]);
-        if (key !== this.#pipes.key) {
-            for (const { group } of this.#pipes.items) {
-                group.removeFromParent();
-                group.traverse(child => { child.geometry?.dispose(); child.material?.dispose(); });
-            }
-            this.#pipes = { key, items: sinks.length === 0 ? [] : waters.map(({ station }) => {
-                const pipe = createPipe(route(station.placement, sinks));
-                this.#scene.add(pipe.group);
-                return { id: station.id, ...pipe };
-            }) };
-        }
-        for (const { id, update } of this.#pipes.items)
-            update(waters.find(w => w.station.id === id)?.state);
     }
 
     #frame(now) {
@@ -352,24 +333,6 @@ export class KitchenScene {
 }
 
 const beltSurface = belt => belt.placement.y + belt.placement.height;
-
-// Von der Spüle hoch, an der Wand entlang, dann von hinten in den Wasseranschluss.
-function route(water, sinks) {
-    const distance = sink => Math.hypot(sink.x - water.x, sink.z - water.z);
-    const sink = sinks.toSorted((a, b) => distance(a) - distance(b))[0];
-    const angle = THREE.MathUtils.degToRad(water.rotation);
-    const back = water.depth * 0.45;   // dort beginnt das Rohr im Modell des Wasseranschlusses
-    const end = { x: water.x - Math.sin(angle) * back, z: water.z - Math.cos(angle) * back };
-    const z = sink.z - sink.depth / 2 + 0.03;
-    const y = water.y + 0.12;
-    const side = Math.sign(water.x - sink.x) * sink.width * 0.3;
-    return [
-        new THREE.Vector3(sink.x + side, sink.y + sink.height, z),
-        new THREE.Vector3(sink.x + side, sink.y + sink.height + 0.12, z),
-        new THREE.Vector3(end.x, y, z),
-        new THREE.Vector3(end.x, y, end.z),
-    ];
-}
 
 function place(group, placement) {
     group.position.set(placement.x, placement.y, placement.z);

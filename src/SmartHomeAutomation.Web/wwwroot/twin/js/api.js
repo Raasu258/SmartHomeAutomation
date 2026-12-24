@@ -34,9 +34,10 @@ export const api = {
     updateStation: (id, station) => send('PUT', `kitchen/stations/${id}`, station),
     deleteStation: id => send('DELETE', `kitchen/stations/${id}`),
     deleteAll: () => send('DELETE', 'kitchen/stations'),
-    changeContent: (id, productId, amount) => send('PUT', `kitchen/stations/${id}/contents/${productId}`, { amount }),
+    changeContent: (id, productId, amount, isFrozen) => send('PUT', `kitchen/stations/${id}/contents/${productId}`, { amount, isFrozen }),
     copyStock: (id, storageLocationId) => send('POST', `kitchen/stations/${id}/contents/copy`, { storageLocationId }),
-    createExample: () => send('POST', 'kitchen/stations/example'),
+    dock: id => send('POST', `kitchen/stations/${id}/dock`),
+    createDefault: replace => send('POST', `kitchen/stations/default?replace=${replace}`),
     stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break, cut-water, leak
 
     startRun: (jobId, isTest) => send('POST', 'kitchen/run', { jobId, isTest }),

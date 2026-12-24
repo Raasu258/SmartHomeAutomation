@@ -15,8 +15,13 @@ public interface IStationService
 
     Task DeleteAllAsync(CancellationToken ct = default);
 
-    // Legt eine Beispielküche an. ConflictException, wenn schon etwas steht. productIds: Schlüssel aus products.json → Id.
-    Task CreateExampleAsync(IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct = default);
+    // Stellt die Station an den nächsten freien Platz am Band. null = Station unbekannt.
+    // ConflictException, wenn es kein Band gibt, nichts frei ist oder die Station keins braucht.
+    Task<StationDto?> DockAsync(Guid id, CancellationToken ct = default);
+
+    // Stellt die Standardküche auf. Steht schon etwas da: replace = true ersetzt alles, sonst ConflictException.
+    // productIds: Schlüssel aus products.json → Id.
+    Task CreateDefaultAsync(IReadOnlyDictionary<string, Guid> productIds, bool replace = false, CancellationToken ct = default);
 
     // Refill, Reset oder eine simulierte Störung. false = Station unbekannt. ConflictException, wenn die Aktion hier nicht passt.
     Task<bool> SendAsync(Guid id, StationAction action, CancellationToken ct = default);

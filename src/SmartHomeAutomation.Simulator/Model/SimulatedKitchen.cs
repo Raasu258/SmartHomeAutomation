@@ -96,7 +96,7 @@ internal sealed class SimulatedKitchen
         StationKind.Hob => new VirtualHob(layout, this),
         StationKind.Mixer => new VirtualMixer(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),
-        StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer => new VirtualStorage(layout, this),
+        StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer => new VirtualStorage(layout, this),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout.Kind, "Kein Gerät.")
     };
 }
