@@ -35,6 +35,7 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
   entscheidet die API. Eine neue Oberfläche muss nur anzeigen und abschicken.
 - Einzige Ausnahme: `ReceiptAmount` (Stück → Lagermenge) rechnet auch in der UI. Für JavaScript entweder nachbauen oder
   die fertige Menge von `/receipts/read` mitliefern lassen.
+- Übersetzungen (`Web/wwwroot/lang`) nutzt die 3D-Ansicht schon aus JavaScript → [`languages.md`](languages.md).
 - Installieren als App und Live-Kamera brauchen **HTTPS** → Reverse-Proxy mit Zertifikat (Caddy oder Traefik).
 
 ## 5. ⚪ Küche: nächste Schritte
