@@ -4,15 +4,21 @@ Stand: 2026-12-24. Alle Befehle vom Repo-Root aus.
 
 ## Einmal einrichten
 
-1. **.NET 10.** Das Projekt läuft mit .NET 10, auch wenn ein neueres SDK installiert ist. Mit dem SDK 11 baut es, aber Starten und
-   Testen brauchen zusätzlich die Laufzeit von .NET 10:
+1. **.NET 11 mit ASP.NET.** Das SDK allein reicht zum Bauen, aber nicht zum Starten:
    ```bash
-   sudo pacman -S aspnet-runtime-10.0     # Arch, CachyOS
-   dotnet --list-runtimes                 # muss Microsoft.AspNetCore.App 10.0.x zeigen
+   sudo pacman -S dotnet-sdk aspnet-runtime     # Arch, CachyOS
+   dotnet --list-runtimes                       # muss Microsoft.AspNetCore.App 11.0.x zeigen, ohne "rc"
    ```
+   Rider muss dasselbe .NET benutzen: Einstellungen → Build, Execution, Deployment → Toolset and Build → .NET CLI executable path
+   → `/usr/share/dotnet/dotnet`. In `~/.dotnet` liegt oft noch eine ältere Fassung, die Rider selbst geholt hat.
 2. **Werkzeug für Migrationen:** `dotnet tool restore` holt `dotnet-ef` in der passenden Version.
 3. **Podman für die Tests erreichbar machen:** `systemctl --user enable --now podman.socket`
-4. **In Rider `SmartHomeAutomation.slnx` öffnen**, nicht den Ordner.
+4. **Datenbank und Scalar für den eigenen Rechner öffnen.** Normalerweise ist nur die Oberfläche erreichbar. In `.env`:
+   ```
+   COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml
+   ```
+   Ab dann nimmt jeder `podman compose`-Befehl die Entwicklungsdatei mit. Aus dem Heimnetz bleibt beides zu.
+5. **In Rider `SmartHomeAutomation.slnx` öffnen**, nicht den Ordner.
 
 ## Ohne Container starten, zum Debuggen
 
@@ -27,8 +33,8 @@ dotnet run --project src/SmartHomeAutomation.Web                          # http
 | | Container | Rider / `dotnet run` |
 |---|---|---|
 | Oberfläche | 8081 | 5252 |
-| API und Scalar | 8080 | 5055 |
-| Datenbank | 5432 | dieselbe |
+| API und Scalar | 8080, nur mit Entwicklungsdatei | 5055 |
+| Datenbank | 5432, nur mit Entwicklungsdatei | dieselbe |
 
 Beide benutzen **dieselbe Datenbank**, also auch dieselben Daten. Mit Simulator: [`simulated-kitchen.md`](simulated-kitchen.md),
 "Ohne Container".
@@ -89,8 +95,8 @@ Mehr dazu: [`languages.md`](languages.md).
 
 | Meldung | Ursache | Lösung |
 |---|---|---|
-| `You must install or update .NET to run this application` | Laufzeit für .NET 10 fehlt | siehe "Einmal einrichten", Punkt 1 |
-| `Connection refused`, Port 5432 | Postgres läuft nicht | `podman compose up -d postgres` |
+| `You must install or update .NET to run this application` | Laufzeit für .NET 11 fehlt, oder Rider nutzt ein älteres .NET | siehe "Einmal einrichten", Punkt 1 |
+| `Connection refused`, Port 5432 | Entwicklungsdatei fehlt in `.env`, oder Postgres läuft nicht | "Einmal einrichten", Punkt 4, dann `podman compose up -d postgres` |
 | Tests: `Docker is either not running or misconfigured` | Podman-Socket ist aus | `systemctl --user enable --now podman.socket` |
 | Oberfläche auf 5252 erreicht die API nicht | Api läuft nicht auf 5055 | Startprofil `http` wählen |
 | `address already in use` | Container und Rider wollen denselben Port, oder die Api läuft noch | alten Prozess beenden |

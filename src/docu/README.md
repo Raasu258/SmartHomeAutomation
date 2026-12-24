@@ -52,19 +52,22 @@ Dann `http://localhost:8081` öffnen, vom Handy `http://<IP des Rechners>:8081`.
 **Beispieldaten** (11 Produkte, 5 Rezepte mit Maschinenrezept). Darf man mehrfach aufrufen, es wird nichts doppelt angelegt:
 
 ```bash
-curl -X POST http://localhost:8080/api/dev/seed
+curl -X POST http://localhost:8081/api/dev/seed
 # Mit AUTH_PASSWORD zusätzlich:  -H "X-Api-Key: <AUTH_API_KEY aus .env>"
 ```
 
 ### Was dann läuft
 
 ```
-Browser ──► web (nginx, 8081) ──/api──► api (8080) ──► postgres (5432) ◄── backup (täglich → ./backups)
+Browser ──8081──► web (nginx) ──/api──► api ──────────► postgres ◄── backup (täglich → ./backups)
+                                         │              └── Netz "database", von außen zu ──┘
                                          │
                                          └── MQTT ──► Broker ◄──► simulator oder echte Geräte
                                                         ▲
                                                         └── Home Assistant
 ```
+
+**Port 8081 ist der einzige offene.** Alles, was von außen kommt, geht durch nginx und dort nur an die Oberfläche oder die Api.
 
 | Container | Aufgabe | Läuft |
 |---|---|---|
@@ -82,6 +85,7 @@ Browser ──► web (nginx, 8081) ──/api──► api (8080) ──► pos
 | `AUTH_PASSWORD` | Ein Passwort für den Haushalt | jeder im Netz darf alles |
 | `AUTH_API_KEY` | Schlüssel für Programme, Header `X-Api-Key`. Geht nur zusammen mit `AUTH_PASSWORD` | kein Zugang für Programme |
 | `APP_LANGUAGE` | Sprache der Texte für Home Assistant, `de` oder `en` | `de` |
+| `COMPOSE_FILE` | Schaltet `docker-compose.dev.yml` dazu, siehe [`development.md`](development.md) | Datenbank und Scalar sind nicht erreichbar |
 | `COMPOSE_PROFILES` | `simulation`, `broker` oder beides mit Komma | nur die vier festen Container |
 | `MQTT_HOST` | Adresse des Brokers, `mqtt` für den eigenen | Home Assistant und Küchengeräte aus |
 | `MQTT_USERNAME`, `MQTT_PASSWORD` | Anmeldung am Broker | ohne Anmeldung |
@@ -100,9 +104,10 @@ Nach einer Änderung noch einmal `podman compose up -d`.
 
 ## Sicherheit
 
-- **`AUTH_PASSWORD` schützt die App, nicht die Datenbank.** Postgres ist auf Port 5432 mit dem festen Passwort aus
-  `docker-compose.yml` erreichbar, sofern keine Firewall davor ist, auch von anderen Geräten im Netz. Wie man das schließt:
-  [`TODO.md`](TODO.md), Punkt 2.
+- **`AUTH_PASSWORD` setzen.** Aus dem Heimnetz kommt man nur über nginx und die Api an die Daten, und die Api prüft das Passwort.
+  Ohne `AUTH_PASSWORD` lässt sie jeden durch.
+- **Die Datenbank hat keinen offenen Port** und hängt in einem eigenen Netz ohne Internet. Auch mit der Entwicklungsdatei ist sie
+  nur vom selben Rechner erreichbar.
 - **Kein HTTPS.** Im Heimnetz in Ordnung, für Zugriff von außen nicht.
-- **Die Api läuft im Container als `Development`.** Deshalb gibt es dort `/scalar` und `/api/dev`, und die Datenbank wird beim
+- **Die Api läuft im Container als `Development`.** Deshalb gibt es dort `/api/dev`, und die Datenbank wird beim
   Start angepasst. Bequem für ein Projekt zu Hause, nichts für das offene Internet.

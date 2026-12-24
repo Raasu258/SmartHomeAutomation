@@ -125,7 +125,7 @@ Drei Dinge, die man beim Lesen wissen sollte:
 | Bezeichnungen und Symbole für Enums | `UI/Labels.cs` |
 | die 3D-Küche | `Web/wwwroot/twin/js/` |
 | eine Übersetzung | `Web/wwwroot/lang/en.json` |
-| Ports, Container, Umgebungsvariablen | `docker-compose.yml` |
+| Ports, Container, Umgebungsvariablen | `docker-compose.yml`, zum Entwickeln `docker-compose.dev.yml` |
 | Version eines NuGet-Pakets | `Directory.Packages.props` |
 
 Etwas ganz Neues baut man am besten nach der Checkliste in [`plan/inventory_stock_guide.md`](plan/inventory_stock_guide.md).

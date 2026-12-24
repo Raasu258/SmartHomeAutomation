@@ -64,7 +64,7 @@ Immer dieselbe Reihenfolge, Vorlage ist jeweils das Produkt:
 3. **Contracts:** DTO + Request-Records → `Inventory.Contracts/Products/`
 4. **Application:** Interface + Service + Mapping, im Modul registrieren → `IProductCatalog.cs`, `ProductCatalog.cs`, `InventoryModule.cs`
 5. **Api:** Endpunkte + in `Program.cs` mappen → `Api/Endpoints/ProductEndpoints.cs`
-6. **Ausprobieren:** `http://localhost:8080/scalar`
+6. **Ausprobieren:** `http://localhost:8080/scalar` (braucht die Entwicklungsdatei) oder `http://localhost:5055/scalar` aus Rider
 7. **UI:** Aufruf + Seite oder Dialog → `UI/Api/ProductsApi.cs`, `UI/Pages/ProductsPage.razor`, `UI/Components/ProductDialog.razor`
 8. **Texte:** in `T("…")` setzen und in `en.json` übersetzen → [`languages.md`](../languages.md)
 9. **Tests:** Regeln in `Inventory.Tests`, der ganze Weg in `Api.Tests/Integration` → [`development.md`](../development.md)

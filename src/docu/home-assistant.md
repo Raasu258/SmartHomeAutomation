@@ -104,7 +104,7 @@ Dafür braucht es einen API-Key (`AUTH_API_KEY` in `.env`, wenn `AUTH_PASSWORD` 
 ```yaml
 rest_command:
   smarthome_einkaufen:
-    url: "http://192.168.178.20:8080/api/kitchen/shopping-list"
+    url: "http://192.168.178.20:8081/api/kitchen/shopping-list"
     method: post
     content_type: "application/json"
     headers:
