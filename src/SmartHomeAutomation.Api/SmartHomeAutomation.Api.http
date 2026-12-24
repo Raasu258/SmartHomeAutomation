@@ -441,3 +441,35 @@ POST {{host}}/api/kitchen/jobs/{{jobId}}/cancel
 
 ### Job löschen (geht nicht, solange er läuft → 409)
 DELETE {{host}}/api/kitchen/jobs/{{jobId}}
+
+### ===== Verlauf, Einkaufsliste, Vorschläge =====
+
+### Was ist mit dem Bestand passiert? Neueste zuerst, optional ?productId=
+GET {{host}}/api/inventory/stock/movements?take=20
+
+### Einkaufsliste. Was fehlt, wird bei jedem Abruf neu berechnet
+GET {{host}}/api/kitchen/shopping-list
+
+### Freien Text ergänzen
+POST {{host}}/api/kitchen/shopping-list
+Content-Type: application/json
+
+{ "text": "4 Batterien AA" }
+
+### Rezepte, die bald Ablaufendes verwerten
+GET {{host}}/api/kitchen/recipes/use-up?days=7
+
+### ===== Anmeldung (nur wenn Auth:Password gesetzt ist) =====
+
+### Muss ich mich anmelden?
+GET {{host}}/api/auth
+
+### Anmelden. Das Cookie gilt danach für alle Requests
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "password": "…" }
+
+### Oder ohne Cookie mit API-Key
+GET {{host}}/api/inventory/products
+X-Api-Key: …

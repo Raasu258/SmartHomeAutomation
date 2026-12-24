@@ -10,7 +10,13 @@ Getestet ist der Scan mit nachgestellten Bildern. Echte Bons sind zerknittert, v
 - Liest er einen Bon falsch: Text aus dem Dialog abtippen und als Test in `ReceiptParserTests` ergänzen, dann den Parser
   anpassen. So bleibt der Fehler behoben. Aufbau und Grenzen: [`agent/barcode-und-kassenzettel-scan.md`](../../agent/barcode-und-kassenzettel-scan.md).
 
-## 2. 🟡 `CLAUDE.md` an die Arbeitsweise anpassen — du selbst
+## 2. 🟡 Einmal einrichten — du selbst
+
+- `cp .env.example .env` und `AUTH_PASSWORD` setzen. Ohne Passwort kann jeder im WLAN alles ändern.
+- Bei Produkten, die nie ausgehen sollen, einen Mindestbestand eintragen (Katalog → Bearbeiten).
+- `./backups` ab und zu auf ein anderes Gerät kopieren. Es liegt auf derselben Festplatte wie die Datenbank.
+
+## 3. 🟡 `CLAUDE.md` an die Arbeitsweise anpassen — du selbst
 
 Dort steht "I write the code myself", in der Praxis schreibt Claude nach Absprache auch ganze Features. Vorschlag:
 
@@ -18,7 +24,7 @@ Dort steht "I write the code myself", in der Praxis schreibt Claude nach Absprac
 > - Before larger changes, briefly state the plan.
 > - When I share an error, explain the cause first. Reviewing my code is welcome.
 
-## 3. ⚪ Frontend: Blazor durch eine PWA in einfachem JavaScript ersetzen
+## 4. ⚪ Frontend: Blazor durch eine PWA in einfachem JavaScript ersetzen
 
 Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorbereitet ist:
 
@@ -28,19 +34,23 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
   die fertige Menge von `/receipts/read` mitliefern lassen.
 - Installieren als App und Live-Kamera brauchen **HTTPS** → Reverse-Proxy mit Zertifikat (Caddy oder Traefik).
 
-## 4. ⚪ Ideen
+## 5. ⚪ Ideen
 
 Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory_stock_guide.md). Naheliegend als Nächstes:
 
-- **Einkaufsliste:** `IAvailabilityService` weiß schon, was für einen Job fehlt. Es fehlt nur eine Liste zum Speichern und Abhaken.
-- **Historie** (`StockMovement`): wer hat wann was entnommen, entsorgt, korrigiert? Alle Stellen, die Bestand verringern,
-  liegen in `StockService` und `StockReservationService`.
+- **Auswertung des Verlaufs:** Verbrauch pro Woche, daraus einen Mindestbestand vorschlagen.
+- **Zusatzfelder** (`CustomField`) sind in Datenbank und DTOs vorbereitet, aber noch ohne Service und Oberfläche.
 - **Suche mit der Tastatur** in langen Listen.
 
 ---
 
 ## Erledigt (Dezember 2026)
 
+- ✅ Verlauf aller Bestandsänderungen, Mindestbestand, Einkaufsliste → Aufgabe 7 und 8 im Stock-Guide.
+- ✅ Wochenplan (`/plan`) und Rezeptvorschläge für bald Ablaufendes (Startseite).
+- ✅ Rezeptschritte und Zutaten so beschrieben, dass auch eine Maschine sie versteht → [`vision/automation-principles.md`](../vision/automation-principles.md).
+- ✅ Home Assistant über MQTT → [`home-assistant.md`](home-assistant.md).
+- ✅ Login mit Haushalts-Passwort und API-Key, tägliche Sicherung nach `./backups` → `.env.example`, `docker/backup.sh`.
 - ✅ Barcode- und Kassenzettel-Scan neu gebaut, Laden-Erkennung und Open Food Facts repariert.
 - ✅ `JobStatus` mit Reservierung, Verfügbarkeit pro Rezept und Job → Abschnitt "Reservieren" im Stock-Guide.
 - ✅ Entsorgen und Korrigieren einzelner Chargen. Lagerort mit Bestand löschen → 409.

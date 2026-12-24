@@ -221,6 +221,41 @@ Abgesagt                 Abgebrochen                          nur Verluste abbuc
 
 ---
 
+## ✅ Aufgabe 7: Verlauf
+
+**Idee.** `StockEntry` sagt, was *jetzt* da ist. `StockMovement` sagt, wie es dazu kam: +1000 g eingelagert, −300 g verbraucht
+(Job Abendessen), −50 g weggeworfen. Alle Zeilen eines Produkts zusammengezählt ergeben den Bestand.
+
+**Warum jetzt schon?** "Wie viel Milch brauchen wir pro Woche?" und "Was werfen wir weg?" lassen sich nur beantworten, wenn
+von Anfang an mitgeschrieben wurde.
+
+**Die eine Regel:** Wer Bestand ändert, schreibt selbst eine Zeile. Das sind `StockService`, `StockReservationService` und
+`ReceiptService`. Der Test `EveryChange_IsRecorded_AndSumsUpToTheStock` schlägt an, wenn eine Stelle es vergisst.
+
+---
+
+## ✅ Aufgabe 8: Mindestbestand und Einkaufsliste
+
+```
+zu kaufen = Bedarf geplanter Jobs (nächste 14 Tage) + Mindestbestand − freier Bestand
+```
+
+**Beispiel.** 100 g Mehl da, Mindestbestand 200 g, geplanter Job braucht 300 g → 300 + 200 − 100 = **400 g** kaufen.
+
+1. `Kitchen/Application/ShoppingPlanner.cs` → die Rechnung, ohne Datenbank.
+2. `Kitchen/Application/Services/ShoppingListService.cs` → gleicht die Liste bei jedem Abruf damit ab.
+3. `Kitchen/Domain/Entities/ShoppingItem.cs` → eine Zeile: freier Text oder berechnet.
+
+**Entscheidungen**
+
+- **Berechnete Zeilen verschwinden von selbst**, sobald die Ware eingelagert ist. Abhaken heißt nur "liegt im Wagen".
+  Löschen geht deshalb nicht, sie kämen sofort zurück.
+- **Laufende Jobs zählen nicht mit.** Ihre Ware ist reserviert und fehlt schon beim freien Bestand.
+- **Liegt in Kitchen, nicht in Inventory:** Die Liste braucht Jobs *und* Bestand, und nur Kitchen darf beides kennen.
+- **"Immer verfügbar"** am Produkt für Leitungswasser: wird nie reserviert, nie eingekauft, fehlt nie.
+
+---
+
 ## Parkplatz: Ideen für später
 
 Frage vor jeder neuen Idee: **Ändert sie die Daten, die ich *jetzt* speichere?** Nein → hierher.
@@ -229,7 +264,6 @@ Frage vor jeder neuen Idee: **Ändert sie die Daten, die ich *jetzt* speichere?*
 - Lagerbedingungen (Temperatur, Beschreibung) pro Lagerort
 - OpenFoodFacts als lokaler Cache: Lookup erst lokal, nur bei Fehltreffer die API (max. 15 Abfragen/min, User-Agent Pflicht)
 - Supermarkt / Preis beim Einlagern
-- Historie aller Bestandsbewegungen (`StockMovement`)
 - Live-Updates zwischen Geräten (SignalR): Produkt auf dem Handy angelegt → Liste am Tablet aktualisiert sich von selbst.
   Bis dahin lädt jede Seite beim Öffnen und nach jedem Dialog neu.
 - Läden auf eine eigene Seite verschieben (Läden gehören zu Barcodes, nicht zum Lager)

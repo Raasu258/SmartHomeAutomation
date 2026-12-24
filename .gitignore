@@ -6,3 +6,7 @@ riderModule.iml
 .idea/
 # Testbild für SmartHomeAutomation.Api.http (privat, nicht einchecken)
 src/SmartHomeAutomation.Api/bild.jpg
+# Passwörter und Schlüssel (Vorlage: .env.example)
+.env
+# Datenbank-Sicherungen
+backups/

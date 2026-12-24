@@ -24,6 +24,8 @@ Gerichte, die nur aus diesen vier Dingen bestehen, sind einfach. Alles, was Wahr
 - Käsesauce selbst anrühren (klumpt). Geriebener Käse auf heißen Nudeln ist robuster.
 
 ## Folgen für das Datenmodell
-- Eine Zutat muss **dosierbar** sein (trocken-körnig, flüssig oder pastös). Das bildet `FoodProduct` aktuell nicht ab.
-- Rezeptschritte entsprechen später Stationen (dosieren, kochen, mischen, warten).
+- Eine Zutat muss **dosierbar** sein: `FoodProduct.Dosing` (rieselfähig, flüssig, pastös, nicht dosierbar).
+- Rezeptschritte entsprechen Fähigkeiten: `CookingStep.Kind` (Dose, Heat, Wait, Mix, Transport, Manual), beim Erhitzen mit
+  Zieltemperatur. Zutaten kommen nur in Dose-Schritten in den Topf.
+- `Kitchen/Application/RecipeAutomation.cs` prüft beides und nennt, was an einem Rezept noch Handarbeit ist.
 - Nur Rezepte aufnehmen, die der Roboter auch herstellen kann.

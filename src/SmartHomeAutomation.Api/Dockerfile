@@ -29,6 +29,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 
+# Hier legt ASP.NET die Schlüssel für die Login-Cookies ab (Volume in docker-compose.yml). Das Verzeichnis muss schon im
+# Image dem App-User gehören, sonst legt Docker es als root an und die Api darf nicht hineinschreiben.
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown -R $APP_UID /home/app
+
 # Die offiziellen .NET-Images bringen einen unprivilegierten User mit.
 USER $APP_UID
 EXPOSE 8080

@@ -24,12 +24,39 @@ services:
       # Überschreibt ConnectionStrings:SmartHome aus appsettings*.json.
       # Host ist der Service-Name "postgres", nicht localhost: Im Container ist localhost der Container selbst.
       ConnectionStrings__SmartHome: "Host=postgres;Port=5432;Database=smarthome;Username=postgres;Password=devpassword"
+      # Aus .env (Vorlage: .env.example). ":-" heißt: Fehlt der Wert, ist er leer und die Funktion aus.
+      Auth__Password: "${AUTH_PASSWORD:-}"
+      Auth__ApiKey: "${AUTH_API_KEY:-}"
+      Mqtt__Host: "${MQTT_HOST:-}"
+      Mqtt__Username: "${MQTT_USERNAME:-}"
+      Mqtt__Password: "${MQTT_PASSWORD:-}"
+    volumes:
+      # Schlüssel, mit denen ASP.NET die Login-Cookies verschlüsselt. Ohne Volume müssten sich nach jedem Neubau alle neu anmelden.
+      - apikeys:/home/app/.aspnet/DataProtection-Keys
     ports:
       # Direkt erreichbar für Scalar (/scalar) und für die Android-App, die ohne nginx mit der API spricht.
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy   # erst starten, wenn Postgres wirklich Verbindungen annimmt
+
+  # Sichert die Datenbank einmal am Tag nach ./backups. Zurückspielen: siehe docker/backup.sh.
+  # Liegt auf derselben Festplatte. Gegen einen Defekt hilft nur eine Kopie auf ein anderes Gerät.
+  backup:
+    image: docker.io/library/postgres:17   # gleiche Version wie der Server, sonst verweigert pg_dump
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: smarthome
+      PGUSER: postgres
+      PGPASSWORD: devpassword
+      KEEP_DAYS: "14"
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   web:
     build:
@@ -42,3 +69,4 @@ services:
 
 volumes:
   pgdata:
+  apikeys:
