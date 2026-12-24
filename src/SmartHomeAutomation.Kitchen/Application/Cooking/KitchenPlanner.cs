@@ -44,7 +44,15 @@ internal static class KitchenPlanner
         foreach (var work in plan.OfType<UseStation>().GroupBy(s => s.StationId))
         {
             var station = stations.First(s => s.Id == work.Key);
-            var needed = work.Where(s => s.Command.Action == StationAction.Dose).Sum(s => s.Command.Amount ?? 0);
+            var needed = work.Sum(s => s.Command.Action switch
+            {
+                StationAction.Dose => s.Command.Amount ?? 0,
+                StationAction.TakePot => 1,
+                _ => 0
+            });
+            // Mehr Rezepte als Töpfe: Ein voller Schrank genügt für den Anfang. Ist er leer, hält die Küche an, bis gespült ist.
+            if (station.Kind == StationKind.PotStorage)
+                needed = Math.Min(needed, station.CountPlaces(isFrozen: false)!.Value);
 
             if (getState(station.Id) is not { } state)
                 problems.Add(stations.FirstOrDefault(s => s.Id == station.ControllerId) is { } controller
@@ -109,7 +117,7 @@ internal static class KitchenPlanner
                     box = Weight.Box + GramsOf(command, command.ProductId);
                     break;
                 case StationAction.Carry:
-                    Lifts(stationId, box);
+                    Lifts(stationId, stations.Any(s => s.Id == command.FromStationId && s.Kind == StationKind.PotStorage) ? pot : box);
                     break;
                 case StationAction.EmptyBox:
                     Lifts(stationId, box);
@@ -153,8 +161,7 @@ internal static class KitchenPlanner
 
         private void AddMachineSteps(MachineRecipe machine)
         {
-            if (_transporter is not null)
-                Use(_transporter, () => T("Leeren Topf holen"), StationCommand.New(StationAction.TakePot));
+            TakePot();
 
             var unused = machine.FindUnused(_recipe).ToList();
             if (unused.Count > 0)
@@ -169,6 +176,22 @@ internal static class KitchenPlanner
             _section = new PlanSection(_recipe.Name);
             if (Find(StationKind.Serving) is { } serving)
                 BringPotTo(serving);
+        }
+
+        // Aus dem Topfschrank, falls es einen gibt. Sonst hat jemand einen Topf an den Anfang des Bands gestellt.
+        private void TakePot()
+        {
+            if (_transporter is null)
+                return;
+            if (Find(StationKind.PotStorage) is not { } storage)
+            {
+                Use(_transporter, () => T("Leeren Topf holen"), StationCommand.New(StationAction.TakePot));
+                return;
+            }
+
+            Use(storage, () => T($"Leeren Topf aus '{storage.Name}' holen"), StationCommand.New(StationAction.TakePot));
+            if (FindLift(storage) is { } lift)
+                Carry(lift, () => T($"'{lift.Name}' bringt den Topf zum Band"), from: storage, to: _transporter);
         }
 
         // Neue Art von Schritt = neuer Fall hier: Welche Station macht das, und was steht in der Checkliste?

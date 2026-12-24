@@ -17,6 +17,8 @@ public enum StationKind
     Freezer,
     FridgeFreezer, // beides in einem Gerät, zwei Fächer (StoredItem.IsFrozen)
 
+    PotStorage,    // Topfschrank: saubere leere Töpfe, gibt einen nach dem anderen heraus
+
     Controller,    // Steuerung (ESP32): an ihren Pins hängen andere Geräte (Wiring)
 
     Serving,       // Ausgabe: hier landet der fertige Topf
@@ -29,7 +31,7 @@ public static class StationKinds
 {
     // Hat eine Steuerung, bekommt Befehle und meldet ihren Zustand.
     public static bool IsDevice(this StationKind kind) =>
-        kind.Doses() || kind.IsStorage() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter or StationKind.Lift or StationKind.Controller;
+        kind.Doses() || kind.HandsOver() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter or StationKind.Lift or StationKind.Controller;
 
     // Gibt genau ein bestimmtes Produkt in den Topf.
     public static bool Doses(this StationKind kind) => kind is StationKind.Doser or StationKind.Water;
@@ -39,7 +41,7 @@ public static class StationKinds
         kind is StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer;
 
     // Stellt etwas aufs Band und muss dafür auf seiner Höhe sein oder einen Aufzug neben sich haben (BeltAccess).
-    public static bool HandsOver(this StationKind kind) => kind.IsStorage();
+    public static bool HandsOver(this StationKind kind) => kind.IsStorage() || kind == StationKind.PotStorage;
 
     // Bewegt den Topf oder Dosen. Sein Motor lässt sich einstellen (MotorDrive).
     public static bool HasDrive(this StationKind kind) => kind is StationKind.Transporter or StationKind.Lift;

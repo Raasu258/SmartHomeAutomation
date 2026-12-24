@@ -7,7 +7,7 @@ public enum Signal
     MotorDirection,
     MotorEnable,       // Motor bestromt
     MotorSpeed,        // Drehzahl (PWM)
-    Pusher,            // schiebt den Topf vom Band auf die Station und zurück, oder die Dose aus dem Schrank
+    Pusher,            // schiebt den Topf vom Band auf die Station und zurück, oder Topf und Dose aus dem Schrank
     Brake,             // hält den Aufzug fest. Strom an = offen, damit er ohne Strom nicht fällt
     LoadSensor,        // Lichtschranke: Es steht etwas in der Kabine
     Tipper,            // kippt die Dose aus
@@ -45,6 +45,8 @@ public static class Wiring
             Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Brake, Signal.Pusher,
             Signal.LoadSensor, Signal.HomeSwitch
         ],
+        StationKind.PotStorage =>
+            [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.Pusher],
         StationKind.Doser => [Signal.MotorSpeed, Signal.ScaleClock, Signal.ScaleData],
         StationKind.Water => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor],
         StationKind.Hob => [Signal.Heater, Signal.TemperatureSensor],

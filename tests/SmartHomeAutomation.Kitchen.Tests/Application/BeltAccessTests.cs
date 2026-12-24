@@ -14,6 +14,7 @@ public class BeltAccessTests
     [InlineData(StationKind.Fridge, 0, 1.9, BeltAccessKind.Direct)]        // reicht vom Boden bis über das Band
     [InlineData(StationKind.Cupboard, 1.7, 0.6, BeltAccessKind.NeedsLift)]
     [InlineData(StationKind.Freezer, 0, 0.8, BeltAccessKind.NeedsLift)]    // zu niedrig
+    [InlineData(StationKind.PotStorage, 0, 0.86, BeltAccessKind.NeedsLift)]   // unter der Arbeitsplatte
     [InlineData(StationKind.Hob, 0.9, 0.04, BeltAccessKind.Direct)]        // auf Arbeitsplätze wird geschoben, da zählt nur die Nähe
     public void Height_DecidesWhetherAStorageNeedsALift(StationKind kind, double y, double height, BeltAccessKind expected) =>
         Assert.Equal(expected, BeltAccess.Find(kind, new Placement(0.5, y, -0.3, 0, 0.6, height, 0.4), Belt, []).Kind);

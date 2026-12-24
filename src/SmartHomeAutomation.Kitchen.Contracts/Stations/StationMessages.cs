@@ -39,7 +39,7 @@ public enum StationAction
     Dose,       // Amount in der Einheit der Station
     Heat,       // auf TargetTemperature bringen, dann Seconds lang halten, dann ausschalten
     Mix,        // Seconds lang rühren
-    TakePot,    // leeren Topf holen
+    TakePot,    // Topfschrank: leeren Topf herausgeben. Ohne Topfschrank steht er am Anfang des Bands bereit
     MovePot,    // Topf zu TargetStationId bringen
     Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen. Slot: welches Fach, IsFrozen: aus dem Gefrierfach
     EmptyBox,   // Band: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank oder Aufzug) bringen
@@ -84,7 +84,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 
 // CommandId: woran die Station gerade arbeitet. Null = frei. Daran merkt die Steuerung, wenn ein Gerät neu gestartet ist
 // und seinen Befehl vergessen hat.
-// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotY/PotZ und Box (wo Topf und Dose sind, meldet das Gerät, bei dem sie gerade sind),
+// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand, Topfschrank: Töpfe), PotX/PotY/PotZ und Box (wo Topf und Dose sind, meldet das Gerät, bei dem sie gerade sind),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 // Height (Aufzug): Boden der Kabine über dem Fußboden.
 // Rail (Schränke): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.

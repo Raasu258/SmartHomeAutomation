@@ -240,8 +240,9 @@ const SHAPES = {
     },
 
     Counter(group, w, h, d) {
-        const top = Math.min(0.04, h / 2);
-        group.add(box(w, h - top, d * 0.95, material(0xe4e0d8)));
+        const top = Math.min(0.04, h);
+        if (h > top)
+            group.add(box(w, h - top, d * 0.95, material(0xe4e0d8)));
         group.add(box(w, top, d, material(0x8a6b4f), 0, h - top));
     },
 
@@ -251,6 +252,23 @@ const SHAPES = {
         createStorage(group, w, h, d, { color: 0xcfd6db, inside: 0xf2f8fb, places: station.places, exit, find: () => true }),
     Freezer: (group, w, h, d, station, exit) =>
         createStorage(group, w, h, d, { color: 0xb8c9d6, inside: 0xd9ecf7, places: station.places, exit, find: () => true }),
+
+    // Die Töpfe gehen der Reihe nach weg, von Platz 1 an (siehe VirtualPotStorage).
+    PotStorage(group, w, h, d, { places }, exit) {
+        createCabinet(group, w, h, d, 0xe4e0d8, 0xf5efe2);
+        const hang = 0.19;
+        const show = createCarousel(group, w, h, d, { places, exit, side: 0.16, hang });
+        const pots = Array.from({ length: places }, () => {
+            const pot = createPot();
+            pot.add(box(0.012, hang - 0.11, 0.012, material(0x6b747c, STEEL), 0, 0.11));   // Haken zur Schiene
+            group.add(pot);
+            return pot;
+        });
+        return ({ state }, seconds) => show(state?.rail, seconds, (place, x, y) => {
+            pots[place - 1].visible = place > places - (state?.level ?? places);
+            pots[place - 1].position.set(x, y, 0);
+        });
+    },
 
     // Unten gefroren, oben gekühlt, jedes Abteil mit eigener Schiene
     FridgeFreezer(group, w, h, d, station, exit) {

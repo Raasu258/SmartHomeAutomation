@@ -236,6 +236,31 @@ public class KitchenPlannerTests
         Assert.Contains("'Aufzug' ist zu schwach", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState())));
     }
 
+    // Gibt es einen Topfschrank, kommt der Topf von dort, bei einem unter der Arbeitsplatte mit dem Aufzug.
+    [Fact]
+    public void PotStorage_SendsThePotThroughTheLift()
+    {
+        _recipe.ChangeMachineRecipe([Heat(80, 60)]);
+        var belt = Add("Band", StationKind.Transporter, placement: new Placement(0, 0.9, 0, 0, 2, 0.05, 0.2));
+        Add("Herd", StationKind.Hob);
+        var lift = Add("Aufzug", StationKind.Lift, placement: new Placement(-1.17, 0, 0, 0, 0.32, 2.3, 0.4));
+        var pots = Add("Topfschrank", StationKind.PotStorage, placement: new Placement(-0.6, 0, 0, 0, 0.8, 0.86, 0.6));
+
+        var plan = Plan();
+
+        Assert.Equal(
+            [
+                (pots.Id, StationAction.TakePot, null, null),
+                (lift.Id, StationAction.Carry, pots.Id, belt.Id),
+            ],
+            plan.OfType<UseStation>().Take(2).Select(s => (s.StationId, s.Command.Action, s.Command.FromStationId, s.Command.TargetStationId)));
+        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Level: 1)));
+        Assert.Contains("'Topfschrank' reicht nicht: 0 von 1", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Level: 0))));
+
+        lift.Change(lift.Name, lift.Placement, true, null, null, new MotorDrive(0.3, 0.2));   // für eine Dose genug, für einen Topf nicht
+        Assert.Contains("'Aufzug' ist zu schwach", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Level: 1))));
+    }
+
     [Theory]
     [InlineData(true, DosingKind.NotDosable)]   // eine ganze Zwiebel gehört nicht in den Topf
     [InlineData(false, DosingKind.Granular)]    // ohne Band bringt niemand die Dose

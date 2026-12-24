@@ -3,7 +3,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 namespace SmartHomeAutomation.Simulator.Model;
 
 // Die Schiene mit den Fächern in einem Schrank (siehe Carousel). Bleibt nach einer Störung dort stehen, wo sie war.
-internal sealed class Rail
+internal sealed class Rail(double spacing = Carousel.Spacing)
 {
     public double Position { get; private set; } = 1;
     public bool IsMoving { get; private set; }
@@ -15,7 +15,7 @@ internal sealed class Rail
     public bool MoveTo(int place, int places, TimeSpan time)
     {
         var distance = Carousel.Distance(Position, place, places);
-        var step = Carousel.PlacesPerSecond * time.TotalSeconds;
+        var step = Carousel.Speed / spacing * time.TotalSeconds;
         IsMoving = Math.Abs(distance) > step;
         if (!IsMoving)
         {

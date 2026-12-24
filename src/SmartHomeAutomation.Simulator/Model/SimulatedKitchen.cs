@@ -61,7 +61,9 @@ internal sealed class SimulatedKitchen
     // Fährt ein Mensch oder ein echtes Gerät den Topf, weiß der Simulator nicht, wo er ist, und glaubt der Steuerung.
     public bool KnowsPotPosition => _stations.Values.Any(s => s is VirtualTransporter);
 
-    public void TakeNewPot() => Pot = new Pot();
+    // Der alte Topf und eine liegen gebliebene Dose sind damit weg, wie wenn jemand die Küche aufgeräumt hätte.
+    public void TakeNewPot() => (Pot, PotAt, Box) = (new Pot(), null, null);
+
     public LayoutStation? FindInLayout(Guid id) => _layout.FirstOrDefault(s => s.Id == id);
 
     // Kommt alle paar Sekunden, meist unverändert. Vorhandene Geräte behalten deshalb ihren Zustand (Füllstand, Arbeit).
@@ -140,6 +142,7 @@ internal sealed class SimulatedKitchen
         StationKind.Mixer => new VirtualMixer(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),
         StationKind.Lift => new VirtualLift(layout, this),
+        StationKind.PotStorage => new VirtualPotStorage(layout, this),
         StationKind.Controller => new VirtualController(layout, this),
         StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer => new VirtualStorage(layout, this),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout.Kind, "Kein Gerät.")

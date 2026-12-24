@@ -68,7 +68,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 ## Erledigt (Dezember 2026)
 
 - ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
-  Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment,
+  Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment, Fächer auf Schienen, Aufzug, Topfschrank,
   virtuelle ESP32 mit Pins → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ HTTPS in nginx mit eigenem Zertifikat → [`https.md`](https.md).
 - ✅ Umstieg auf .NET 11.

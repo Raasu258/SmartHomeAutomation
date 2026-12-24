@@ -67,10 +67,9 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         {
             // Der neue Topf steht am Anfang des Bands bereit.
             Kitchen.TakeNewPot();
-            Kitchen.Box = null;
             (Kitchen.Pot.HolderId, Kitchen.Pot.Position) = (Layout.Id, OnBelt(Track.Start));
         }
-        if (command.Action is StationAction.TakePot or StationAction.MovePot)
+        if (command.Action == StationAction.MovePot)
             Kitchen.PotAt = null;
     }
 

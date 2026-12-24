@@ -127,7 +127,7 @@ internal sealed class StationService(
 
         var allowed = action switch
         {
-            StationAction.Refill => station.Kind == StationKind.Doser,
+            StationAction.Refill => station.Kind is StationKind.Doser or StationKind.PotStorage,
             StationAction.Reset => station.Kind.IsDevice(),
             StationAction.Break => station.IsSimulated,
             StationAction.CutWater or StationAction.Leak => station is { IsSimulated: true, Kind: StationKind.Water },

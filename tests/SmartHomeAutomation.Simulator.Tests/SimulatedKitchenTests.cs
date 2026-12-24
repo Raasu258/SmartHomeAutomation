@@ -301,6 +301,33 @@ public class SimulatedKitchenTests
         Assert.Contains("Aufzug steht", State(lift).Error);
     }
 
+    // Von unten statt von oben: Die Schiene bringt den nächsten Topf zur Luke, der Aufzug hebt ihn aufs Band.
+    [Fact]
+    public void PotStorage_GivesOutOnePotAfterTheOther_UntilItIsEmpty()
+    {
+        var lift = Device("Aufzug", StationKind.Lift, x: 3.2) with { Placement = new Placement(3.2, 0, 0.3, 0, 0.4, 2.8, 0.4) };
+        var pots = Device("Topfschrank", StationKind.PotStorage, x: 3.9) with { Placement = new Placement(3.9, 0, 0.3, 0, 0.8, 0.86, 0.6) };
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, lift, pots]));
+        Assert.Equal(6, State(pots).Level);
+
+        Do(pots, StationAction.TakePot);
+        Assert.Equal(0.61, State(pots).PotY);   // wartet an der Luke
+        Assert.True(Run(lift, Carry(pots, _transporter)).Result.Succeeded);
+        Assert.Equal(1.5, State(_transporter).PotY);
+        MovePotTo(_hob);
+        _kitchen.Pot.Add(500);
+
+        Do(pots, StationAction.TakePot);
+        Assert.Equal((4, 2), (State(pots).Level, State(pots).Rail));
+        Assert.Equal(0, _kitchen.Pot.Grams);   // ein neuer, sauberer Topf
+
+        for (var i = 0; i < 4; i++)
+            Do(pots, StationAction.TakePot);
+        Assert.Contains("kein sauberer Topf", Run(pots, StationCommand.New(StationAction.TakePot)).Result.Error);
+        _kitchen.Receive(pots.Id, StationCommand.New(StationAction.Refill));
+        Assert.Equal(6, State(pots).Level);
+    }
+
     [Fact]
     public void HighCupboard_WithoutALift_RefusesToFetch()
     {

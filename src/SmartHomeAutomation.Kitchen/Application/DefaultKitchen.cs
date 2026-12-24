@@ -9,10 +9,11 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //           u
 //   Spüle | f | Wasser  Salz  Öl  Herd  Rührer  Ausgabe | Kühl-Gefrier-Kombi
 //           z   ═══════════════ Band ═══════════════════
-//           u
+//           u [ Topfschrank, unter der Arbeitsplatte ]
 //           g
 //
-// Vier Steuerungen (ESP32) an der Wand. Drei würden gerade so reichen, dann wäre aber kein Pin mehr frei.
+// Vier Steuerungen (ESP32) an der Wand. Zusammen sind es 49 Leitungen, ein ESP32 hat 19 brauchbare Pins: Zwei reichen nicht,
+// drei schon. Mit vier bleibt an jeder etwas frei, und stürzt eine ab, steht nur ihre Gruppe.
 //
 // Dosierer lohnen sich für das, was fast jedes Rezept braucht. Alles andere kommt in Dosen aus den Schränken.
 internal static class DefaultKitchen
@@ -40,12 +41,15 @@ internal static class DefaultKitchen
             Storage("Kühlschrank", StationKind.FridgeFreezer, new Placement(1.22, 0, 0, 0, 0.6, 1.9, 0.65),
                 ("milk", 2000), ("cream", 1000), ("cheese", 500), ("frozen_peas", 1500)),
 
+            new Station("Topfschrank", StationKind.PotStorage, new Placement(-1.1, 0, 0, 0, 0.8, CounterHeight - 0.04, 0.6)),
+
             new Station("Spüle", StationKind.Sink, new Placement(-2.25, 0, 0, 0, 0.8, CounterHeight, 0.65)),
-            new Station("Arbeitsplatte", StationKind.Counter, new Placement(-0.3, 0, 0, 0, 2.4, CounterHeight, 0.65)),
+            new Station("Arbeitsplatte", StationKind.Counter, new Placement(0.1, 0, 0, 0, 1.6, CounterHeight, 0.65)),
+            new Station("Platte über dem Topfschrank", StationKind.Counter, new Placement(-1.1, CounterHeight - 0.04, 0, 0, 0.8, 0.04, 0.65)),
             new Station("Rückwand", StationKind.Wall, new Placement(-0.56, 0, -0.4, 0, 4.4, 2.5, 0.1)),
         ];
         stations.Add(Controller("ESP32 Band & Aufzug", -0.05, s => s.Kind.HasDrive()));
-        stations.Add(Controller("ESP32 Vorrat", 0.2, s => s.Kind == StationKind.Cupboard));
+        stations.Add(Controller("ESP32 Vorrat", 0.2, s => s.Kind is StationKind.Cupboard or StationKind.PotStorage));
         stations.Add(Controller("ESP32 Kühlen", 0.45, s => s.Kind == StationKind.FridgeFreezer));
         stations.Add(Controller("ESP32 Kochen", 0.7, s => s.Kind.Doses() || s.Kind is StationKind.Hob or StationKind.Mixer));
         return stations;

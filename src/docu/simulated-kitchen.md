@@ -50,9 +50,12 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 ## Wie die Zutaten in den Topf kommen
 
 ```
-              [ Vorratsschrank ]                      Dose: Schrank → Band → Topf → leer zurück
-Spüle ─Rohr─ Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Kühl-Gefrier-Kombi
-             ═══════════════ Band ═════════════════════════════
+        A  [ Vorratsschrank ]                       Dose: Schrank → Aufzug → Band → Topf → leer zurück
+        u
+Spüle   f  Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Kühl-Gefrier-Kombi
+        z  ═══════════════ Band ═════════════════════════════
+        u
+        g  [ Topfschrank ]                          Topf: Topfschrank → Aufzug → Band → Herd
 ```
 
 | Woher | Wofür | Was simuliert wird |
@@ -67,8 +70,35 @@ Spüle ─Rohr─ Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Kühl-Gefrier-Kombi
   die Dosen frei.
 - **Das Band kommt 0,6 m weit** (bis zur Mitte der Station, `BeltTrack.Reach`). Steht etwas zu weit weg, sagt die Küche das vor dem
   Start. So merkt man beim Planen, ob es auch in echt passen würde.
-  **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Eine Rutsche im
+  **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Ein kleines Band im
   Modell zeigt, welche Schränke verbunden sind.
+
+### Fächer auf Schienen
+
+In jedem Schrank hängen die Fächer an einer Schiene, die innen im Kreis läuft, wie bei einem Paternoster. Das gesuchte Fach fährt zur
+**Luke** (grün), und nur dort sitzen Greifer und Waage. Ein Greifer, der jedes Fach selbst erreicht, wäre viel aufwendiger.
+
+- Wie viele Fächer es gibt, folgt aus der Größe des Schranks (`Carousel.cs`). Jedes Produkt behält sein Fach (`StoredItem.Slot`).
+- Die Schiene nimmt immer den kürzeren Weg herum.
+- Der ESP32 weiß nach dem Einschalten nicht, wo sie steht. Er fährt einmal zum Endschalter und zählt ab da die Schritte des Motors.
+
+### Aufzug
+
+Was höher oder tiefer hängt als das Band, kommt nicht von selbst dorthin. Ein Aufzug **am Band und direkt neben dem Schrank** (höchstens
+10 cm Lücke) überbrückt das. Fehlt er, sagt die Küche es vor dem Start. "Neben den Aufzug" stellt den Schrank passend hin.
+
+- Ein Aufzug kann mehrere Schränke bedienen, in der Standardküche den Vorratsschrank oben und den Topfschrank unten.
+- Die Regel steht nur in `BeltAccess.cs`. Planer, Simulator und 3D-Ansicht fragen alle dort nach.
+- Bei Not-Aus bleibt die Ladung in der Kabine. "Wiederholen" fährt von dort weiter.
+
+> In echt braucht er eine **Bremse, die ohne Strom schließt**. Sonst fällt die Kabine, sobald der Motor ausgeht. Dazu Endschalter oben und
+> unten, die den Motor direkt abschalten, und eine Verkleidung, damit niemand hineingreift.
+
+### Töpfe
+
+Im **Topfschrank** hängen saubere Töpfe an einer Schiene, in der Standardküche sechs. Jedes Rezept nimmt sich einen neuen. "Auffüllen" unter
+"Kochen" heißt: Jemand hat gespült und alle zurückgehängt. Gehen sie mitten in einem Job aus, hält die Küche an, bis aufgefüllt ist.
+Ohne Topfschrank steht der Topf wie von selbst am Anfang des Bands.
 
 ### Motor und Gewicht
 
@@ -87,11 +117,14 @@ Beschleunigung = (Kraft − Reibung) / Masse, höchstens 0,2 m/s²
 | Großer Schrittmotor (NEMA 23) | 1,9 Nm | etwa 24 kg |
 | Getriebemotor | 5 Nm | etwa 65 kg |
 
+Der **Aufzug** hebt gegen die Schwerkraft, deshalb schafft derselbe Motor dort viel weniger: der Standardmotor (1 Nm) etwa 3,7 kg. Die Kabine
+selbst zählt kaum, ein Gegengewicht gleicht sie aus.
+
 Zum Gewicht zählen Topf (1 kg), Dose (150 g) und Inhalt. Reicht der Motor nicht, sagt die Küche das **vor** dem Start. Fährt
-trotzdem etwas zu Schweres los (von Hand Zugegebenes kennt der Planer nicht), bleibt das Band mit einer Störung stehen.
+trotzdem etwas zu Schweres los (von Hand Zugegebenes kennt der Planer nicht), bleibt der Motor mit einer Störung stehen.
 
 > Die Reibung ist geschätzt. In echt mit einer Federwaage messen, wie stark man am beladenen Band ziehen muss, und den Wert in
-> `BeltDrive.cs` eintragen. Planer und Simulator rechnen beide damit.
+> `MotorDrive.cs` eintragen. Planer und Simulator rechnen beide damit.
 
 ### Inhalt der Schränke
 
@@ -127,8 +160,9 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Die Standardküche braucht deshalb zwei Steuerungen: eine für Band und
-  Schränke, eine zum Kochen.
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 49
+  Leitungen: Zwei reichen also nicht, drei schon. Sie nimmt vier (Band & Aufzug, Vorrat, Kühlen, Kochen), dann bleibt an jeder etwas frei,
+  und stürzt eine ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
 - **"Störung auslösen" lässt die Steuerung abstürzen.** Alles an ihr verstummt, der Herd geht aus, und ein laufender Befehl ist
@@ -171,9 +205,12 @@ Befehle je Gerät:
 | Dosierer, Wasseranschluss | `Dose` | `amount` in der Einheit des Produkts |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
-| Schrank | `Fetch` | `productId`, `amount`, `unit`, `isFrozen` (welches Fach der Kombi). Füllt eine Dose und stellt sie aufs Band |
-| Band | `TakePot`, `MovePot` | `targetStationId`, dessen Position steht im `layout` |
-| Band | `EmptyBox` | `fromStationId` (Schrank), `targetStationId` (Topf). Eine Wiederholung macht dort weiter, wo die Dose steht |
+| Schrank | `Fetch` | `productId`, `amount`, `unit`, `slot` (Nummer des Fachs), `isFrozen` (Gefrierfach der Kombi). Füllt eine Dose und schiebt sie aufs Band oder zur Luke am Aufzug |
+| Topfschrank | `TakePot` | keine. Schiebt den nächsten Topf hinaus |
+| Aufzug | `Carry` | `fromStationId`, `targetStationId`. Eins davon ist das Band |
+| Band | `MovePot` | `targetStationId`, dessen Position steht im `layout` |
+| Band | `TakePot` | keine. Nur in einer Küche ohne Topfschrank |
+| Band | `EmptyBox` | `fromStationId` (Schrank oder Aufzug), `targetStationId` (Topf). Eine Wiederholung macht dort weiter, wo die Dose steht |
 | alle | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
 
 Regeln, die jedes Gerät einhalten muss:
@@ -182,6 +219,9 @@ Regeln, die jedes Gerät einhalten muss:
 2. **Dieselbe Befehls-`id` nur einmal ausführen.** MQTT darf eine Nachricht doppelt zustellen.
 3. **Erst `result`, dann den neuen `state` schicken.** Ein `state` ohne `commandId` heißt sonst "Befehl vergessen".
 4. **Beim Dosieren immer `dosed` melden**, auch bei einem Fehler.
+
+Wo Topf und Dose sind (`potX`, `potY`, `potZ`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug oder Band. Schränke melden
+außerdem `rail` (welches Fach an der Luke steht), der Aufzug `height`.
 
 `signals` im `state` ist freiwillig und nur zum Anzeigen: `{"signals":{"Heater":100,"TemperatureSensor":87.5}}`.
 
@@ -199,10 +239,10 @@ Regeln, die jedes Gerät einhalten muss:
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
 5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
-   `BeltMotor.cs` sein Antrieb.
+   `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `Rail.cs` die Schiene in den Schränken.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
-   `models.js` (Formen), `cookPanel.js`, `buildPanel.js`, `contentsEditor.js`,
-   `wiringEditor.js` (Bedienung), `links.js` (Rohre, Rutschen, Kabel).
+   `models.js` (Formen), `carousel.js` (Schienen), `cookPanel.js`, `buildPanel.js`, `contentsEditor.js`,
+   `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.
 
@@ -227,6 +267,8 @@ Regeln, die jedes Gerät einhalten muss:
 - Das Band ist eine gerade Strecke. Eine Küche über Eck bräuchte ein zweites und eine Übergabe dazwischen.
 - Der Simulator spielt das Verhalten eines ESP32 nach, nicht sein Programm. Eigene Firmware testet man damit von außen: Sie muss auf
   dieselben Nachrichten genauso antworten.
+- Volle Töpfe nimmt ein Mensch aus der Ausgabe. Dass jemand spült, simuliert die Küche nicht, nur das Zurückhängen ("Auffüllen").
+- Aufzug und Band warten aufeinander. In echt könnte der Aufzug schon die nächste Dose holen, während das Band noch fährt.
 - Dosen sind immer sauber und immer da, und es gibt keine Größe, ab der eine zu klein wäre.
 - Der Simulator weiß nicht, was jemand von Hand in den Topf gibt. Fast alles zählt für ihn als Wasser, verdampft wird nichts.
 - Füllstand im Dosierer, Inhalt der Schränke und Bestand im Lager sind verschiedene Zahlen. Auffüllen bucht nichts um.
