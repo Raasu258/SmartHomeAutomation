@@ -27,8 +27,7 @@ internal sealed class StationService(
     public async Task<KitchenLayout> GetLayoutAsync(CancellationToken ct = default)
     {
         var stations = (await LoadAsync(ct))
-            .Select(s => new LayoutStation(s.Id, s.Name, s.Kind, s.IsSimulated, s.Placement.X, s.Placement.Z,
-                s.Placement.Width, s.Placement.Rotation, s.Unit, s.Capacity, s.Drive,
+            .Select(s => new LayoutStation(s.Id, s.Name, s.Kind, s.IsSimulated, s.Placement, s.Unit, s.Capacity, s.Drive,
                 s.ControllerId, s.ControllerId is null ? null : s.Wires.ToDictionary(w => w.Signal, w => w.Pin)))
             .ToList();
         return new KitchenLayout(clock.Speed, stations);
@@ -170,7 +169,7 @@ internal sealed class StationService(
     {
         var stations = await db.Stations.AsNoTracking().WithParts().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
         var products = await catalog.GetByIdsAsync(stations.SelectMany(ProductsIn), ct);
-        var belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter)?.Placement.ToTrack();
+        var belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter) is { } transporter ? BeltTrack.Of(transporter.Placement) : null;
         var usedPins = stations.SelectMany(s => s.Wires).ToLookup(w => w.ControllerId, w => w.Pin);
         return stations.Select(s => ToDto(s, products, belt, usedPins)).ToList();
     }
@@ -188,7 +187,7 @@ internal sealed class StationService(
         var productName = station.ProductId is { } known ? RecipeMappings.NameOf(known, products) : null;
         var contents = station.Contents
             .Select(i => new StoredItemDto(
-                i.ProductId, RecipeMappings.NameOf(i.ProductId, products), products.GetValueOrDefault(i.ProductId)?.DefaultUnit, i.Amount, i.IsFrozen))
+                i.ProductId, RecipeMappings.NameOf(i.ProductId, products), products.GetValueOrDefault(i.ProductId)?.DefaultUnit, i.Amount, i.IsFrozen, i.Slot))
             .OrderBy(i => i.ProductName)
             .ToList();
         var wires = station.Wires
@@ -199,6 +198,7 @@ internal sealed class StationService(
         return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
             station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents,
             station.Kind.NeedsBelt() ? belt?.Reaches(station.Placement.X, station.Placement.Z) : null,
-            station.Drive, station.Drive?.MaxLoad(station.Placement.Width), station.ControllerId, wires);
+            station.Drive, station.Drive?.MaxLoad(station.Placement.Width), station.ControllerId, wires,
+            station.CountPlaces(isFrozen: false), station.Kind == StationKind.FridgeFreezer ? station.CountPlaces(isFrozen: true) : null);
     }
 }

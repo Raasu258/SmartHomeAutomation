@@ -22,7 +22,7 @@ internal sealed class SimulatedKitchen
     public Box? Box { get; set; }
 
     public BeltTrack? Belt => _layout.FirstOrDefault(s => s.Kind == StationKind.Transporter) is { } belt
-        ? new BeltTrack(belt.X, belt.Z, belt.Width, belt.Rotation)
+        ? BeltTrack.Of(belt.Placement)
         : null;
 
     // Fährt ein Mensch oder ein echtes Gerät den Topf, weiß der Simulator nicht, wo er ist, und glaubt der Steuerung.

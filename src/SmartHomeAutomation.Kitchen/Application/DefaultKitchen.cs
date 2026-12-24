@@ -9,7 +9,7 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //   Spüle | Wasser  Salz  Öl  Herd  Rührer  Ausgabe | Kühl-Gefrier-Kombi
 //           ═══════════════ Band ═══════════════════
 //
-// Zwei Steuerungen (ESP32) an der Wand: Einer allein hat zu wenige Ausgänge.
+// Vier Steuerungen (ESP32) an der Wand. Drei würden gerade so reichen, dann wäre aber kein Pin mehr frei.
 //
 // Dosierer lohnen sich für das, was fast jedes Rezept braucht. Alles andere kommt in Dosen aus den Schränken.
 internal static class DefaultKitchen
@@ -39,8 +39,10 @@ internal static class DefaultKitchen
             new Station("Arbeitsplatte", StationKind.Counter, new Placement(-0.3, 0, 0, 0, 2.4, CounterHeight, 0.65)),
             new Station("Rückwand", StationKind.Wall, new Placement(-0.35, 0, -0.4, 0, 4.2, 2.5, 0.1)),
         ];
-        stations.Add(Controller("ESP32 Band & Lager", 0.35, s => s.Kind == StationKind.Transporter || s.Kind.IsStorage()));
-        stations.Add(Controller("ESP32 Kochen", 0.65, s => s.Kind.Doses() || s.Kind is StationKind.Hob or StationKind.Mixer));
+        stations.Add(Controller("ESP32 Band", 0.2, s => s.Kind == StationKind.Transporter));
+        stations.Add(Controller("ESP32 Vorrat", 0.4, s => s.Kind == StationKind.Cupboard));
+        stations.Add(Controller("ESP32 Kühlen", 0.6, s => s.Kind == StationKind.FridgeFreezer));
+        stations.Add(Controller("ESP32 Kochen", 0.8, s => s.Kind.Doses() || s.Kind is StationKind.Hob or StationKind.Mixer));
         return stations;
 
         Station Controller(string name, double x, Func<Station, bool> isMine)

@@ -51,7 +51,7 @@ export class ContentsEditor {
         this.#rows.replaceChildren(...station.contents.length === 0
             ? [el('p', { className: 'muted' }, t('Noch leer.'))]
             : station.contents.map(item => el('div', { className: 'content' },
-                el('span', {}, item.isFrozen ? `❄ ${item.productName}` : item.productName),
+                el('span', {}, `${item.slot}. ${item.isFrozen ? '❄ ' : ''}${item.productName}`),
                 el('input', {
                     type: 'number', min: 0, step: 'any', value: item.amount, ariaLabel: item.productName,
                     onchange: e => { e.target.blur(); this.#change(item.productId, Number(e.target.value)); },

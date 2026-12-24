@@ -8,6 +8,7 @@ internal sealed class StoredItem
     public decimal Amount { get; internal set; }  // in der Einheit des Produkts
 
     public bool IsFrozen { get; internal set; }   // liegt im Gefrierfach
+    public int Slot { get; internal set; }        // Nummer des Fachs, ab 1. Kombi: jedes Abteil zählt für sich
 
     private StoredItem() { }  // für EF Core
 

@@ -41,7 +41,7 @@ public enum StationAction
     Mix,        // Seconds lang rühren
     TakePot,    // leeren Topf holen
     MovePot,    // Topf zu TargetStationId bringen
-    Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen. IsFrozen: aus dem Gefrierfach
+    Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen. Slot: welches Fach, IsFrozen: aus dem Gefrierfach
     EmptyBox,   // Band: die Dose von FromStationId in den Topf bei TargetStationId kippen, dann leer zurückbringen
 
     // Wirkt sofort, ohne StationResult.
@@ -68,13 +68,14 @@ public sealed record StationCommand(
     Guid? FromStationId = null,
     Guid? ProductId = null,
     MeasuringUnit? Unit = null,
-    bool? IsFrozen = null)
+    bool? IsFrozen = null,
+    int? Slot = null)
 {
     public static StationCommand New(
         StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null,
         Guid? targetStationId = null, int? power = null, Guid? fromStationId = null, Guid? productId = null, MeasuringUnit? unit = null,
-        bool? isFrozen = null) =>
-        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit, isFrozen);
+        bool? isFrozen = null, int? slot = null) =>
+        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit, isFrozen, slot);
 }
 
 // Dosed: Wie viel beim Dosieren wirklich im Topf gelandet ist, auch wenn es schiefging. Nur dann darf man wiederholen.
@@ -84,6 +85,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // und seinen Befehl vergessen hat.
 // Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotZ und Box (Band: wo Topf und Dose gerade sind),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
+// Rail (Schränke): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(
     Guid? CommandId = null,
@@ -97,19 +99,21 @@ public sealed record StationState(
     double? Flow = null,
     BoxState? Box = null,
     MotorState? Motor = null,
-    IReadOnlyDictionary<Signal, double>? Signals = null);
+    IReadOnlyDictionary<Signal, double>? Signals = null,
+    double? Rail = null,
+    double? FreezerRail = null);
 
 public sealed record BoxState(double X, double Z, bool IsFull, bool IsTipping);
 
 // Antrieb des Bands. Speed in m/s, Effort: wie viel Prozent seiner Kraft der Motor gerade braucht.
 public sealed record MotorState(double Speed, double LoadKg, double Effort);
 
-// Width, Rotation und Drive braucht das Band für Weg und Antrieb (BeltTrack, BeltDrive).
+// Aus Placement und Drive rechnen die Geräte ihre Wege und wie schnell es geht (BeltTrack, BeltDrive, Carousel).
 // ControllerId und Pins: an welcher Steuerung das Gerät hängt. Ein ESP32 sucht sich hier heraus, was an ihm angeschlossen ist.
 // Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
 public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);
 
 public sealed record LayoutStation(
-    Guid Id, string Name, StationKind Kind, bool IsSimulated, double X, double Z, double Width, int Rotation,
+    Guid Id, string Name, StationKind Kind, bool IsSimulated, Placement Placement,
     MeasuringUnit? Unit, decimal? Capacity, BeltDrive? Drive = null,
     Guid? ControllerId = null, IReadOnlyDictionary<Signal, int>? Pins = null);

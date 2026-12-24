@@ -10,6 +10,8 @@ const SIGNALS = {
     MotorStep:         { label: t('Motor: Schritte'), unit: 'Hz' },
     MotorDirection:    { label: t('Motor: Richtung') },
     MotorEnable:       { label: t('Motor: Freigabe') },
+    HomeSwitch:        { label: t('Endschalter Fach 1') },
+    FreezerMotorStep:  { label: t('Gefrierfach: Schritte'), unit: 'Hz' },
     MotorSpeed:        { label: t('Motor: Drehzahl'), unit: '%' },
     Pusher:            { label: t('Schieber') },
     Tipper:            { label: t('Kipper') },

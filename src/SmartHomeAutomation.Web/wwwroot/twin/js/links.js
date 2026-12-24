@@ -176,7 +176,7 @@ function routeToDevice(controller, device, lane) {
 }
 
 // Dieselbe Rechnung wie BeltTrack.ClosestTo auf dem Server.
-function closestOnBelt(belt, { x, z }) {
+export function closestOnBelt(belt, { x, z }) {
     const angle = THREE.MathUtils.degToRad(belt.rotation);
     const [ax, az] = [Math.cos(angle), -Math.sin(angle)];
     const along = THREE.MathUtils.clamp((x - belt.x) * ax + (z - belt.z) * az, -belt.width / 2, belt.width / 2);

@@ -219,6 +219,36 @@ public class SimulatedKitchenTests
         Assert.InRange(duration.TotalSeconds, 15, 19);   // zweimal 1 m mit Anfahren und Bremsen, dazu 4 s kippen
     }
 
+    // Die Schiene läuft im Kreis. Vom ersten zum letzten Fach ist es deshalb nur ein Schritt zurück.
+    [Fact]
+    public void Rail_BringsTheCompartment_TheShortWayRound()
+    {
+        var places = Carousel.PlacesIn(StationKind.Freezer, _freezer.Placement.Width, _freezer.Placement.Height)!.Value;
+
+        var opposite = FetchFrom(1 + places / 2);
+        Assert.Equal(1 + places / 2, State(_freezer).Rail);
+        FetchFrom(1);
+        var neighbour = FetchFrom(places);
+
+        Assert.Equal(places, State(_freezer).Rail);
+        Assert.True(neighbour < opposite, $"{neighbour} < {opposite}");
+
+        TimeSpan FetchFrom(int slot)
+        {
+            var (result, duration) = Run(_freezer, StationCommand.New(
+                StationAction.Fetch, amount: 20, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: slot));
+            Assert.True(result.Succeeded, result.Error);
+            return duration;
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 3, 10, 2)]
+    [InlineData(1, 10, 10, -1)]
+    [InlineData(9.5, 1, 10, 1.5)]
+    public void Carousel_KnowsTheShortestWay(double position, int place, int places, double expected) =>
+        Assert.Equal(expected, Carousel.Distance(position, place, places), 6);
+
     // Not-Aus oder Störung unterwegs: Die Wiederholung macht dort weiter und kippt nichts doppelt hinein.
     [Fact]
     public void StoppedBox_ContinuesWhereItWas()
@@ -403,7 +433,7 @@ public class SimulatedKitchenTests
     }
 
     private void FetchPeas(decimal grams) => Assert.True(Run(_freezer,
-        StationCommand.New(StationAction.Fetch, amount: grams, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, isFrozen: true)).Result.Succeeded);
+        StationCommand.New(StationAction.Fetch, amount: grams, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, isFrozen: true, slot: 2)).Result.Succeeded);
 
     private StationCommand EmptyBox() =>
         StationCommand.New(StationAction.EmptyBox, targetStationId: _hob.Id, fromStationId: _freezer.Id);
@@ -411,7 +441,7 @@ public class SimulatedKitchenTests
 
     private static LayoutStation Device(
         string name, StationKind kind, double x, MeasuringUnit? unit = null, decimal? capacity = null, double z = 0, double width = 0.4) =>
-        new(Guid.NewGuid(), name, kind, IsSimulated: true, x, z, width, Rotation: 0, unit, capacity);
+        new(Guid.NewGuid(), name, kind, IsSimulated: true, new Placement(x, 0.9, z, 0, width, 0.6, 0.4), unit, capacity);
 
     private StationState State(LayoutStation station) => _kitchen.GetStates()[station.Id];
 

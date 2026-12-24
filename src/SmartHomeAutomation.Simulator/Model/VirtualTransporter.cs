@@ -10,7 +10,6 @@ namespace SmartHomeAutomation.Simulator.Model;
 // Wo etwas steht, bleibt bei Not-Aus und Störung gemerkt. Eine Wiederholung macht deshalb dort weiter, wo es stehen blieb.
 internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
-    private const double StepsPerTurn = 200;                                      // üblicher Schrittmotor, 1,8° pro Schritt
     private const double PusherSpeed = 0.2;                                       // m/s, eigener kleiner Antrieb
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(50);        // so fein rechnet der Motor
     private static readonly TimeSpan TippingTime = TimeSpan.FromSeconds(4);
@@ -25,7 +24,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
     private BeltDrive Drive => Layout.Drive ?? BeltDrive.Default;
     private double PotKg => (Weight.Pot + Kitchen.Pot.Grams) / 1000;
-    private BeltTrack Track => new(Layout.X, Layout.Z, Layout.Width, Layout.Rotation);
+    private BeltTrack Track => BeltTrack.Of(Layout.Placement);
 
     public override StationState GetState() => base.GetState() with
     {
@@ -39,7 +38,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
     protected override double Read(Signal signal) => signal switch
     {
-        Signal.MotorStep => _motor.Speed / (2 * Math.PI * BeltDrive.RollerRadius) * StepsPerTurn,
+        Signal.MotorStep => StepperMotor.StepsPerSecond(_motor.Speed),
         Signal.MotorDirection => _isForward ? 1 : 0,
         Signal.MotorEnable => _motor.Speed > 0 ? 1 : 0,
         Signal.Pusher => _isPushing ? 1 : 0,
@@ -98,8 +97,8 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
     private void MovePot(LayoutStation target, TimeSpan time)
     {
-        _pot = Move(_pot!.Value, (target.X, target.Z), PotKg, time);
-        if (_pot != (target.X, target.Z))
+        _pot = Move(_pot!.Value, (target.Placement.X, target.Placement.Z), PotKg, time);
+        if (_pot != (target.Placement.X, target.Placement.Z))
             return;
         Kitchen.PotAt = target.Id;
         Finish();
@@ -109,7 +108,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
     {
         var isFull = box.Grams > 0;
         var goal = isFull ? target : Kitchen.FindInLayout(box.StorageId) ?? target;   // Schrank weg: Dose bleibt beim Topf
-        var stop = Track.ClosestTo(goal.X, goal.Z);
+        var stop = Track.ClosestTo(goal.Placement.X, goal.Placement.Z);
         box.Position = Move(box.Position, stop, (Weight.Box + box.Grams) / 1000, time);
         if (box.Position != stop)
             return;
@@ -148,13 +147,13 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
             _isPushing = false;
             _isForward = Distance(Track.Start, exit) > Distance(Track.Start, from);
-            if (BeltMotor.IsOverloaded(Drive, loadKg, Layout.Width))
+            if (BeltMotor.IsOverloaded(Drive, loadKg, Layout.Placement.Width))
             {
                 _motor.Stop();
                 BreakDown(Mark("Der Motor schafft das Gewicht nicht, das Band steht."));
                 return from;
             }
-            from = Towards(from, exit, _motor.Move(Drive, loadKg, Layout.Width, Distance(from, exit), seconds));
+            from = Towards(from, exit, _motor.Move(Drive, loadKg, Layout.Placement.Width, Distance(from, exit), seconds));
         }
         return from;
     }

@@ -1,5 +1,6 @@
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Tests.Domain;
 
@@ -87,6 +88,26 @@ public class StationTests
         storage.Store(peas, 400);   // nur die Menge ändert sich
 
         Assert.Equal((expected, 400), (storage.IsFrozen(peas), storage.AmountOf(peas)));
+    }
+
+    // Das Fach bleibt, auch wenn sich die Menge ändert oder daneben etwas wegkommt.
+    [Fact]
+    public void EveryProduct_KeepsItsCompartment_UntilTheStorageIsFull()
+    {
+        var cupboard = new Station("Schrank", StationKind.Cupboard, Somewhere with { Width = 0.4, Height = 0.4 });
+        var places = cupboard.CountPlaces(isFrozen: false)!.Value;
+        var products = Enumerable.Range(0, places).Select(_ => Guid.NewGuid()).ToList();
+        foreach (var product in products)
+            cupboard.Store(product, 100);
+
+        Assert.Equal(Enumerable.Range(1, places), products.Select(p => cupboard.SlotOf(p)!.Value));
+        Assert.Throws<ConflictException>(() => cupboard.Store(Guid.NewGuid(), 100));
+
+        cupboard.Store(products[1], 0);
+        cupboard.Store(products[2], 50);
+        var newcomer = Guid.NewGuid();
+        cupboard.Store(newcomer, 100);
+        Assert.Equal((3, 2), (cupboard.SlotOf(products[2]), cupboard.SlotOf(newcomer)));
     }
 
     [Fact]

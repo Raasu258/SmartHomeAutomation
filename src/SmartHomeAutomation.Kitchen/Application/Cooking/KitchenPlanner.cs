@@ -81,7 +81,7 @@ internal static class KitchenPlanner
         if (belt.Kind != StationKind.Transporter)
             return [];
         var targets = work.SelectMany(s => new[] { s.Command.TargetStationId, s.Command.FromStationId }).ToHashSet();
-        var track = belt.Placement.ToTrack();
+        var track = BeltTrack.Of(belt.Placement);
         return stations
             .Where(s => targets.Contains(s.Id) && !track.Reaches(s.Placement.X, s.Placement.Z))
             .Select(s => T($"'{belt.Name}' kommt nicht bis '{s.Name}'. Höchstens {BeltTrack.Reach} m neben das Band stellen."));
@@ -276,7 +276,7 @@ internal static class KitchenPlanner
             }
             Use(storage, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
                 StationCommand.New(StationAction.Fetch, amount: amount, productId: product.Id, unit: product.DefaultUnit,
-                    isFrozen: storage.IsFrozen(product.Id)));
+                    isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)));
             Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
                 StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: storage.Id));
             return true;

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { createModel, createPot, createBox, createLabel } from './models.js';
-import { Links } from './links.js';
+import { Links, closestOnBelt } from './links.js';
 import { KINDS, describeState, isStorage } from './kinds.js';
 
 const SNAP = 0.05;          // Raster beim Verschieben, Meter
@@ -83,10 +83,11 @@ export class KitchenScene {
             // Neu bauen nur, wenn sich die Form ändert. Verschieben und Zustand gehen ohne.
             const { station } = entry;
             const { width, height, depth } = station.placement;
-            const key = [station.kind, width, height, depth, station.unit, station.capacity].join('|');
+            const exit = isStorage(station.kind) ? findExit(station, live.stations.map(s => s.station)) : undefined;
+            const key = [station.kind, width, height, depth, station.unit, station.capacity, station.places, station.freezerPlaces, JSON.stringify(exit)].join('|');
             if (this.#items.get(station.id)?.key !== key) {
                 this.#remove(station.id);
-                this.#add(entry, key);
+                this.#add(entry, key, exit);
             }
             const item = this.#items.get(station.id);
             item.live = entry;
@@ -132,8 +133,8 @@ export class KitchenScene {
         return { x: snap(this.#controls.target.x), z: snap(this.#controls.target.z) };
     }
 
-    #add(live, key) {
-        const { group, update } = createModel(live.station);
+    #add(live, key, exit) {
+        const { group, update } = createModel(live.station, exit);
         const label = createLabel();
         const potHeight = ['Hob', 'Serving'].includes(live.station.kind) ? 0.17 : 0;   // sonst verdeckt es den Topf
         label.sprite.position.y = live.station.placement.height + potHeight + 0.12;
@@ -330,6 +331,17 @@ export class KitchenScene {
         this.#drag = null;
         this.#controls.enabled = true;
     }
+}
+
+// Wo es aus einem Schrank zum Band hinausgeht, aus Sicht des Schranks.
+function findExit({ placement }, stations) {
+    const belt = stations.find(s => s.kind === 'Transporter')?.placement;
+    if (!belt)
+        return { x: 0, y: 0 };
+    const target = closestOnBelt(belt, placement);
+    const angle = THREE.MathUtils.degToRad(placement.rotation);
+    const x = (target.x - placement.x) * Math.cos(angle) - (target.z - placement.z) * Math.sin(angle);
+    return { x: Number(x.toFixed(2)), y: belt.y + belt.height - placement.y };
 }
 
 const beltSurface = belt => belt.placement.y + belt.placement.height;

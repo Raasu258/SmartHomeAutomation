@@ -97,15 +97,36 @@ internal sealed class Station
             _contents.RemoveAll(i => i.ProductId == productId);
             return;
         }
-        if (item is null)
-            _contents.Add(item = new StoredItem(Id, productId));
-        item.Amount = amount;
-        item.IsFrozen = Kind switch
+        var frozen = Kind switch
         {
             StationKind.Freezer => true,
-            StationKind.FridgeFreezer => isFrozen ?? item.IsFrozen,
+            StationKind.FridgeFreezer => isFrozen ?? item?.IsFrozen ?? false,
             _ => false
         };
+        // Wer schon ein Fach hat, behält es. Sonst müsste man in echt umräumen.
+        var slot = item is not null && item.IsFrozen == frozen ? item.Slot : FindFreeSlot(frozen);
+
+        if (item is null)
+            _contents.Add(item = new StoredItem(Id, productId));
+        (item.Amount, item.IsFrozen, item.Slot) = (amount, frozen, slot);
+    }
+
+    public int? SlotOf(Guid productId) => _contents.FirstOrDefault(i => i.ProductId == productId)?.Slot;
+
+    // So viele Fächer hat die Schiene. Wurde der Schrank nachträglich verkleinert, zählt das höchste belegte.
+    public int? CountPlaces(bool isFrozen)
+    {
+        if (Carousel.PlacesIn(Kind, Placement.Width, Placement.Height, isFrozen) is not { } places)
+            return null;
+        var isCombination = Kind == StationKind.FridgeFreezer;
+        return _contents.Where(i => !isCombination || i.IsFrozen == isFrozen).Select(i => i.Slot).Append(places).Max();
+    }
+
+    private int FindFreeSlot(bool isFrozen)
+    {
+        var used = _contents.Where(i => i.IsFrozen == isFrozen).Select(i => i.Slot).ToHashSet();
+        var slot = Enumerable.Range(1, CountPlaces(isFrozen)!.Value).FirstOrDefault(s => !used.Contains(s));
+        return slot > 0 ? slot : throw new ConflictException(T($"In '{Name}' ist kein Fach mehr frei."));
     }
 
     // usedPins: was an dieser Steuerung schon belegt ist. Ab jetzt gilt für das Gerät auch, ob die Steuerung echt ist.

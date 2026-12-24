@@ -5,6 +5,7 @@ namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 // ProductId und Unit gibt es nur bei Dosierer und Wasseranschluss, Capacity nur beim Dosierer,
 // Contents nur bei Schränken (StationKinds.IsStorage).
 // Drive und MaxLoadKg (was der Motor höchstens bewegt) gibt es nur beim Band.
+// Places: wie viele Fächer die Schiene im Schrank hat, FreezerPlaces im Gefrierfach der Kombi.
 // ControllerId null = nicht angeschlossen, das Gerät hat dann seine eigene Steuerung.
 // IsAtBelt: Kommt das Band hierher? null = es gibt keins, oder die Station braucht keins.
 // IsSimulated: Den Zustand spielt der Simulator vor. Aus, sobald ein echtes Gerät dahintersteckt.
@@ -23,4 +24,6 @@ public sealed record StationDto(
     BeltDrive? Drive,
     double? MaxLoadKg,
     Guid? ControllerId,
-    IReadOnlyList<WireDto> Wires);
+    IReadOnlyList<WireDto> Wires,
+    int? Places,
+    int? FreezerPlaces);

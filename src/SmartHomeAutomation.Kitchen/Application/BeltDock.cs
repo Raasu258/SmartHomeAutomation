@@ -38,15 +38,13 @@ internal static class BeltDock
         for (var x = -last; x <= last; x += Step)
             places.Add((x, beside));
 
-        var track = belt.ToTrack();
+        var track = BeltTrack.Of(belt);
         return places
             .OrderBy(p => Math.Pow(p.Along - along, 2) + Math.Pow(p.Side - side, 2))
             .Where(p => !obstacles.Any(new Footprint(p.Along, p.Side, station.Width, station.Depth, station.Y, station.Y + station.Height).Overlaps))
             .Select(p => ToRoom(p.Along, p.Side, station, belt, turned: direction > 0))
             .FirstOrDefault(p => track.Reaches(p.X, p.Z));
     }
-
-    public static BeltTrack ToTrack(this Placement belt) => new(belt.X, belt.Z, belt.Width, belt.Rotation);
 
     private static Footprint ToFootprint(Placement other, Placement belt)
     {

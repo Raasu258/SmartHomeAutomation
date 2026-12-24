@@ -7,8 +7,10 @@ public enum Signal
     MotorDirection,
     MotorEnable,       // Motor bestromt
     MotorSpeed,        // Drehzahl (PWM)
-    Pusher,            // schiebt den Topf vom Band auf die Station und zurück
+    Pusher,            // schiebt den Topf vom Band auf die Station und zurück, oder die Dose aus dem Schrank
     Tipper,            // kippt die Dose aus
+    HomeSwitch,        // Schalter an der Schiene: Fach 1 ist an der Luke. Danach zählt der ESP32 nur noch Schritte
+    FreezerMotorStep,  // zweite Schiene der Kombi. Richtung und Freigabe teilt sie sich mit der ersten
     EndStop,           // Schalter: Topf steht an der Station
     Gripper,           // füllt im Schrank die Dose
     ScaleClock,        // Waage mit HX711 braucht zwei Leitungen
@@ -26,6 +28,12 @@ public enum PinMode { Input, Output, Analog }
 // Welches Gerät welche Leitungen braucht. Neues Gerät = eine Zeile in SignalsOf.
 public static class Wiring
 {
+    private static readonly Signal[] Storage =
+    [
+        Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch,
+        Signal.Gripper, Signal.ScaleClock, Signal.ScaleData, Signal.Pusher
+    ];
+
     public static IReadOnlyList<Signal> SignalsOf(StationKind kind) => kind switch
     {
         StationKind.Transporter =>
@@ -34,17 +42,16 @@ public static class Wiring
         StationKind.Water => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor],
         StationKind.Hob => [Signal.Heater, Signal.TemperatureSensor],
         StationKind.Mixer => [Signal.MotorSpeed],
-        StationKind.Cupboard => [Signal.Gripper, Signal.ScaleClock, Signal.ScaleData],
-        StationKind.Fridge => [Signal.Gripper, Signal.ScaleClock, Signal.ScaleData, Signal.TemperatureSensor],
-        StationKind.Freezer => [Signal.Gripper, Signal.ScaleClock, Signal.ScaleData, Signal.FreezerSensor],
-        StationKind.FridgeFreezer =>
-            [Signal.Gripper, Signal.ScaleClock, Signal.ScaleData, Signal.TemperatureSensor, Signal.FreezerSensor],
+        StationKind.Cupboard => Storage,
+        StationKind.Fridge => [.. Storage, Signal.TemperatureSensor],
+        StationKind.Freezer => [.. Storage, Signal.FreezerSensor],
+        StationKind.FridgeFreezer => [.. Storage, Signal.FreezerMotorStep, Signal.TemperatureSensor, Signal.FreezerSensor],
         _ => []
     };
 
     public static PinMode ModeOf(Signal signal) => signal switch
     {
-        Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
+        Signal.HomeSwitch or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
         Signal.PressureSensor or Signal.TemperatureSensor or Signal.FreezerSensor => PinMode.Analog,
         _ => PinMode.Output
     };

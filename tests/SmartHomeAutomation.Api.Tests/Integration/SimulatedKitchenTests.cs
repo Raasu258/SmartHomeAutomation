@@ -252,7 +252,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
     {
         var job = await PrepareDefaultKitchenAsync(r => r.Name == "Couscous mit Erbsen");
         var stations = (await GetLiveAsync()).Stations;
-        var controller = stations.Single(s => s.Station.Name == "ESP32 Band & Lager").Station;
+        var controller = stations.Single(s => s.Station.Name == "ESP32 Band").Station;
         var belt = stations.Single(s => s.Station.Kind == StationKind.Transporter);
         Assert.Equal(controller.Id, belt.Station.ControllerId);
         Assert.Equal(belt.Station.Wires.Select(w => w.Signal).Order(), belt.State!.Signals!.Keys.Order());
@@ -261,7 +261,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.Single(s => s.Station.Id == belt.Station.Id).State is null);
 
         var problems = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.Problems;
-        Assert.Contains("'Band' meldet sich nicht. Läuft die Steuerung 'ESP32 Band & Lager'?", problems);
+        Assert.Contains("'Band' meldet sich nicht. Läuft die Steuerung 'ESP32 Band'?", problems);
 
         await SendAsync(HttpMethod.Post, $"{Stations}/{controller.Id}/reset", null);
         await WaitUntilAsync(async () =>

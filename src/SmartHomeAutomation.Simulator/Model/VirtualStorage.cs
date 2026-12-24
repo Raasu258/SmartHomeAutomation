@@ -1,52 +1,86 @@
-using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Schrank, Kühlschrank, Gefrierschrank oder Kombi: füllt die gewünschte Menge in eine Dose und stellt sie aufs Band.
-// Wie viel noch da ist, weiß die Steuerung (Station.Contents), hier zählt nur, wie kalt es ist und wie lange es dauert.
+// Schrank, Kühlschrank, Gefrierschrank oder Kombi:
+//
+//   Fach zur Luke fahren → Menge in eine Dose füllen → Dose hinausschieben
+//
+// Wie viel noch da ist und in welchem Fach, weiß die Steuerung (Station.Contents). Hier zählt, wie kalt es ist und wie
+// lange es dauert.
 internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
     private const double GramsPerSecond = 20;
-    private const double SecondsToFind = 5;   // Greifer fährt zum richtigen Fach
+    private static readonly TimeSpan PushingTime = TimeSpan.FromSeconds(2);
 
-    private TimeSpan _worked;
+    private readonly Rail _rail = new();
+    private readonly Rail _freezerRail = new();   // nur Kombi: zwei Fächer, zwei Schienen
+    private double _filled;                       // Gramm
+    private TimeSpan _pushed;
 
     protected override bool NeedsPot => false;
 
-    private double? Fridge => Layout.Kind is StationKind.Fridge or StationKind.FridgeFreezer ? 5 : null;
-    private double? Freezer => Layout.Kind is StationKind.Freezer or StationKind.FridgeFreezer ? -18 : null;
+    private bool IsCombination => Layout.Kind == StationKind.FridgeFreezer;
+    private double? Fridge => Layout.Kind == StationKind.Fridge || IsCombination ? 5 : null;
+    private double? Freezer => Layout.Kind == StationKind.Freezer || IsCombination ? -18 : null;
 
-    public override StationState GetState() => base.GetState() with { Temperature = Fridge, FreezerTemperature = Freezer };
+    public override StationState GetState() => base.GetState() with
+    {
+        Temperature = Fridge,
+        FreezerTemperature = Freezer,
+        Rail = Math.Round(_rail.Position, 2),
+        FreezerRail = IsCombination ? Math.Round(_freezerRail.Position, 2) : null
+    };
 
     protected override bool CanDo(StationCommand command) =>
-        command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null };
+        command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null, Slot: > 0 };
 
-    protected override void Start(StationCommand command) => _worked = TimeSpan.Zero;
+    protected override void Start(StationCommand command) => (_filled, _pushed) = (0, TimeSpan.Zero);
 
     protected override void Work(StationCommand command, TimeSpan time)
     {
-        var grams = GramsOf(command);
-        _worked += time;
-        if (_worked.TotalSeconds < SecondsToFind + grams / GramsPerSecond)
+        var isFrozen = command.IsFrozen == true;
+        var places = Carousel.PlacesIn(Layout.Kind, Layout.Placement.Width, Layout.Placement.Height, isFrozen)!.Value;
+        if (!RailFor(isFrozen).MoveTo(command.Slot!.Value, Math.Max(places, command.Slot.Value), time))
             return;
 
-        var temperature = command.IsFrozen == true ? Freezer : Fridge;
-        var position = Kitchen.Belt?.ClosestTo(Layout.X, Layout.Z) ?? (Layout.X, Layout.Z);
-        Kitchen.Box = new Box(Layout.Id, grams, temperature ?? Pot.RoomTemperature, position);
+        var grams = (double)command.Amount!.Value * Weight.GramsPer(command.Unit);
+        if (_filled < grams)
+        {
+            _filled = Math.Min(grams, _filled + GramsPerSecond * time.TotalSeconds);
+            return;
+        }
+
+        _pushed += time;
+        if (_pushed < PushingTime)
+            return;
+        var position = Kitchen.Belt?.ClosestTo(Layout.Placement.X, Layout.Placement.Z) ?? (Layout.Placement.X, Layout.Placement.Z);
+        Kitchen.Box = new Box(Layout.Id, grams, (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature, position);
         Finish();
+    }
+
+    protected override void Idle(TimeSpan time)
+    {
+        _rail.Stop();
+        _freezerRail.Stop();
     }
 
     protected override double Read(Signal signal) => signal switch
     {
-        Signal.Gripper or Signal.ScaleClock => IsWorking ? 1 : 0,
-        Signal.ScaleData => Current is { } command
-            ? Math.Clamp((_worked.TotalSeconds - SecondsToFind) * GramsPerSecond, 0, GramsOf(command))
-            : 0,
+        Signal.MotorStep => _rail.IsMoving ? StepsPerSecond : 0,
+        Signal.FreezerMotorStep => _freezerRail.IsMoving ? StepsPerSecond : 0,
+        Signal.MotorDirection => (_rail.IsMoving ? _rail : _freezerRail).IsForward ? 1 : 0,
+        Signal.MotorEnable => _rail.IsMoving || _freezerRail.IsMoving ? 1 : 0,
+        Signal.HomeSwitch => (int)Math.Round(_rail.Position) == 1 ? 1 : 0,
+        Signal.Gripper or Signal.ScaleClock => IsWorking && _filled > 0 && _pushed == TimeSpan.Zero ? 1 : 0,
+        Signal.ScaleData => IsWorking ? _filled : 0,
+        Signal.Pusher => IsWorking && _pushed > TimeSpan.Zero ? 1 : 0,
         Signal.TemperatureSensor => Fridge ?? 0,
         Signal.FreezerSensor => Freezer ?? 0,
         _ => 0
     };
 
-    private static double GramsOf(StationCommand command) => (double)command.Amount!.Value * Weight.GramsPer(command.Unit);
+    private static double StepsPerSecond => StepperMotor.StepsPerSecond(Carousel.Speed);
+
+    private Rail RailFor(bool isFrozen) => IsCombination && isFrozen ? _freezerRail : _rail;
 }
