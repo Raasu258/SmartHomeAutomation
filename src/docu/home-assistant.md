@@ -29,7 +29,8 @@ die Einkaufsliste selbst öffnet man im Browser (`/shopping`).
 | `sensor.smarthome_geplanter_job` | Zeitpunkt des nächsten Jobs | `text` (Name) |
 | `sensor.smarthome_kochen` | `aus`, `kocht`, `wartet`, `Störung` | `job`, `text` (was zu tun ist) |
 
-`text` ist fertig formatiert, eine Zeile pro Eintrag, und passt direkt in eine Benachrichtigung.
+`text` ist fertig formatiert, eine Zeile pro Eintrag, und passt direkt in eine Benachrichtigung. Mit `APP_LANGUAGE=en` in `.env`
+ist er englisch. Namen und Werte der Sensoren bleiben deutsch, sonst würden bestehende Automationen nicht mehr passen.
 
 Erscheint nichts: `podman compose logs api | grep MQTT` zeigt, ob die Verbindung steht.
 

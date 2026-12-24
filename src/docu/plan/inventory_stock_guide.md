@@ -4,8 +4,9 @@ Stand: 2026-12-24. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barc
 
 ## Entscheidungen (fest)
 
-- **Produkt = allgemein** („Passierte Tomaten“). Barcodes sind konkrete Artikel und hängen als `ProductBarcode`
-  (Code, Packungsgröße, Marke) am Produkt. `Product.Barcode` ist entfallen.
+- **Produkt = allgemein** („Passierte Tomaten“). Eine konkrete Packung ist eine `ProductVariant` (Name, Packungsgröße, Marke).
+  An ihr hängen die Barcodes (`ProductBarcode`) und die Texte vom Kassenzettel (`ProductReceiptAlias`).
+  Bestand, Rezepte und Mindestbestand gehören zum Produkt, nicht zur Variante.
 - **Bestand immer in der `DefaultUnit` des Produkts.** g↔kg und ml↔l werden bei der Eingabe umgerechnet,
   alles andere wird abgelehnt.
 - **Verbrauchen, Entsorgen, Korrigieren sind getrennte Operationen**, auch wenn am Ende immer die Menge sinkt.
@@ -17,7 +18,7 @@ Stand: 2026-12-24. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barc
 - **Einheiten umrechnen** (`MeasuringUnitConversion` in Inventory.Contracts): Masse g/kg, Volumen ml/l/TL (5 ml)/EL (15 ml),
   Stück für sich. „Prise“ ist eine Schätzung und passt zu jedem Produkt, wird aber nie umgerechnet.
   Rezept-Zutaten müssen sich in die `DefaultUnit` des Produkts umrechnen lassen. Ändert sich die `DefaultUnit`,
-  wandern die Packungsgrößen der Barcodes mit (500 g → 0,5 kg) oder werden geleert, wenn es nicht geht.
+  wandern die Packungsgrößen der Varianten mit (500 g → 0,5 kg) oder werden geleert, wenn es nicht geht.
 - **Mengen** haben höchstens 3 Nachkommastellen und sind > 0 (`Quantity` im SharedKernel, Spalten `numeric(10,3)`).
 - **Namen ohne Groß-/Kleinschreibung eindeutig** (Produkte, Lagerorte, Läden): ICU-Collation `case_insensitive`
   in `public`. Folge: `LIKE` geht auf diesen Spalten nicht, Suche läuft im Client.
@@ -41,12 +42,14 @@ Stand: 2026-12-24. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barc
 
 | # | Aufgabe | Wer |
 |---|---|---|
-| 1 | ✅ `Store` + `ProductBarcode` + Migration + `GET /api/inventory/barcodes/lookup/{code}` | Claude, du reviewst |
-| 2 | `StorageLocation` anlegen, auflisten, ändern, löschen | ✅ Claude als Musterlösung, du liest nach |
+| 1 | ✅ `Store` + `ProductBarcode` + Migration, inzwischen mit `ProductVariant` dazwischen. Abfrage: `GET /api/inventory/barcodes/scan/{code}` | Claude, du reviewst |
+| 2 | ✅ `StorageLocation` anlegen, auflisten, ändern, löschen | Claude als Musterlösung, du liest nach |
 | 3 | ✅ `StockEntry` einlagern + auflisten, Umrechnung der Einheiten, Seite „Bestand“ | Claude, du reviewst |
 | 4 | ✅ Verbrauchen (zuerst ablaufende Charge zuerst) + Unit-Tests | fertig |
 | 5 | ✅ Entsorgen, Korrigieren, Standardkatalog (Seeder), UI-Seiten | Claude, du reviewst |
 | 6 | ✅ Reservieren für laufende Jobs | Claude, du reviewst |
+| 7 | ✅ Verlauf | Claude, du reviewst |
+| 8 | ✅ Mindestbestand und Einkaufsliste | Claude, du reviewst |
 
 Review heißt: Diff lesen, zu jeder unklaren Stelle „warum?“ fragen, erst dann committen.
 
@@ -62,6 +65,9 @@ Immer dieselbe Reihenfolge, Vorlage ist jeweils das Produkt:
 4. **Application:** Interface + Service + Mapping, im Modul registrieren → `IProductCatalog.cs`, `ProductCatalog.cs`, `InventoryModule.cs`
 5. **Api:** Endpunkte + in `Program.cs` mappen → `Api/Endpoints/ProductEndpoints.cs`
 6. **Ausprobieren:** `http://localhost:8080/scalar`
+7. **UI:** Aufruf + Seite oder Dialog → `UI/Api/ProductsApi.cs`, `UI/Pages/ProductsPage.razor`, `UI/Components/ProductDialog.razor`
+8. **Texte:** in `T("…")` setzen und in `en.json` übersetzen → [`languages.md`](../languages.md)
+9. **Tests:** Regeln in `Inventory.Tests`, der ganze Weg in `Api.Tests/Integration` → [`development.md`](../development.md)
 
 Migration anlegen (vom Repo-Root aus), dann die erzeugte Datei **lesen**, bevor du sie anwendest:
 
@@ -141,6 +147,9 @@ Das ist ein kleines Feature ohne Beziehungen. Es geht darum, das Muster einmal s
 ---
 
 ## ✅ Aufgabe 4: Verbrauchen, zuerst ablaufende Charge zuerst
+
+Fertig. Der Text ist die ursprüngliche Aufgabe. Seitdem kam dazu, dass Reserviertes liegen bleibt (Aufgabe 6) und jede
+Entnahme im Verlauf steht (Aufgabe 7).
 
 Das ist die eigentliche Domänenlogik. Nach Aufgabe 3 gibt es `StockEntry` mit `Amount`, `BestBefore` (`DateOnly?`)
 und `StockedAt`. (`Amount` statt `Quantity`, weil eine Property `Quantity` die Klasse `Quantity` aus dem SharedKernel verdecken würde.)
@@ -262,8 +271,10 @@ Frage vor jeder neuen Idee: **Ändert sie die Daten, die ich *jetzt* speichere?*
 
 - Räume und Positionen (Küche → Kühlschrank → Gemüsefach). Bis dahin reicht der Name, z. B. „Keller – Regal“.
 - Lagerbedingungen (Temperatur, Beschreibung) pro Lagerort
-- OpenFoodFacts als lokaler Cache: Lookup erst lokal, nur bei Fehltreffer die API (max. 15 Abfragen/min, User-Agent Pflicht)
-- Supermarkt / Preis beim Einlagern
+- Antworten von Open Food Facts zwischenspeichern. Bekannte Barcodes kommen schon jetzt aus der eigenen Datenbank, nur
+  unbekannte werden dort nachgefragt.
+- Preis und Laden beim Einlagern merken. Der Kassenzettel-Scan liest den Preis schon, gespeichert wird er nicht. Hier ist die
+  Antwort auf die Frage oben "Ja": Preise von heute lassen sich später nicht nachholen.
 - Live-Updates zwischen Geräten (SignalR): Produkt auf dem Handy angelegt → Liste am Tablet aktualisiert sich von selbst.
   Bis dahin lädt jede Seite beim Öffnen und nach jedem Dialog neu.
 - Läden auf eine eigene Seite verschieben (Läden gehören zu Barcodes, nicht zum Lager)

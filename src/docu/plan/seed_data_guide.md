@@ -1,12 +1,14 @@
 # Guide: Seed-Daten für Produkte und Rezepte
 
-Stand: 2026-11-20. Ziel: Ein Grundbestand an Produkten und Rezepten, der wiederholbar aus zwei JSON-Dateien
+Stand: 2026-12-24, alles umgesetzt. Ausführen: `POST /api/dev/seed`, siehe [`README.md`](../README.md).
+
+Ziel: Ein Grundbestand an Produkten und Rezepten, der wiederholbar aus zwei JSON-Dateien
 in die Datenbank eingespielt werden kann — ohne alles von Hand in der GUI anzulegen.
 
 ## Das Problem
 
 Produkte und Rezepte sollen **einmal** definiert sein (in JSON) und dann **zuverlässig und wiederholbar**
-in die Datenbank gelangen, auch nach einem `docker compose down -v` oder einem DB-Reset.
+in die Datenbank gelangen, auch nach einem `podman compose down -v` oder einem DB-Reset.
 
 ## Warum zwei getrennte Seeder statt einem
 
@@ -52,17 +54,18 @@ Zusammengefasst gibt es also zwei Ebenen von "Platzhalter wird zur Laufzeit durc
 
 ## Anschluss an den Rest der Architektur
 
-- **`Origin = Seed`**, den `ProductSeeder` setzt, ist derselbe Wert wie in `Product.cs`. Er sorgt dafür,
-  dass diese Katalog-Produkte nicht versehentlich gelöscht werden und in der GUI als "Standard" erkennbar
-  sind.
-- **Idempotenz** (schon existierende Produkte beim erneuten Seeden nicht duplizieren) ist nötig, weil der
-  Seed-Endpoint vermutlich öfter aufgerufen wird — bei DB-Reset, nach Migrationen, zum Testen.
-- **`ProductBarcode`** (ladenspezifische Varianten wie "Rewe Tomaten 250g") taucht hier **nicht** auf —
-  Varianten sind ein GUI-Feature für später, keine Seed-Aufgabe.
-- **Demo-Tag** (löschbare Testdaten) ist etwas anderes als dieser Seed: Seed-Produkte/Rezepte bleiben
-  dauerhaft, Demo-Daten sind temporär. Beide Mechanismen leben nebeneinander, berühren sich aber nicht.
+- **`Origin = Seed`** setzt der `ProductSeeder`. Solche Produkte lassen sich nur archivieren, nicht löschen.
+- **Idempotenz:** Man darf den Seed beliebig oft aufrufen. Produkte erkennt er am Namen, Rezepte an Name und `creator`. Was es
+  schon gibt, bleibt unverändert. Eine Änderung in der JSON-Datei kommt deshalb nur in einer Datenbank an, in der der Eintrag
+  noch fehlt.
+- **Varianten und Barcodes** (`ProductVariant`, `ProductBarcode`) stehen **nicht** in der JSON-Datei. Die entstehen beim Scannen
+  oder im Katalog.
+- **Maschinenrezepte** stehen dabei: `machineSteps` in `recipes.json`, gleicher `ref` wie bei den Schritten. Was die Felder
+  bedeuten: [`machine-recipes.md`](../machine-recipes.md).
+- **Demo-Daten** (löschbare Testdaten) sind etwas anderes und noch nicht gebaut. Die Idee steht in
+  [`data-strategy.md`](../../vision/data-strategy.md).
 
-## Die eigentliche Aufgabe
+## Was der Seeder tut
 
 Reine Übersetzungsarbeit zwischen drei Welten: **JSON** (Text) → **DTOs/Records** (typisierte
 Zwischenform zum Deserialisieren) → **Domain-Entities** (echte Objekte über die bestehenden
@@ -90,9 +93,16 @@ src/SmartHomeAutomation.Kitchen/
 └── Application/Services/RecipeSeeder.cs         ✅
 
 src/SmartHomeAutomation.Api/
-└── Endpoints/DevSeedEndpoints.cs                ✅ POST /api/dev/seed, nur in Development gemappt
+└── Endpoints/DevEndpoints.cs                    ✅ POST /api/dev/seed, nur in Development gemappt
 ```
 
-Reihenfolge beim Schreiben: zuerst die Deserialisierungs-Records (`SeedProductEntry` usw.), dann
-`ProductSeeder`, dann die Records für `recipes.json`, dann `RecipeSeeder`, zuletzt der Endpoint, der beide
-in der richtigen Reihenfolge aufruft (Inventory vor Kitchen).
+## Etwas ergänzen
+
+1. **Produkt:** Eintrag in `products.json` mit neuem `key`. Alles, was in ein Rezept soll, braucht den Block `food`. Der Seeder prüft
+   das nicht.
+2. **Rezept:** Eintrag in `recipes.json`. `productKey` verweist auf den `key` des Produkts, `ref` gilt nur innerhalb des Rezepts.
+3. Api neu bauen, weil die Dateien in die DLL eingebettet sind, dann `POST /api/dev/seed`.
+
+Tippfehler in `productKey` oder `ref` brechen den Seed mit einer Meldung ab, die Rezept und Namen nennt. Danach den Test
+`SeedTests` laufen lassen. Er prüft, ob sich alles anlegen lässt, und bei drei Rezepten, ob die Küche sie allein kochen kann.
+Ein neues Rezept dort mit einer Zeile ergänzen.

@@ -16,6 +16,10 @@ Getestet ist der Scan mit nachgestellten Bildern. Echte Bons sind zerknittert, v
 - Bei Produkten, die nie ausgehen sollen, einen Mindestbestand eintragen (Katalog → Bearbeiten).
 - Simulierte Küche ausprobieren: `COMPOSE_PROFILES=broker,simulation` und `MQTT_HOST=mqtt` in `.env` →
   [`simulated-kitchen.md`](simulated-kitchen.md). Danach die eigene Küche nachbauen.
+- **Datenbank-Port schließen.** In `docker-compose.yml` bei `postgres` aus `"5432:5432"` ein `"127.0.0.1:5432:5432"` machen.
+  Sonst kommt jeder im Netz mit dem festen Passwort an `AUTH_PASSWORD` vorbei direkt an die Daten. Rider und `dotnet ef` auf
+  demselben Rechner funktionieren weiter.
+- Zum Entwickeln fehlt auf diesem Rechner die Laufzeit von .NET 10 → [`development.md`](development.md), "Einmal einrichten".
 - `./backups` ab und zu auf ein anderes Gerät kopieren. Es liegt auf derselben Festplatte wie die Datenbank.
 
 ## 3. 🟡 `CLAUDE.md` an die Arbeitsweise anpassen — du selbst
@@ -57,6 +61,8 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ Dokumentation: Einstieg in [`README.md`](README.md), dazu [`architecture.md`](architecture.md) und [`development.md`](development.md).
+- ✅ Deutsch und Englisch, umschaltbar in den Einstellungen → [`languages.md`](languages.md).
 - ✅ Simulierte Küche mit 3D-Ansicht zum Nachbauen, Steuerung über MQTT → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ Verlauf aller Bestandsänderungen, Mindestbestand, Einkaufsliste → Aufgabe 7 und 8 im Stock-Guide.
 - ✅ Wochenplan (`/plan`) und Rezeptvorschläge für bald Ablaufendes (Startseite).

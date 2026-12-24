@@ -17,7 +17,10 @@
     <Project Path="src/SmartHomeAutomation.Web/SmartHomeAutomation.Web.csproj" />
   </Folder>
   <Folder Name="/src/docu/">
+    <File Path="src/docu/README.md" />
     <File Path="src/docu/TODO.md" />
+    <File Path="src/docu/architecture.md" />
+    <File Path="src/docu/development.md" />
     <File Path="src/docu/home-assistant.md" />
     <File Path="src/docu/languages.md" />
     <File Path="src/docu/machine-recipes.md" />

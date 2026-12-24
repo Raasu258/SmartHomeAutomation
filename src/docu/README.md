@@ -1,0 +1,108 @@
+# SmartHome: Überblick
+
+Stand: 2026-12-24. **Hier anfangen.** Diese Seite sagt, was die App kann, wie man sie startet und wo der Rest steht.
+
+Die App verwaltet Vorräte und Rezepte und steuert eine Küche, im Moment eine simulierte. Das Ziel dahinter, eine
+automatische Küchenzeile, steht in [`../vision`](../vision/README.md).
+
+## Welches Dokument wofür?
+
+| Ich will … | Dokument |
+|---|---|
+| wissen, was noch offen ist | [`TODO.md`](TODO.md) |
+| verstehen, wie der Code aufgebaut ist | [`architecture.md`](architecture.md) |
+| am Code arbeiten (Rider, Migrationen, Tests) | [`development.md`](development.md) |
+| Bestand, Reservieren, Einkaufsliste verstehen | [`plan/inventory_stock_guide.md`](plan/inventory_stock_guide.md) |
+| Barcode- und Kassenzettel-Scan verstehen | [`agent/barcode-und-kassenzettel-scan.md`](../../agent/barcode-und-kassenzettel-scan.md) |
+| Maschinenrezepte verstehen | [`machine-recipes.md`](machine-recipes.md) |
+| die 3D-Küche benutzen oder ein echtes Gerät bauen | [`simulated-kitchen.md`](simulated-kitchen.md) |
+| Home Assistant anbinden | [`home-assistant.md`](home-assistant.md) |
+| Texte übersetzen, eine Sprache ergänzen | [`languages.md`](languages.md) |
+| mitgelieferte Produkte und Rezepte ändern | [`plan/seed_data_guide.md`](plan/seed_data_guide.md) |
+| C# und EF Core von Grund auf nachlesen | [`plan/smarthome_roadmap.md`](plan/smarthome_roadmap.md) (Lernplan vom Anfang) |
+
+## Was die App kann
+
+| Bereich | Seite | Funktionen |
+|---|---|---|
+| Start | `/` | Zahlen auf einen Blick, bald Ablaufendes, passende Rezepte dazu |
+| Bestand | `/stock` | Einlagern von Hand, per Barcode oder Kassenzettel. Verbrauchen (früheres MHD zuerst), wegwerfen, korrigieren, umlagern, Verlauf |
+| Lagerorte & Läden | `/storage` | Schränke, Kühlschrank, Läden für Bons und Laden-Barcodes |
+| Katalog | `/products` | Produkte mit Bild, Kategorie, Mindestbestand, Varianten ("500 g", "1 kg") mit Barcodes |
+| Rezepte | `/recipes` | Zutaten, Schritte, Bild, "Habe ich alles da?", dazu das Maschinenrezept |
+| Jobs | `/jobs` | Kochen planen und starten. Beim Start werden Zutaten reserviert, am Ende abgebucht |
+| Wochenplan | `/plan` | Geplante Jobs der Woche |
+| Einkaufsliste | `/shopping` | Berechnet sich aus Jobs und Mindestbestand, eigene Einträge möglich |
+| Küche | `/twin/index.html` | 3D-Ansicht: Küche nachbauen und beim Kochen zusehen |
+| Einstellungen | `/settings` | Sprache (Deutsch, Englisch), Lager ein- und ausblenden, Abmelden |
+
+**Noch nicht mit echten Dingen getestet:** Home Assistant, echte Geräte (ESP32) und zerknitterte Kassenzettel.
+
+## Starten
+
+Voraussetzung ist Podman oder Docker mit Compose. .NET braucht man dafür nicht, das steckt in den Containern.
+
+```bash
+cp .env.example .env            # Passwort und Extras eintragen, alles optional
+podman compose up -d --build    # beim ersten Mal dauert das ein paar Minuten
+```
+
+Dann `http://localhost:8081` öffnen, vom Handy `http://<IP des Rechners>:8081`.
+
+**Beispieldaten** (11 Produkte, 5 Rezepte mit Maschinenrezept). Darf man mehrfach aufrufen, es wird nichts doppelt angelegt:
+
+```bash
+curl -X POST http://localhost:8080/api/dev/seed
+# Mit AUTH_PASSWORD zusätzlich:  -H "X-Api-Key: <AUTH_API_KEY aus .env>"
+```
+
+### Was dann läuft
+
+```
+Browser ──► web (nginx, 8081) ──/api──► api (8080) ──► postgres (5432) ◄── backup (täglich → ./backups)
+                                         │
+                                         └── MQTT ──► Broker ◄──► simulator oder echte Geräte
+                                                        ▲
+                                                        └── Home Assistant
+```
+
+| Container | Aufgabe | Läuft |
+|---|---|---|
+| `web` | Liefert die Oberfläche aus, reicht `/api` weiter | immer |
+| `api` | Die ganze Logik. Bringt die Datenbank beim Start selbst auf den neuesten Stand | immer |
+| `postgres` | Datenbank, Daten im Volume `pgdata` | immer |
+| `backup` | Sichert täglich nach `./backups`, behält 14 Tage | immer |
+| `simulator` | Virtuelle Küchengeräte | Profil `simulation` |
+| `mqtt` | Broker, falls Home Assistant keinen mitbringt | Profil `broker` |
+
+### Einstellungen in `.env`
+
+| Variable | Wirkung | Leer heißt |
+|---|---|---|
+| `AUTH_PASSWORD` | Ein Passwort für den Haushalt | jeder im Netz darf alles |
+| `AUTH_API_KEY` | Schlüssel für Programme, Header `X-Api-Key`. Geht nur zusammen mit `AUTH_PASSWORD` | kein Zugang für Programme |
+| `APP_LANGUAGE` | Sprache der Texte für Home Assistant, `de` oder `en` | `de` |
+| `COMPOSE_PROFILES` | `simulation`, `broker` oder beides mit Komma | nur die vier festen Container |
+| `MQTT_HOST` | Adresse des Brokers, `mqtt` für den eigenen | Home Assistant und Küchengeräte aus |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | Anmeldung am Broker | ohne Anmeldung |
+
+Nach einer Änderung noch einmal `podman compose up -d`.
+
+## Betrieb
+
+| Aufgabe | Befehl |
+|---|---|
+| Neue Version starten | `podman compose up -d --build` |
+| Logs ansehen | `podman compose logs -f api` |
+| Anhalten, Daten bleiben | `podman compose down` |
+| **Alles löschen, auch die Datenbank** | `podman compose down -v` |
+| Sicherung zurückspielen | Befehle stehen oben in `docker/backup.sh` |
+
+## Sicherheit
+
+- **`AUTH_PASSWORD` schützt die App, nicht die Datenbank.** Postgres ist auf Port 5432 mit dem festen Passwort aus
+  `docker-compose.yml` erreichbar, sofern keine Firewall davor ist, auch von anderen Geräten im Netz. Wie man das schließt:
+  [`TODO.md`](TODO.md), Punkt 2.
+- **Kein HTTPS.** Im Heimnetz in Ordnung, für Zugriff von außen nicht.
+- **Die Api läuft im Container als `Development`.** Deshalb gibt es dort `/scalar` und `/api/dev`, und die Datenbank wird beim
+  Start angepasst. Bequem für ein Projekt zu Hause, nichts für das offene Internet.

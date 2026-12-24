@@ -1,5 +1,20 @@
 # SmartHome — Lern-Roadmap v2
 
+> **Stand 2026-12-24: Phase 0 bis 5 sind umgesetzt.** Das hier ist der Lernplan vom Anfang und bleibt zum Nachlesen, vor allem
+> für Lernfragen, Spickzettel und Fehlertabelle. Der heutige Stand steht in [`architecture.md`](../architecture.md), die
+> aktuellen Befehle in [`development.md`](../development.md). Unterschiede zum Plan:
+>
+> | Im Plan | Heute |
+> |---|---|
+> | `SmartHome.…` | `SmartHomeAutomation.…` |
+> | DTOs im Modul | eigene Projekte `*.Contracts`, weil die Oberfläche sie auch braucht |
+> | `Item` | `Product`, dazu `FoodProduct` und `ProductVariant` |
+> | Lagerort mit übergeordnetem Ort (`ParentId`) | nur ein Name, Verschachtelung steht im Parkplatz des Stock-Guides |
+> | `Job.AdvanceStep` | der `KitchenRunner` geht die Checkliste durch |
+> | Ungültiger Statuswechsel wirft `InvalidOperationException` | `ConflictException`, damit 409 statt 500 ankommt |
+> | nur Nullable-Warnungen sind Fehler | alle Warnungen sind Fehler |
+> | `ICookingStepExecutor` für Geräte | `IStationGateway`, dahinter MQTT |
+
 Ziel: C# (modernes Sprachniveau) und EF Core wirklich verstehen. Diese Roadmap liefert dir **Struktur, Befehle, API-Namen und Lernfragen** — den Code schreibst du selbst.
 
 Alle Befehle werden **vom Repo-Root (`SmartHome/`) aus** ausgeführt. Kein `cd` quer durch Unterordner, keine `../../..`-Pfade.
@@ -473,6 +488,8 @@ Kitchen sieht jetzt **nur** das, was Inventory `public` gemacht hat: `IStockServ
 ---
 
 ## Bewusst später
+
+Stand heute: Oberfläche (nur Browser, MAUI ist gestrichen), Kassenzettel-Scan, Allergene, Geräte (simuliert) und Login gibt es.
 
 - **UI:** Blazor-Komponenten in einer Razor Class Library, gehostet von MAUI (Mobile/Desktop) und Blazor (Browser). Erst wenn die API steht.
 - **Rechnungs-Scan / OCR** für Inventory
