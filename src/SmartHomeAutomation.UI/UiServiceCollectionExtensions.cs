@@ -20,6 +20,7 @@ public static class UiServiceCollectionExtensions
         services.AddScoped<ProductsApi>();
         services.AddScoped<RecipesApi>();
         services.AddScoped<JobsApi>();
+        services.AddScoped<ShoppingListApi>();
         services.AddScoped<ServerApi>();
         services.AddScoped<StorageLocationsApi>();
         services.AddScoped<ProductCategoriesApi>();

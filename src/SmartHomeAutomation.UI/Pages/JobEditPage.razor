@@ -84,6 +84,9 @@ else
 @code {
     [Parameter] public Guid? Id { get; set; }
 
+    // Vom Wochenplan: /jobs/new?date=2026-12-24
+    [SupplyParameterFromQuery] public DateOnly? Date { get; set; }
+
     private bool IsNew => Id is null;
     private string Title => IsNew ? "Neuer Job" : "Job bearbeiten";
 
@@ -111,6 +114,7 @@ else
             if (IsNew)
             {
                 _items = [new ItemRow()];
+                _date = Date?.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today;
             }
             else if (await JobsApi.GetByIdAsync(Id!.Value) is { } job)
             {

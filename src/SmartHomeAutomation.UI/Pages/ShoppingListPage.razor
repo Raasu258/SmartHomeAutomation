@@ -1,0 +1,123 @@
+@page "/shopping"
+@inject ShoppingListApi ShoppingListApi
+@inject AppFeatures Features
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Einkaufsliste</PageTitle>
+
+<PageHeader Title="Einkaufsliste" BackHref="" />
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudTextField @bind-Value="_newText" Placeholder="Noch etwas? z. B. 4 Batterien AA" MaxLength="200" Immediate="true"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" OnKeyDown="AddOnEnterAsync" />
+    <MudIconButton Icon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" OnClick="AddAsync"
+                   Disabled="@string.IsNullOrWhiteSpace(_newText)" aria-label="Hinzufügen" />
+</MudStack>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_items is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_items.Count == 0)
+{
+    <MudText Color="Color.Secondary">Nichts zu kaufen.</MudText>
+}
+else
+{
+    <MudPaper Outlined="true" Class="pa-2">
+        @foreach (var item in _items)
+        {
+            <div class="d-flex align-center gap-2" @key="item.Id">
+                <MudCheckBox T="bool" Value="item.IsDone" ValueChanged="done => SetDoneAsync(item, done)" Color="Color.Primary"
+                             aria-label="@($"{item.Text} abhaken")" />
+                <MudText Style="@($"flex: 1;{(item.IsDone ? " text-decoration: line-through; opacity: .6;" : "")}")">@item.Text</MudText>
+                @if (item.Amount is { } amount)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@amount.ToString("0.###") @item.Unit?.ToLabel()</MudText>
+                }
+                @if (item.ProductId is null)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => DeleteAsync(item)" aria-label="Löschen" />
+                }
+                else if (Features.StorageEnabled)
+                {
+                    <MudTooltip Text="Einlagern">
+                        <MudIconButton Icon="@Icons.Material.Filled.Kitchen" Size="Size.Small" OnClick="() => StockAsync(item)" aria-label="Einlagern" />
+                    </MudTooltip>
+                }
+            </div>
+        }
+    </MudPaper>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+        Zeilen mit Menge berechnet die App aus Mindestbestand und geplanten Jobs der nächsten zwei Wochen. Sie verschwinden,
+        sobald genug eingelagert ist, z. B. über den Kassenzettel unter <MudLink Href="stock" Typo="Typo.caption">Bestand</MudLink>.
+    </MudText>
+}
+
+@code {
+    private IReadOnlyList<ShoppingItemDto>? _items;   // null = lädt noch
+    private string? _error;
+    private string? _newText;
+
+    protected override Task OnInitializedAsync() => Task.WhenAll(LoadAsync(), Features.EnsureLoadedAsync());
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            _items = await ShoppingListApi.GetAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private Task AddOnEnterAsync(KeyboardEventArgs e) => e.Key == "Enter" ? AddAsync() : Task.CompletedTask;
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newText))
+            return;
+        if (await TryAsync(() => ShoppingListApi.AddAsync(_newText)))
+            _newText = null;
+    }
+
+    private Task SetDoneAsync(ShoppingItemDto item, bool done) => TryAsync(() => ShoppingListApi.SetDoneAsync(item.Id, done));
+
+    private Task DeleteAsync(ShoppingItemDto item) => TryAsync(() => ShoppingListApi.DeleteAsync(item.Id));
+
+    private async Task StockAsync(ShoppingItemDto item)
+    {
+        var parameters = new DialogParameters<AddToStockDialog>
+        {
+            { d => d.ProductId, item.ProductId },
+            { d => d.PrefilledAmount, item.Amount },
+        };
+        var dialog = await DialogService.ShowAsync<AddToStockDialog>("Einlagern", parameters, Dialogs.Options);
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    // Nach jeder Änderung neu laden: Vielleicht hat jemand anderes im Haushalt auch gerade etwas abgehakt.
+    private async Task<bool> TryAsync(Func<Task> change)
+    {
+        try
+        {
+            await change();
+            await LoadAsync();
+            return true;
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return false;
+        }
+    }
+}

@@ -78,5 +78,6 @@ app.MapReceiptEndpoints();
 app.MapRecipeEndpoints();
 app.MapImageEndpoints();
 app.MapJobEndpoints();
+app.MapShoppingListEndpoints();
 
 app.Run();

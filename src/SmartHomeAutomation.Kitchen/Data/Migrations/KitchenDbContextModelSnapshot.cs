@@ -184,6 +184,41 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                     b.ToTable("Recipes", "kitchen");
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.ShoppingItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId")
+                        .IsUnique();
+
+                    b.ToTable("ShoppingItems", "kitchen");
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.StepIngredient", b =>
                 {
                     b.Property<Guid>("CookingStepId")

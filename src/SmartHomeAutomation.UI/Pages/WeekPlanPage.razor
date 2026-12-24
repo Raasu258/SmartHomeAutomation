@@ -1,0 +1,75 @@
+@page "/plan"
+@inject JobsApi JobsApi
+
+<PageTitle>Wochenplan</PageTitle>
+
+@* Sieben Tage ab heute. Geplant wird mit normalen Jobs, eine eigene Datenstruktur für den Plan gibt es nicht. *@
+<PageHeader Title="Wochenplan" BackHref="jobs">
+    <Actions>
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="() => _from = _from.AddDays(-Days)" aria-label="Woche zurück" />
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="() => _from = _from.AddDays(Days)" aria-label="Woche vor" />
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShoppingCart" Href="shopping">Einkaufsliste</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_jobs is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudStack Spacing="2">
+        @for (var i = 0; i < Days; i++)
+        {
+            var day = _from.AddDays(i);
+            <MudPaper Outlined="true" Class="pa-3 d-flex align-center gap-3" @key="day">
+                <div style="min-width: 90px;">
+                    <MudText Typo="Typo.body1" Color="@(day == DateTime.Today ? Color.Primary : Color.Default)"><b>@day.ToString("dddd")</b></MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@day.ToString("dd.MM.")</MudText>
+                </div>
+                <div style="flex: 1;">
+                    @foreach (var job in _jobs[day])
+                    {
+                        <div class="d-flex align-center gap-2 py-1">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">@job.DueDate.ToLocalTime().ToString("HH:mm")</MudText>
+                            <MudLink Href="@($"jobs/{job.Id}")">@job.Name</MudLink>
+                            <JobStatusChip Status="job.Status" />
+                        </div>
+                    }
+                </div>
+                <MudIconButton Icon="@Icons.Material.Filled.Add" Href="@($"jobs/new?date={day:yyyy-MM-dd}")"
+                               aria-label="@($"Job für {day:dddd} planen")" />
+            </MudPaper>
+        }
+    </MudStack>
+}
+
+@code {
+    private const int Days = 7;
+
+    private DateTime _from = DateTime.Today;
+    private ILookup<DateTime, JobSummaryDto>? _jobs;   // nach lokalem Tag. null = lädt noch
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            // Abgesagtes gehört nicht mehr in den Plan.
+            _jobs = (await JobsApi.GetAllAsync())
+                .Where(j => j.Status != JobStatus.Cancelled)
+                .ToLookup(j => j.DueDate.ToLocalTime().Date);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

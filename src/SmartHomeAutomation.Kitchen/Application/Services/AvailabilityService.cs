@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
-using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
-using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Data;
 
@@ -27,29 +25,9 @@ internal sealed class AvailabilityService(KitchenDbContext db, IProductCatalog c
 
     private async Task<IReadOnlyList<IngredientAvailabilityDto>> CompareWithStockAsync(IEnumerable<ProductAmount> ingredients, CancellationToken ct)
     {
-        var all = ingredients.ToList();
-        var products = await catalog.GetByIdsAsync(all.Select(i => i.ProductId), ct);
-        var needed = all
-            .Where(i => !i.Unit.IsEstimate() && products.GetValueOrDefault(i.ProductId) is not { IsAlwaysAvailable: true })
-            .ToList();
-        var free = await stock.GetFreeAmountsAsync(needed.Select(i => i.ProductId), ct);
-
-        return needed
-            .GroupBy(i => i.ProductId)
-            .Select(g =>
-            {
-                // Anzeige in der Einheit des Produkts, darin steht auch der Bestand.
-                if (products.TryGetValue(g.Key, out var product) && g.All(i => i.Unit.CanConvertTo(product.DefaultUnit)))
-                    return new IngredientAvailabilityDto(g.Key, product.Name, Sum(g, product.DefaultUnit), free[g.Key], product.DefaultUnit);
-
-                // Produkt gelöscht oder auf eine unpassende Einheit umgestellt (g → Stück): lässt sich nicht vergleichen.
-                var first = g.First();
-                return new IngredientAvailabilityDto(g.Key, product?.Name ?? RecipeMappings.UnknownProductName, first.Amount, 0, first.Unit);
-            })
-            .OrderBy(i => i.ProductName)
-            .ToList();
+        var needs = ingredients.ToList();
+        var productIds = needs.Select(n => n.ProductId).Distinct().ToList();
+        return StockComparison.Compare(
+            needs, await catalog.GetByIdsAsync(productIds, ct), await stock.GetFreeAmountsAsync(productIds, ct));
     }
-
-    private static decimal Sum(IEnumerable<ProductAmount> amounts, MeasuringUnit unit) =>
-        decimal.Round(amounts.Sum(a => MeasuringUnitConversion.TryConvert(a.Amount, a.Unit, unit, out var converted) ? converted : 0), 3);
 }

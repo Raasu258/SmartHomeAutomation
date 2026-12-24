@@ -2,6 +2,8 @@
 @inject ProductsApi ProductsApi
 @inject RecipesApi RecipesApi
 @inject JobsApi JobsApi
+@inject ShoppingListApi ShoppingListApi
+@inject AppFeatures Features
 
 <PageTitle>SmartHome</PageTitle>
 
@@ -24,6 +26,24 @@ else
         <MudItem xs="6" md="3">
             <StatCard Title="Rezepte" Value="_recipeCount" Icon="@Icons.Material.Filled.MenuBook" Href="recipes" />
         </MudItem>
+        <MudItem xs="6" md="3">
+            <StatCard Title="Einkaufsliste" Value="_shoppingCount" Icon="@Icons.Material.Filled.ShoppingCart" Href="shopping" />
+        </MudItem>
+        @if (_useUp.Count > 0)
+        {
+            <MudItem xs="12">
+                <MudPaper Outlined="true" Class="pa-4">
+                    <MudText Typo="Typo.h6" Class="mb-2">Bald aufbrauchen</MudText>
+                    <MudList T="UseUpSuggestionDto" Dense="true">
+                        @foreach (var suggestion in _useUp)
+                        {
+                            <MudListItem T="UseUpSuggestionDto" Href="@($"recipes/{suggestion.RecipeId}")" Icon="@Icons.Material.Filled.MenuBook"
+                                         Text="@suggestion.RecipeName" SecondaryText="@Describe(suggestion)" />
+                        }
+                    </MudList>
+                </MudPaper>
+            </MudItem>
+        }
         <MudItem xs="12">
             <MudPaper Outlined="true" Class="pa-4">
                 <MudText Typo="Typo.h6" Class="mb-2">Nächste Jobs</MudText>
@@ -47,11 +67,23 @@ else
 }
 
 @code {
+    private const int UseUpDays = 7;
+    private const int MaxSuggestions = 3;
+
     private bool _loading = true;
     private string? _error;
     private int _productCount;
     private int _recipeCount;
+    private int _shoppingCount;
+    private List<UseUpSuggestionDto> _useUp = [];
     private List<JobSummaryDto> _upcomingJobs = [];
+
+    private static string Describe(UseUpSuggestionDto suggestion)
+    {
+        var usesUp = string.Join(", ", suggestion.UsesUp.Select(p => $"{p.Name} ({p.BestBefore:dd.MM.})"));
+        var missing = suggestion.MissingIngredients == 0 ? "alles da" : $"{suggestion.MissingIngredients} Zutat(en) fehlen";
+        return $"verwertet {usesUp} · {missing}";
+    }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -61,14 +93,18 @@ else
         _error = null;
         try
         {
-            // Parallel laden: drei Requests gleichzeitig statt nacheinander.
+            // Parallel laden: alle Requests gleichzeitig statt nacheinander.
             var products = ProductsApi.GetAllAsync();
             var recipes = RecipesApi.GetAllAsync();
             var jobs = JobsApi.GetAllAsync();
-            await Task.WhenAll(products, recipes, jobs);
+            var shopping = ShoppingListApi.GetAsync();
+            var useUp = RecipesApi.GetUseUpAsync(UseUpDays);
+            await Task.WhenAll(products, recipes, jobs, shopping, useUp, Features.EnsureLoadedAsync());
 
             _productCount = products.Result.Count;
             _recipeCount = recipes.Result.Count;
+            _shoppingCount = shopping.Result.Count(i => !i.IsDone);
+            _useUp = Features.StorageEnabled ? useUp.Result.Take(MaxSuggestions).ToList() : [];
             _upcomingJobs = jobs.Result.Where(j => j.Status.IsOpen()).Take(5).ToList();
         }
         catch (ApiException ex)

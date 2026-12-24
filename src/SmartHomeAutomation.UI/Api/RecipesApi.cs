@@ -20,6 +20,10 @@ public sealed class RecipesApi(IHttpClientFactory factory) : ApiClientBase(facto
 
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
 
+    // Rezepte, die bald Ablaufendes verwerten. Beste zuerst.
+    public Task<IReadOnlyList<UseUpSuggestionDto>> GetUseUpAsync(int days, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<UseUpSuggestionDto>>($"{Base}/use-up?days={days}", ct);
+
     // Reicht der freie Bestand für dieses Rezept?
     public Task<IReadOnlyList<IngredientAvailabilityDto>> GetAvailabilityAsync(Guid id, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<IngredientAvailabilityDto>>($"{Base}/{id}/availability", ct);
