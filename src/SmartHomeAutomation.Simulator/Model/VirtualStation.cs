@@ -25,11 +25,14 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
                 Fail(Mark("Gestoppt."));
                 return;
             case StationAction.Break:
-                _error = Mark("Gerät reagiert nicht (simulierte Störung).");
-                Fail(_error);
+                BreakDown(Mark("Gerät reagiert nicht (simulierte Störung)."));
+                return;
+            case StationAction.CutWater or StationAction.Leak:
+                Disturb(command.Action);
                 return;
             case StationAction.Reset:
                 _error = null;
+                Repair();
                 return;
             case StationAction.Refill:
                 Refill();
@@ -55,6 +58,8 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     {
         if (Current is { } command)
             Work(command, time);
+        else
+            Idle(time);
     }
 
     public virtual StationState GetState() => new(CommandId: Current?.Id, Error: _error);
@@ -62,6 +67,9 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     protected abstract bool CanDo(StationCommand command);
     protected virtual void Start(StationCommand command) { }
     protected abstract void Work(StationCommand command, TimeSpan time);   // ruft am Ende Finish oder Fail auf
+    protected virtual void Idle(TimeSpan time) { }                         // gerade kein Befehl
+    protected virtual void Disturb(StationAction fault) { }                // Störung, die nur dieses Gerät kennt
+    protected virtual void Repair() { }
     protected virtual void Refill() { }
     protected virtual decimal? DosedSoFar => null;
     protected virtual bool NeedsPot => true;
@@ -70,6 +78,13 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
 
     // Ohne laufenden Befehl passiert nichts.
     protected void Fail(string reason) => End(succeeded: false, reason);
+
+    // Störung: Der Befehl endet, und bis zum Reset nimmt die Station keinen neuen an.
+    protected void BreakDown(string reason)
+    {
+        _error = reason;
+        Fail(reason);
+    }
 
     private void End(bool succeeded, string? error)
     {

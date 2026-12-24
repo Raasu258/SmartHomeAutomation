@@ -36,12 +36,42 @@ const SHAPES = {
         group.add(fill, stream);
 
         return ({ state }) => {
-            // Festanschluss (kein Füllstand) zeigt immer voll.
-            const level = !state ? 0 : state.level == null ? 1 : Math.min(1, state.level / station.capacity);
+            const level = state?.level == null ? 0 : Math.min(1, state.level / station.capacity);
             fill.visible = level > 0.001;
             fill.scale.y = Math.max(0.001, level * hopperHeight * 0.96);
             fill.position.y = hopperY + fill.scale.y / 2;
             stream.visible = Boolean(state?.commandId);
+        };
+    },
+
+    // Von hinten nach vorne: Leitung, Magnetventil (blau, leuchtet, wenn offen), Durchflussmesser (Zeiger dreht sich), Auslauf.
+    Water(group, w, h, d) {
+        const steel = material(0xb0b8be, STEEL);
+        const valve = material(0x1565c0, { emissive: 0x4fc3f7, emissiveIntensity: 0 });
+        const y = h * 0.8;
+        group.add(box(w, 0.02, d, material(0x9aa3ab, STEEL)));
+        group.add(cylinder(0.014, 0.014, y, steel, 0, 0, -d * 0.45));
+        group.add(box(0.028, 0.028, d * 0.5, steel, 0, y - 0.014, -d * 0.22));
+        group.add(box(0.07, 0.09, 0.06, valve, 0, y - 0.02, -d * 0.36));
+        group.add(cylinder(0.014, 0.014, 0.05, steel, 0, y - 0.05, d * 0.02));
+
+        const meter = new THREE.Group();   // Zifferblatt, schaut nach vorne
+        meter.position.set(0, y + 0.05, -d * 0.12);
+        const face = cylinder(0.045, 0.045, 0.02, material(0xfafafa));
+        face.rotation.x = Math.PI / 2;
+        face.position.y = 0;
+        const needle = box(0.006, 0.07, 0.004, material(0xd32f2f), 0, -0.035, 0.014);
+        meter.add(face, needle);
+        group.add(meter);
+
+        const stream = cylinder(0.01, 0.01, y - 0.09, material(0x4fa3d9), 0, 0.04, d * 0.02);
+        group.add(stream);
+        return ({ state }, seconds) => {
+            const flowing = state?.flow > 0;
+            stream.visible = flowing;
+            valve.emissiveIntensity = state?.commandId ? 0.8 : 0;
+            if (flowing)
+                needle.rotation.z -= seconds * state.flow;
         };
     },
 

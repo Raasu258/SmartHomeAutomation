@@ -132,7 +132,7 @@ export class CookPanel {
             state.textContent = text;
             state.className = `state muted ${tone}`;
             refill.hidden = !(live.state?.level < live.station.capacity);
-            reset.hidden = !live.state?.error;
+            reset.hidden = !live.state?.error && live.state?.pressure !== 0;
         }
     }
 

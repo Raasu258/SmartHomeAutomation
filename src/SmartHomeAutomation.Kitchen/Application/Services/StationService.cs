@@ -88,6 +88,7 @@ internal sealed class StationService(
             StationAction.Refill => station.Kind == StationKind.Doser,
             StationAction.Reset => station.Kind.IsDevice(),
             StationAction.Break => station.IsSimulated,
+            StationAction.CutWater or StationAction.Leak => station is { IsSimulated: true, Kind: StationKind.Water },
             _ => false   // Arbeit verteilt nur der KitchenRunner
         };
         if (!allowed)
@@ -125,7 +126,7 @@ internal sealed class StationService(
             clock.Speed = 1;   // siehe ChangeSpeedAsync
     }
 
-    // Dass ein Dosierer überhaupt ein Produkt braucht, prüft die Entity. Ob es das gibt, weiß nur der Katalog.
+    // Wer überhaupt ein Produkt braucht, prüft die Entity. Ob es das gibt, weiß nur der Katalog.
     private async Task EnsureDosableAsync(Guid? productId, CancellationToken ct)
     {
         if (productId is not { } id)

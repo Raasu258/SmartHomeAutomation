@@ -14,7 +14,7 @@ internal static class ExampleKitchen
         // Von links nach rechts, ungefähr in der Reihenfolge, in der sie gebraucht werden: kurze Wege für den Topf.
         Func<double, Station>[] line =
         [
-            x => Doser(x, "Wasser", "water", capacity: null),   // Festanschluss
+            x => new Station("Wasser", StationKind.Water, OnCounter(x, 0.6), productId: productIds["water"]),
             x => Doser(x, "Milch", "milk", 2000),
             x => Doser(x, "Sahne", "cream", 1000),
             x => Doser(x, "Salz", "salt", 500),
@@ -41,7 +41,7 @@ internal static class ExampleKitchen
             new Station("Rückwand", StationKind.Wall, new Placement(0, 0, -0.4, 0, width + 2, 2.5, 0.1)),
         ];
 
-        Station Doser(double x, string name, string productKey, decimal? capacity) =>
+        Station Doser(double x, string name, string productKey, decimal capacity) =>
             new(name, StationKind.Doser, OnCounter(x, 0.75), productId: productIds[productKey], capacity: capacity);
 
         static Placement OnCounter(double x, double height) => new(x, CounterHeight, 0, 0, 0.32, height, 0.4);

@@ -57,13 +57,14 @@ export class BuildPanel {
 
     #add(kind) {
         const { label, y, size: [width, height, depth] } = KINDS[kind];
-        if (kind === 'Doser' && this.#foods.length === 0) {
+        const doses = kind === 'Doser' || kind === 'Water';
+        if (doses && this.#foods.length === 0) {
             this.#act(Promise.reject(new Error(t('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).'))));
             return;
         }
-        const food = kind === 'Doser' ? this.#foods[0] : null;
+        const food = !doses ? null : kind === 'Doser' ? this.#foods[0] : this.#foods.find(f => f.name === 'Wasser') ?? this.#foods[0];
         this.#act(api.createStation({
-            name: food?.name ?? label, kind, productId: food?.id ?? null, capacity: food ? 1000 : null, isSimulated: true,
+            name: food?.name ?? label, kind, productId: food?.id ?? null, capacity: kind === 'Doser' ? 1000 : null, isSimulated: true,
             placement: { ...this.#scene?.focus ?? { x: 0, z: 0 }, y, rotation: 0, width, height, depth },
         }), station => this.onSelect(station.id));
     }
@@ -93,9 +94,9 @@ export class BuildPanel {
             el('h2', {}, `${KINDS[station.kind]?.label ?? station.kind}: ${station.name}`),
             el('div', { className: 'fields' },
                 el('label', { className: 'wide' }, t('Name'), el('input', { value: station.name, maxLength: 100, onchange: e => save({ name: e.target.value }) })),
-                station.kind === 'Doser' ? this.#createProductSelect(station, save) : null,
+                station.productId ? this.#createProductSelect(station, save) : null,
                 station.kind === 'Doser' ? Object.assign(
-                    number(t('Fassungsvermögen (leer = Festanschluss)'), station.capacity, 'any', capacity => save({ capacity })), { className: 'wide' }) : null,
+                    number(t('Fassungsvermögen'), station.capacity, 'any', capacity => save({ capacity })), { className: 'wide' }) : null,
                 place(t('Rechts (m)'), 'x'), place(t('Vorne (m)'), 'z'), place(t('Höhe (m)'), 'y'),
                 place(t('Breite'), 'width'), place(t('Tiefe'), 'depth'), place(t('Hoch'), 'height'),
                 place(t('Drehung (°)'), 'rotation', 15),
@@ -105,6 +106,8 @@ export class BuildPanel {
             isDevice ? el('p', { className: 'muted' }, t`Id für ein echtes Gerät: ${station.id}`) : '',
             el('div', { className: 'buttons' },
                 isDevice && station.isSimulated ? action(t('Störung auslösen'), 'break') : null,
+                station.kind === 'Water' && station.isSimulated ? action(t('Wasser abdrehen'), 'cut-water') : null,
+                station.kind === 'Water' && station.isSimulated ? action(t('Leck auslösen'), 'leak') : null,
                 isDevice ? action(t('Störung beheben'), 'reset') : null,
                 el('button', {
                     className: 'small danger', textContent: t('Löschen'),

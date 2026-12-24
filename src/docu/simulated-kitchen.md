@@ -61,7 +61,7 @@ Befehle je Gerät:
 
 | Gerät | `action` | Felder |
 |---|---|---|
-| Dosierer | `Dose` | `amount` in der Einheit des Produkts |
+| Dosierer, Wasseranschluss | `Dose` | `amount` in der Einheit des Produkts |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
 | Transport | `TakePot`, `MovePot` | `targetStationId`, dessen Position steht im `layout` |

@@ -20,9 +20,9 @@ internal sealed class Station
     public Placement Placement { get; private set; } = null!;
     public bool IsSimulated { get; private set; }
 
-    // Nur Dosierer. ProductId ohne FK, das Produkt liegt im Inventory-Modul.
+    // Dosierer und Wasseranschluss. Ohne FK, das Produkt liegt im Inventory-Modul.
     public Guid? ProductId { get; private set; }
-    public decimal? Capacity { get; private set; }   // in der Einheit des Produkts, null = Festanschluss
+    public decimal? Capacity { get; private set; }   // nur Dosierer, in der Einheit des Produkts
 
     private Station() { }  // für EF Core
 
@@ -42,10 +42,14 @@ internal sealed class Station
         ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, MaxNameLength, nameof(name));
         ThrowIfInvalid(placement);
 
-        if (Kind == StationKind.Doser && (productId is null || productId == Guid.Empty))
-            throw new ArgumentException(T($"Dosierer '{name}' braucht ein Produkt."), nameof(productId));
-        if (Kind != StationKind.Doser && (productId is not null || capacity is not null))
-            throw new ArgumentException(T("Produkt und Fassungsvermögen gibt es nur beim Dosierer."), nameof(productId));
+        if (Kind.Doses() && (productId is null || productId == Guid.Empty))
+            throw new ArgumentException(T($"'{name}' braucht ein Produkt."), nameof(productId));
+        if (!Kind.Doses() && productId is not null)
+            throw new ArgumentException(T("Ein festes Produkt haben nur Dosierer und Wasseranschluss."), nameof(productId));
+        if (Kind == StationKind.Doser && capacity is null)
+            throw new ArgumentException(T($"Dosierer '{name}' braucht ein Fassungsvermögen."), nameof(capacity));
+        if (Kind != StationKind.Doser && capacity is not null)
+            throw new ArgumentException(T("Ein Fassungsvermögen hat nur der Dosierer."), nameof(capacity));
         if (capacity is { } value)
             Quantity.ThrowIfInvalid(value, nameof(capacity));
 

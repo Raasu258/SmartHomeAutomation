@@ -8,11 +8,22 @@ public class StationTests
     private static readonly Placement Somewhere = new(1, 0.9, 0, 0, 0.3, 0.7, 0.4);
 
     [Fact]
-    public void Doser_NeedsAProduct() =>
-        Assert.Throws<ArgumentException>(() => new Station("Nudeln", StationKind.Doser, Somewhere));
+    public void Doser_NeedsAProductAndACapacity()
+    {
+        Assert.Throws<ArgumentException>(() => new Station("Nudeln", StationKind.Doser, Somewhere, capacity: 500));
+        Assert.Throws<ArgumentException>(() => new Station("Nudeln", StationKind.Doser, Somewhere, productId: Guid.NewGuid()));
+    }
+
+    // Kommt aus der Leitung, also gibt es nichts, was leer werden könnte.
+    [Fact]
+    public void Water_NeedsAProductButHasNoCapacity()
+    {
+        Assert.Throws<ArgumentException>(() => new Station("Wasser", StationKind.Water, Somewhere));
+        Assert.Throws<ArgumentException>(() => new Station("Wasser", StationKind.Water, Somewhere, productId: Guid.NewGuid(), capacity: 500));
+    }
 
     [Fact]
-    public void OnlyDoser_HasAProductOrCapacity()
+    public void Hob_HasNeitherProductNorCapacity()
     {
         Assert.Throws<ArgumentException>(() => new Station("Herd", StationKind.Hob, Somewhere, productId: Guid.NewGuid()));
         Assert.Throws<ArgumentException>(() => new Station("Herd", StationKind.Hob, Somewhere, capacity: 100));

@@ -6,7 +6,7 @@ namespace SmartHomeAutomation.Simulator.Tests;
 
 public class SimulatedKitchenTests
 {
-    private readonly LayoutStation _water = Device("Wasser", StationKind.Doser, x: 0, MeasuringUnit.Milliliter);   // Festanschluss
+    private readonly LayoutStation _water = Device("Wasser", StationKind.Water, x: 0, MeasuringUnit.Milliliter);
     private readonly LayoutStation _pasta = Device("Nudeln", StationKind.Doser, x: 1, MeasuringUnit.Gram, capacity: 300);
     private readonly LayoutStation _hob = Device("Herd", StationKind.Hob, x: 2);
     private readonly LayoutStation _transporter = Device("Schiene", StationKind.Transporter, x: 0);
@@ -159,6 +159,48 @@ public class SimulatedKitchenTests
 
         Assert.Equal(200, State(_pasta).Level);
         Assert.DoesNotContain(_hob.Id, _kitchen.GetStates().Keys);
+    }
+
+    [Fact]
+    public void ClosedTap_IsNoticedByTheFlowMeter_AndOnlyTheRestIsDosedAfterwards()
+    {
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_water);
+        _kitchen.Receive(_water.Id, StationCommand.New(StationAction.Dose, amount: 1000));
+        _kitchen.Advance(TimeSpan.FromSeconds(4));
+        Assert.Equal((3, 6), (State(_water).Pressure, State(_water).Flow));
+
+        _kitchen.Receive(_water.Id, StationCommand.New(StationAction.CutWater));
+        _kitchen.Advance(TimeSpan.FromSeconds(4));
+
+        var result = Assert.Single(_kitchen.TakeResults()).Result;
+        Assert.Equal((false, 400), (result.Succeeded, result.Dosed));
+        Assert.Contains("kein Wasser", State(_water).Error);
+        Assert.Equal((0, 0), (State(_water).Pressure, State(_water).Flow));
+
+        _kitchen.Receive(_water.Id, StationCommand.New(StationAction.Reset));
+        Do(_water, StationAction.Dose, amount: 600);
+        Assert.Equal(1000, _kitchen.Pot.Grams, 3);
+    }
+
+    // Auch wenn gerade niemand kocht: Eine undichte Leitung sperrt sich selbst ab.
+    [Fact]
+    public void Leak_ShutsTheWaterOff_EvenWhenNothingIsCooking()
+    {
+        _kitchen.Receive(_water.Id, StationCommand.New(StationAction.Leak));
+        _kitchen.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(State(_water).Flow > 0);
+
+        _kitchen.Advance(TimeSpan.FromSeconds(3));
+
+        Assert.Contains("Leck", State(_water).Error);
+        Assert.Equal((0, 0), (State(_water).Pressure, State(_water).Flow));
+        Assert.False(Run(_water, StationCommand.New(StationAction.Dose, amount: 100)).Result.Succeeded);
+
+        _kitchen.Receive(_water.Id, StationCommand.New(StationAction.Reset));
+        _kitchen.Advance(TimeSpan.FromSeconds(10));
+        Assert.Null(State(_water).Error);
+        Assert.Equal(3, State(_water).Pressure);
     }
 
     // ---- Hilfen ----

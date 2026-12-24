@@ -16,7 +16,7 @@ public interface IStationService
     // Legt eine Beispielküche an. ConflictException, wenn schon etwas steht. productIds: Schlüssel aus products.json → Id.
     Task CreateExampleAsync(IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct = default);
 
-    // Refill, Reset oder Break. false = Station unbekannt. ConflictException, wenn die Aktion hier nicht passt.
+    // Refill, Reset oder eine simulierte Störung. false = Station unbekannt. ConflictException, wenn die Aktion hier nicht passt.
     Task<bool> SendAsync(Guid id, StationAction action, CancellationToken ct = default);
 
     // Zeitraffer. ConflictException, sobald ein echtes Gerät in der Küche steht.

@@ -6,6 +6,7 @@ const COUNTER = 0.9;   // übliche Höhe einer Arbeitsplatte
 
 export const KINDS = {
     Doser:       { label: t('Dosierer'),      device: true,  y: COUNTER, size: [0.32, 0.75, 0.4] },
+    Water:       { label: t('Wasseranschluss'), device: true, y: COUNTER, size: [0.32, 0.6, 0.4] },
     Hob:         { label: t('Herd'),          device: true,  y: COUNTER, size: [0.32, 0.06, 0.4] },
     Mixer:       { label: t('Rührer'),        device: true,  y: COUNTER, size: [0.32, 0.6, 0.4] },
     Transporter: { label: t('Transport'),     device: true,  y: COUNTER, size: [2, 0.05, 0.06] },
@@ -28,10 +29,14 @@ export function describeState({ station, state }) {
         return { text: t('meldet sich nicht'), tone: 'bad' };
     if (state.error)
         return { text: state.error, tone: 'bad' };
+    if (state.pressure === 0)
+        return { text: t('kein Wasserdruck'), tone: 'bad' };
 
     const parts = [];
     if (state.commandId) parts.push(t('arbeitet'));
     if (state.level != null) parts.push(formatAmount(state.level, station.unit));
     if (state.temperature != null) parts.push(`${Math.round(state.temperature)} °C`);
+    if (state.flow > 0) parts.push(`${number.format(state.flow)} l/min`);
+    else if (state.pressure != null) parts.push(`${number.format(state.pressure)} bar`);
     return { text: parts.join(' · ') || t('bereit'), tone: state.commandId ? 'busy' : '' };
 }

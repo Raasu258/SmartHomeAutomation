@@ -49,6 +49,8 @@ internal static class KitchenPlanner
                 problems.Add(T($"'{station.Name}' meldet sich nicht."));
             else if (state.Error is not null)
                 problems.Add(T($"'{station.Name}' hat eine Störung: {T(state.Error)}"));
+            else if (state.Pressure <= 0)
+                problems.Add(T($"'{station.Name}' hat keinen Wasserdruck. Ist der Absperrhahn auf?"));
             else if (state.Level < needed)
                 problems.Add(T($"'{station.Name}' reicht nicht: {state.Level:0.###} von {needed:0.###} da. Auffüllen."));
         }
@@ -166,7 +168,7 @@ internal static class KitchenPlanner
 
         private bool TryDose(MachineStep step, Func<string> note)
         {
-            var doser = stations.FirstOrDefault(s => s.Kind == StationKind.Doser && s.ProductId == step.ProductId);
+            var doser = stations.FirstOrDefault(s => s.Kind.Doses() && s.ProductId == step.ProductId);
 
             // Umrechnen kann scheitern: 1 EL Mehl lässt sich nicht in Gramm sagen.
             if (doser is null || products.GetValueOrDefault(step.ProductId!.Value) is not { } product

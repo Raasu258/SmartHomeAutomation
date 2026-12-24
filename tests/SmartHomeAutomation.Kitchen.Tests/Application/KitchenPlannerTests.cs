@@ -168,6 +168,20 @@ public class KitchenPlannerTests
         Assert.Contains(problems, p => p.Contains("'Herd' meldet sich nicht"));
     }
 
+    [Fact]
+    public void Water_ComesFromTheMains_AndNeedsPressure()
+    {
+        var water = AddIngredient("Wasser", 1000, MeasuringUnit.Milliliter);
+        _recipe.ChangeMachineRecipe([Dose(water, 1000)]);
+        var tap = Add("Wasser", StationKind.Water, water.ProductId);
+
+        var plan = Plan();
+
+        Assert.Equal((tap.Id, 1000m), plan.OfType<UseStation>().Select(s => (s.StationId, s.Command.Amount!.Value)).Single());
+        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _ => new StationState(Pressure: 3)));
+        Assert.Contains("keinen Wasserdruck", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _ => new StationState(Pressure: 0))));
+    }
+
     // ---- Hilfen ----
 
     private static MachineStepInput Dose(Ingredient ingredient, decimal amount) =>
@@ -196,7 +210,8 @@ public class KitchenPlannerTests
 
     private Station Add(string name, StationKind kind, Guid? productId = null)
     {
-        var station = new Station(name, kind, new Placement(0, 0, 0, 0, 1, 1, 1), productId: productId);
+        var station = new Station(name, kind, new Placement(0, 0, 0, 0, 1, 1, 1), productId: productId,
+            capacity: kind == StationKind.Doser ? 5000 : null);
         _stations.Add(station);
         return station;
     }

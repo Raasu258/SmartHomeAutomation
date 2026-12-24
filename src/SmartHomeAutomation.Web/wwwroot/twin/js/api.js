@@ -34,7 +34,7 @@ export const api = {
     updateStation: (id, station) => send('PUT', `kitchen/stations/${id}`, station),
     deleteStation: id => send('DELETE', `kitchen/stations/${id}`),
     createExample: () => send('POST', 'kitchen/stations/example'),
-    stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break
+    stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break, cut-water, leak
 
     startRun: (jobId, isTest) => send('POST', 'kitchen/run', { jobId, isTest }),
     decide: (step, decision) => send('POST', 'kitchen/run/decision', { step, decision }),   // Done, Retry

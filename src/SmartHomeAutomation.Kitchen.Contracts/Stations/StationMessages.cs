@@ -46,7 +46,11 @@ public enum StationAction
     Stop,       // sofort alles aus. Ein laufender Befehl endet mit Succeeded = false.
     Refill,     // Behälter wurde aufgefüllt
     Reset,      // Störung ist behoben
-    Break       // nur Simulator: tut so, als wäre das Gerät kaputt
+
+    // Störungen auslösen, nur im Simulator. Reset behebt sie.
+    Break,      // Gerät kaputt
+    CutWater,   // Absperrhahn zu oder kein Druck in der Leitung
+    Leak        // Wasser läuft, obwohl das Ventil zu ist
 }
 
 // Id: Der Broker darf eine Nachricht doppelt zustellen. Eine Station führt dieselbe Id nur einmal aus.
@@ -71,14 +75,17 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 
 // CommandId: woran die Station gerade arbeitet. Null = frei. Daran merkt die Steuerung, wenn ein Gerät neu gestartet ist
 // und seinen Befehl vergessen hat.
-// Temperature (Herd), Level (Dosierer: Füllstand, null = Festanschluss), PotX/PotZ (Transport: wo der Topf gerade ist).
+// Temperature (Herd), Level (Dosierer: Füllstand), PotX/PotZ (Transport: wo der Topf gerade ist),
+// Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 public sealed record StationState(
     Guid? CommandId = null,
     string? Error = null,
     double? Temperature = null,
     decimal? Level = null,
     double? PotX = null,
-    double? PotZ = null);
+    double? PotZ = null,
+    double? Pressure = null,
+    double? Flow = null);
 
 // Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
 public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);

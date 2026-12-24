@@ -2,7 +2,7 @@ using SmartHomeAutomation.Inventory.Contracts;
 
 namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 
-// ProductId, Unit und Capacity gibt es nur beim Dosierer. Capacity null = Festanschluss (Wasserleitung), wird nie leer.
+// ProductId und Unit gibt es nur bei Dosierer und Wasseranschluss, Capacity nur beim Dosierer.
 // IsSimulated: Den Zustand spielt der Simulator vor. Aus, sobald ein echtes Gerät dahintersteckt.
 public sealed record StationDto(
     Guid Id,

@@ -6,7 +6,7 @@ namespace SmartHomeAutomation.Simulator.Model;
 // Gibt eine Zutat in den Topf, bis die Menge erreicht oder der Behälter leer ist.
 internal sealed class VirtualDoser(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
-    private decimal? _level = layout.Capacity;   // startet voll. null = Festanschluss
+    private decimal? _level = layout.Capacity;   // startet voll
     private decimal _dosed;
 
     protected override decimal? DosedSoFar => _dosed;
@@ -24,7 +24,7 @@ internal sealed class VirtualDoser(LayoutStation layout, SimulatedKitchen kitche
 
         _dosed += portion;
         _level -= portion;
-        Kitchen.Pot.Add((double)portion * GramsPerUnit);
+        Kitchen.Pot.Add((double)portion * Weight.GramsPer(Layout.Unit));
 
         if (_dosed >= command.Amount)
             Finish();
@@ -41,7 +41,4 @@ internal sealed class VirtualDoser(LayoutStation layout, SimulatedKitchen kitche
         MeasuringUnit.Kilogram => 0.01m,
         _ => 1
     };
-
-    // Ein Milliliter wiegt hier immer ein Gramm. Für die Wärme im Topf ist das genau genug.
-    private double GramsPerUnit => Layout.Unit is MeasuringUnit.Liter or MeasuringUnit.Kilogram ? 1000 : 1;
 }

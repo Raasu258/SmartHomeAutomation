@@ -85,6 +85,7 @@ internal sealed class SimulatedKitchen
     private VirtualStation Create(LayoutStation layout) => layout.Kind switch
     {
         StationKind.Doser => new VirtualDoser(layout, this),
+        StationKind.Water => new VirtualWater(layout, this),
         StationKind.Hob => new VirtualHob(layout, this),
         StationKind.Mixer => new VirtualMixer(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),
