@@ -65,7 +65,8 @@
 
     private readonly MudTheme _theme = new()
     {
-        PaletteLight = new PaletteLight { Primary = "#2e7d32", AppbarBackground = "#2e7d32" },
-        PaletteDark = new PaletteDark { Primary = "#66bb6a" },
+        // Secondary benutzen die Seiten für Nebentexte, deshalb grau. MudBlazors Standard ist pink.
+        PaletteLight = new PaletteLight { Primary = "#2e7d32", Secondary = "#616161", AppbarBackground = "#2e7d32" },
+        PaletteDark = new PaletteDark { Primary = "#66bb6a", Secondary = "#bdbdbd" },
     };
 }

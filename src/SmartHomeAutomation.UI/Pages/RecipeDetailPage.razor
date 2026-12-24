@@ -92,11 +92,7 @@ else
                         <MudAvatar Color="Color.Primary" Size="Size.Small">@step.Order</MudAvatar>
                         <div style="flex: 1;">
                             <MudText>
-                                <b>@step.Name</b>
-                                @if (step.Duration > TimeSpan.Zero)
-                                {
-                                    <text>· @step.Duration.ToLabel()</text>
-                                }
+                                <b>@step.Name</b>@(step.Duration > TimeSpan.Zero ? $" · {step.Duration.ToLabel()}" : "")
                             </MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">
                                 @step.Kind.ToLabel()@(step.TargetTemperature is { } temperature ? $" auf {temperature} °C" : "")

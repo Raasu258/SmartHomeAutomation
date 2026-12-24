@@ -76,7 +76,7 @@ else
                         </MudTooltip>
                     </MudItem>
                     <MudItem xs="4" sm="2">
-                        <MudNumericField T="decimal" @bind-Value="row.Amount" Label="Menge" Min="0" HideSpinButtons="true" />
+                        <MudNumericField T="decimal" @bind-Value="row.Amount" Label="Menge" Format="0.###" Min="0" HideSpinButtons="true" />
                     </MudItem>
                     <MudItem xs="4" sm="2">
                         <MudSelect T="MeasuringUnit" @bind-Value="row.Unit" Label="Einheit" ToStringFunc="u => u.ToLabel()">
@@ -153,7 +153,7 @@ else
                             </MudItem>
                             <MudItem xs="4" sm="3">
                                 <MudNumericField T="decimal" @bind-Value="usage.Amount" Label="@(usage.Ingredient?.Unit.ToLabel() ?? "Menge")"
-                                                 Min="0" HideSpinButtons="true" />
+                                                 Format="0.###" Min="0" HideSpinButtons="true" />
                             </MudItem>
                             <MudItem xs="1" Class="d-flex align-center">
                                 <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => step.Usages.Remove(usage)"
