@@ -1,0 +1,222 @@
+extern alias Simulator;
+
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
+using Simulator::SmartHomeAutomation.Simulator;
+using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.Inventory.Contracts.Products;
+using SmartHomeAutomation.Kitchen.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
+
+namespace SmartHomeAutomation.Api.Tests.Integration;
+
+// Alles zusammen: Api, MQTT-Broker und der echte Simulator, im Zeitraffer. Nur das 3D-Modell fehlt.
+public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetime
+{
+    private const string Live = $"{Kitchen}/live";
+    private const string Stations = $"{Kitchen}/stations";
+    private const string Run = $"{Kitchen}/run";
+
+    private TestBroker _broker = null!;
+    private WebApplicationFactory<Program> _app = null!;
+    private SimulatorWorker _simulator = null!;
+    private HttpClient _http = null!;
+
+    public async Task InitializeAsync()
+    {
+        _broker = await TestBroker.StartAsync();
+        _app = Api.With(("Mqtt:Host", "127.0.0.1"), ("Mqtt:Port", _broker.Port.ToString()));
+        _http = _app.CreateClient();
+        _simulator = new SimulatorWorker(new SimulatorSettings { Host = "127.0.0.1", Port = _broker.Port }, NullLogger<SimulatorWorker>.Instance);
+        await _simulator.StartAsync(CancellationToken.None);
+        await SendAsync(HttpMethod.Put, $"{Live}/speed", new ChangeSpeedRequest(300));
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _http.PostAsync($"{Run}/stop", null);
+        foreach (var station in (await GetLiveAsync()).Stations)
+            await _http.DeleteAsync($"{Stations}/{station.Station.Id}");
+        await _simulator.StopAsync(CancellationToken.None);
+        _simulator.Dispose();
+        await _app.DisposeAsync();
+        await _broker.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task ExampleKitchen_CooksASeededRecipeAlone_AndBooksTheIngredients()
+    {
+        await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
+        await SendAsync(HttpMethod.Post, $"{Stations}/example", null);
+        var products = await GetAsync<List<ProductDto>>($"{Inventory}/products");
+        var oats = products.First(p => p is { Name: "Haferflocken", Origin: ProductOrigin.Seed });
+        await AddStockAsync(oats, 500);
+        await AddStockAsync(products.First(p => p is { Name: "Milch", Origin: ProductOrigin.Seed }), 1000);
+        var before = await StockOfAsync(oats);
+
+        var porridge = (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).First(r => r.Name == "Haferbrei mit Milch");
+        var job = await CreateAsync<JobDto>($"{Kitchen}/jobs",
+            new CreateJobRequest("Frühstück", null, DateTimeOffset.UtcNow, [new JobItemInput(porridge.Id, 2)]));
+
+        await StartAsync(job.Id);
+        // Von außen beenden geht nicht, solange der Herd an sein könnte.
+        await AssertStatusAsync(await _http.PostAsync($"{Kitchen}/jobs/{job.Id}/complete", null), HttpStatusCode.Conflict);
+        var run = await WaitForRunAsync(r => r.Status != RunStatus.Cooking);
+
+        Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
+        Assert.Equal(run.Steps.Count, run.CurrentStep);
+        await WaitUntilAsync(async () => (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status == JobStatus.Done);
+        Assert.Equal(before - 160, await StockOfAsync(oats));
+
+        // Der Dosierer war mit 1000 g voll, und der Topf steht in der Ausgabe. Stationen melden sich nur alle halbe Sekunde,
+        // deshalb kann der Stand kurz nach dem Ende noch der alte sein.
+        await WaitUntilAsync(async () =>
+        {
+            var stations = (await GetLiveAsync()).Stations;
+            var serving = stations.Single(s => s.Station.Kind == StationKind.Serving).Station.Placement;
+            return stations.Single(s => s.Station.Name == "Haferflocken").State!.Level == 840
+                   && stations.Single(s => s.Station.Kind == StationKind.Transporter).State!.PotX == serving.X;
+        });
+    }
+
+    [Fact]
+    public async Task EmptyHopper_StopsAndAsks_AndRetryDosesOnlyTheRest()
+    {
+        var (doser, job) = await PrepareDoserAsync(capacity: 200, amount: 150);
+        await StartAsync(job.Id);
+        await WaitForRunAsync(r => r.Status == RunStatus.WaitingForPerson);   // "Topf hinstellen", es gibt keinen Transport
+
+        // Mitten im Vorgang kaputt: Der Schritt schlägt fehl, bevor etwas im Topf ist.
+        await SendAsync(HttpMethod.Post, $"{Stations}/{doser.Id}/break", null);
+        await DecideAsync(RunDecision.Done);
+        var faulted = await WaitForRunAsync(r => r.Status == RunStatus.Faulted);
+        Assert.True(faulted.CanRetry);
+
+        await SendAsync(HttpMethod.Post, $"{Stations}/{doser.Id}/reset", null);
+        await DecideAsync(RunDecision.Retry);
+        var run = await WaitForRunAsync(r => r.Status is RunStatus.Finished or RunStatus.Faulted);
+
+        Assert.Equal(RunStatus.Finished, run.Status);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.Single().State!.Level == 50);
+    }
+
+    [Fact]
+    public async Task Stop_LeavesTheJobRunning_SoThatLossesCanBeEntered()
+    {
+        var (_, job) = await PrepareDoserAsync(capacity: 200, amount: 150);
+        await StartAsync(job.Id);
+
+        // Umbauen geht jetzt nicht.
+        var id = (await GetLiveAsync()).Stations.Single().Station.Id;
+        await AssertStatusAsync(await _http.DeleteAsync($"{Stations}/{id}"), HttpStatusCode.Conflict);
+
+        await SendAsync(HttpMethod.Post, $"{Run}/stop", null);
+
+        Assert.Equal(RunStatus.Stopped, (await GetLiveAsync()).Run!.Status);
+        Assert.Equal(JobStatus.Running, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
+        await AssertStatusAsync(await _http.PostAsJsonAsync($"{Kitchen}/jobs/{job.Id}/fail", new FailJobRequest([]), Json), HttpStatusCode.OK);
+    }
+
+    // Die Station verschwindet mitten im Dosieren. Niemand weiß, wie viel im Topf ist, also darf nichts wiederholt werden.
+    [Fact]
+    public async Task StationGoesSilentWhileDosing_CannotBeRetried()
+    {
+        await SendAsync(HttpMethod.Put, $"{Live}/speed", new ChangeSpeedRequest(1));
+        var (_, job) = await PrepareDoserAsync(capacity: 2000, amount: 1500);   // dauert 150 Sekunden
+        await StartAsync(job.Id);
+        await WaitForRunAsync(r => r.Status == RunStatus.WaitingForPerson);
+        await DecideAsync(RunDecision.Done);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.Single().State?.CommandId is not null);
+
+        await _simulator.StopAsync(CancellationToken.None);
+
+        var run = await WaitForRunAsync(r => r.Status == RunStatus.Faulted);
+        Assert.False(run.CanRetry);
+        Assert.Contains("meldet sich nicht mehr", run.Message);
+    }
+
+    [Fact]
+    public async Task UnpreparedKitchen_DoesNotStart_AndTheJobStaysPlanned()
+    {
+        var (_, job) = await PrepareDoserAsync(capacity: 100, amount: 150);
+
+        var response = await _http.PostAsJsonAsync(Run, new StartRunRequest(job.Id), Json);
+
+        await AssertStatusAsync(response, HttpStatusCode.Conflict);
+        Assert.Contains("100 von 150", await response.Content.ReadAsStringAsync());
+        Assert.Equal(JobStatus.Pending, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
+    }
+
+    [Fact]
+    public async Task RealDevice_SwitchesFastForwardOff()
+    {
+        var hob = new StationRequest("Herd", StationKind.Hob, new Placement(0, 0, 0, 0, 1, 1, 1), IsSimulated: false);
+        await SendAsync(HttpMethod.Post, Stations, hob);
+
+        Assert.Equal(1, (await GetLiveAsync()).Speed);
+        await AssertStatusAsync(await _http.PutAsJsonAsync($"{Live}/speed", new ChangeSpeedRequest(60), Json), HttpStatusCode.Conflict);
+    }
+
+    // ---- Hilfen ----
+
+    // Ein Dosierer und ein Job, dessen einziger Schritt daraus dosiert.
+    private async Task<(StationDto Doser, JobDto Job)> PrepareDoserAsync(decimal capacity, decimal amount)
+    {
+        var rice = await CreateAsync<ProductDto>($"{Inventory}/products", new CreateProductRequest(Unique("Reis"), MeasuringUnit.Gram,
+            new FoodDetailsInput(FoodCategory.Grain, DietType.Vegan, [], DosingKind.Granular)));
+        await AddStockAsync(rice, 5000);
+        var recipe = await CreateAsync<RecipeDto>($"{Kitchen}/recipes", new CreateRecipeRequest(Unique("Reis"), null, 1, "Test",
+            [new IngredientInput(rice.Id, amount, MeasuringUnit.Gram, null)],
+            [new CookingStepInput("Reis zugeben", null, TimeSpan.Zero, [new StepIngredientInput(0, amount)], CookingStepKind.Dose)]));
+
+        var response = await SendAsync(HttpMethod.Post, Stations,
+            new StationRequest("Reis", StationKind.Doser, new Placement(0, 0, 0, 0, 1, 1, 1), ProductId: rice.Id, Capacity: capacity));
+        var doser = await ReadAsync<StationDto>(response);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.Single().State is not null);
+        return (doser, await CreateJobAsync((recipe, 1)));
+    }
+
+    private async Task StartAsync(Guid jobId)
+    {
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.All(s => !s.IsDevice || s.State is not null));
+        await SendAsync(HttpMethod.Post, Run, new StartRunRequest(jobId));
+    }
+
+    private async Task DecideAsync(RunDecision decision) =>
+        await SendAsync(HttpMethod.Post, $"{Run}/decision", new RunDecisionRequest((await GetLiveAsync()).Run!.CurrentStep, decision));
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body)
+    {
+        var response = await _http.SendAsync(new HttpRequestMessage(method, url)
+        {
+            Content = body is null ? null : JsonContent.Create(body, body.GetType(), options: Json)
+        });
+        await AssertStatusAsync(response, HttpStatusCode.OK, HttpStatusCode.NoContent);
+        return response;
+    }
+
+    private async Task<KitchenLiveDto> GetLiveAsync() => (await _http.GetFromJsonAsync<KitchenLiveDto>(Live, Json))!;
+
+    private async Task<RunDto> WaitForRunAsync(Func<RunDto, bool> condition)
+    {
+        RunDto? run = null;
+        await WaitUntilAsync(async () => (run = (await GetLiveAsync()).Run) is not null && condition(run),
+            () => $"{run?.Status}, Schritt {run?.CurrentStep}: {run?.Message}");
+        return run!;
+    }
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition, Func<string>? describe = null)
+    {
+        for (var i = 0; i < 300; i++)
+        {
+            if (await condition())
+                return;
+            await Task.Delay(100);
+        }
+        throw new TimeoutException($"Nach 30 Sekunden nicht eingetreten. {describe?.Invoke()}");
+    }
+}

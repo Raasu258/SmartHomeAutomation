@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SmartHomeAutomation.Api\SmartHomeAutomation.Api.csproj" />
+    <!-- Alias, weil beide Projekte eine Klasse "Program" haben. Verwendung: extern alias Simulator; -->
+    <ProjectReference Include="..\..\src\SmartHomeAutomation.Simulator\SmartHomeAutomation.Simulator.csproj" Aliases="Simulator" />
   </ItemGroup>
 
   <ItemGroup>

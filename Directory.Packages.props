@@ -25,7 +25,7 @@
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="RapidOcrNet" Version="4.2.0" />
     <PackageVersion Include="SkiaSharp" Version="3.119.1" />
-    <!-- MQTT: Verbindung zu Home Assistant. Der Server (Broker) nur für Tests, damit sie keinen echten brauchen. -->
+    <!-- MQTT: Verbindung zu Home Assistant und den Küchenstationen. Der Server (Broker) nur für Tests, damit sie keinen echten brauchen. -->
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
     <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
     <!-- Integrationstests: startet die echte Api im Testprozess und ein echtes Postgres im Container. -->
@@ -37,6 +37,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <!-- Simulator: Konfiguration, Logging und Hintergrunddienst wie in ASP.NET, nur ohne Webserver. -->
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageVersion Include="MudBlazor" Version="9.11.0" />
   </ItemGroup>
 </Project>

@@ -11,6 +11,7 @@
     <Project Path="src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj" />
     <Project Path="src/SmartHomeAutomation.Kitchen/SmartHomeAutomation.Kitchen.csproj" />
     <Project Path="src/SmartHomeAutomation.SharedKernel/SmartHomeAutomation.SharedKernel.csproj" />
+    <Project Path="src/SmartHomeAutomation.Simulator/SmartHomeAutomation.Simulator.csproj" />
     <Project Path="src/SmartHomeAutomation.UI/SmartHomeAutomation.UI.csproj" />
     <Project Path="src/SmartHomeAutomation.Web/SmartHomeAutomation.Web.csproj" />
   </Folder>
@@ -32,5 +33,6 @@
     <Project Path="tests/SmartHomeAutomation.Api.Tests/SmartHomeAutomation.Api.Tests.csproj" />
     <Project Path="tests/SmartHomeAutomation.Inventory.Tests/SmartHomeAutomation.Inventory.Tests.csproj" />
     <Project Path="tests/SmartHomeAutomation.Kitchen.Tests/SmartHomeAutomation.Kitchen.Tests.csproj" />
+    <Project Path="tests/SmartHomeAutomation.Simulator.Tests/SmartHomeAutomation.Simulator.Tests.csproj" />
   </Folder>
 </Solution>
