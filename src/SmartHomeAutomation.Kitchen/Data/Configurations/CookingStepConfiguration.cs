@@ -12,7 +12,6 @@ internal sealed class CookingStepConfiguration : IEntityTypeConfiguration<Cookin
 
         builder.Property(s => s.Name).HasMaxLength(CookingStep.MaxNameLength);
         builder.Property(s => s.Description).HasMaxLength(CookingStep.MaxDescriptionLength);
-        builder.Property(s => s.Kind).HasConversion<string>().HasMaxLength(20);
 
         builder.HasMany(s => s.UsedIngredients)
             .WithOne()

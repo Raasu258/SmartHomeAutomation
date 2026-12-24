@@ -6,6 +6,4 @@ public sealed record CookingStepDto(
     string Name,
     string? Description,
     TimeSpan Duration,
-    IReadOnlyList<StepIngredientDto> UsedIngredients,
-    CookingStepKind Kind,
-    int? TargetTemperature);
+    IReadOnlyList<StepIngredientDto> UsedIngredients);

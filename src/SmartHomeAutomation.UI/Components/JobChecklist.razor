@@ -1,0 +1,50 @@
+@* Was bei einem Job der Reihe nach passiert: was die Küche macht und was man selbst macht. *@
+<MudPaper Outlined="true" Class="pa-4">
+    <MudText Typo="Typo.h6" Class="mb-1">Ablauf</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+        @(ByHand == 0 ? "Alles macht die Küche." : $"{ByHand} von {Plan.Steps.Count} Schritten sind Handarbeit.")
+    </MudText>
+    @foreach (var problem in Plan.Problems)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">@problem</MudAlert>
+    }
+    @for (var i = 0; i < Plan.Steps.Count; i++)
+    {
+        var step = Plan.Steps[i];
+        @if (i == 0 || Heading(step) != Heading(Plan.Steps[i - 1]))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2" Style="display: block;">@Heading(step)</MudText>
+        }
+        <div class="d-flex align-center gap-2 py-1">
+            @if (i < Plan.CurrentStep)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" Title="Erledigt" />
+            }
+            else if (step.IsByHand)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.PanTool" Size="Size.Small" Color="Color.Secondary" Title="Von Hand" />
+            }
+            else if (step.StationId is null)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Size="Size.Small" Color="Color.Primary" Title="Warten" />
+            }
+            else
+            {
+                <MudIcon Icon="@Icons.Material.Filled.PrecisionManufacturing" Size="Size.Small" Color="Color.Primary" Title="Küche" />
+            }
+            <MudText Typo="Typo.body2" Style="@(i == Plan.CurrentStep ? "font-weight: 600;" : null)">@step.Text</MudText>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public JobPlanDto Plan { get; set; } = null!;
+
+    private int ByHand => Plan.Steps.Count(s => s.IsByHand);
+
+    // Den Namen des Rezepts nur dazuschreiben, wenn der Job mehrere hat.
+    private string Heading(RunStepDto step) =>
+        step.RecipeStep is null ? step.RecipeName
+        : Plan.Steps.Any(s => s.RecipeName != step.RecipeName) ? $"{step.RecipeName} · {step.RecipeStep}"
+        : step.RecipeStep;
+}

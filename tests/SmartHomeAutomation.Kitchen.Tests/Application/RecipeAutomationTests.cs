@@ -8,8 +8,6 @@ namespace SmartHomeAutomation.Kitchen.Tests.Application;
 
 public class RecipeAutomationTests
 {
-    private static readonly TimeSpan TenMinutes = TimeSpan.FromMinutes(10);
-
     private readonly Recipe _recipe = new("Nudeln", "test", 2);
     private readonly Dictionary<Guid, ProductDto> _products = [];
 
@@ -17,27 +15,13 @@ public class RecipeAutomationTests
     public void DosingHeatingAndWaiting_NeedsNoHuman()
     {
         var pasta = AddIngredient("Nudeln", DosingKind.Granular);
-        _recipe.AddStep("Nudeln zugeben", null, TimeSpan.Zero, [(pasta.Id, 200)], CookingStepKind.Dose);
-        _recipe.AddStep("Kochen", null, TenMinutes, null, CookingStepKind.Heat, 100);
-        _recipe.AddStep("Ziehen lassen", null, TenMinutes, null, CookingStepKind.Wait);
 
-        Assert.Empty(Issues());
+        Assert.Empty(Issues(Dose(pasta, 200), new(MachineStepKind.Heat, TargetTemperature: 100), new(MachineStepKind.Wait, Seconds: 60)));
     }
 
     [Fact]
-    public void WithoutSteps_IsNotAutomatable() => Assert.Single(Issues());
-
-    [Theory]
-    [InlineData(CookingStepKind.Manual, "Handarbeit")]
-    [InlineData(CookingStepKind.Dose, "keine Zutat")]
-    [InlineData(CookingStepKind.Heat, "keine Zieltemperatur")]
-    [InlineData(CookingStepKind.Wait, "keine Dauer")]
-    public void IncompleteStep_IsNamed(CookingStepKind kind, string reason)
-    {
-        _recipe.AddStep("Kochen", null, TimeSpan.Zero, null, kind);
-
-        Assert.Contains(reason, Assert.Single(Issues()));
-    }
+    public void ManualStep_IsNamed() =>
+        Assert.Contains("Schritt 1 ist Handarbeit: Anrichten", Assert.Single(Issues(new MachineStepInput(MachineStepKind.Manual, Instruction: "Anrichten"))));
 
     [Theory]
     [InlineData(null, "nicht angegeben")]
@@ -45,53 +29,44 @@ public class RecipeAutomationTests
     public void IngredientThatCannotBeDosed_IsNamed(DosingKind? dosing, string reason)
     {
         var onion = AddIngredient("Zwiebel", dosing);
-        _recipe.AddStep("Zwiebel zugeben", null, TimeSpan.Zero, [(onion.Id, 200)], CookingStepKind.Dose);
 
-        Assert.Contains(reason, Assert.Single(Issues()));
+        Assert.Contains(reason, Assert.Single(Issues(Dose(onion, 200))));
     }
 
-    // Die Zutat steht im Heiz-Schritt. Eine Maschine wüsste nicht, wie sie dort in den Topf kommt.
     [Fact]
-    public void IngredientOutsideOfDoseSteps_IsNamed()
+    public void ForgottenIngredient_IsNamed()
     {
         var pasta = AddIngredient("Nudeln", DosingKind.Granular);
-        _recipe.AddStep("Etwas zugeben", null, TimeSpan.Zero, [(pasta.Id, 50)], CookingStepKind.Dose);
-        _recipe.AddStep("Kochen", null, TenMinutes, [(pasta.Id, 150)], CookingStepKind.Heat, 100);
 
-        Assert.Contains("50 von 200", Assert.Single(Issues()));
+        Assert.Contains("150 g Nudeln", Assert.Single(Issues(Dose(pasta, 50))));
     }
 
+    // Die Mengen passen dann vielleicht gar nicht mehr zusammen, nicht einmal die Einheit.
     [Fact]
-    public void Pinch_IsTooVague()
+    public void OutdatedRecipe_IsNotChecked()
     {
-        var salt = AddIngredient("Salz", DosingKind.Granular, 1, MeasuringUnit.Pinch);
-        _recipe.AddStep("Salzen", null, TimeSpan.Zero, [(salt.Id, 1)], CookingStepKind.Dose);
+        var pasta = AddIngredient("Nudeln", DosingKind.Granular);
+        _recipe.ChangeMachineRecipe([Dose(pasta, 50)]);
+        _recipe.ClearIngredients();
+        _recipe.AddIngredient(pasta.ProductId, 1, MeasuringUnit.Piece);
+        _recipe.StartNewRevision();
 
-        Assert.Contains("geschätzt", Assert.Single(Issues()));
+        Assert.Empty(RecipeAutomation.FindIssues(_recipe, _products));
     }
 
-    [Theory]
-    [InlineData(29)]
-    [InlineData(251)]
-    public void ImpossibleTemperature_Throws(int temperature) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            _recipe.AddStep("Kochen", null, TenMinutes, null, CookingStepKind.Heat, temperature));
-
-    [Fact]
-    public void TemperatureWithoutHeating_Throws() =>
-        Assert.Throws<ArgumentException>(() => _recipe.AddStep("Warten", null, TenMinutes, null, CookingStepKind.Wait, 100));
-
-    [Fact]
-    public void UndefinedKind_Throws() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => _recipe.AddStep("Warten", null, TenMinutes, null, (CookingStepKind)99));
-
-    private IReadOnlyList<string> Issues() => RecipeAutomation.FindIssues(_recipe, _products);
-
-    private Ingredient AddIngredient(string name, DosingKind? dosing, decimal amount = 200, MeasuringUnit unit = MeasuringUnit.Gram)
+    private IReadOnlyList<string> Issues(params MachineStepInput[] steps)
     {
-        var product = new ProductDto(Guid.NewGuid(), name, MeasuringUnit.Gram, ProductOrigin.UserCreated, false, null, DateTime.UtcNow,
-            new FoodDetailsDto(FoodCategory.Other, DietType.Vegan, [], dosing), null, null, null, [], null, false);
+        _recipe.ChangeMachineRecipe(steps);
+        return RecipeAutomation.FindIssues(_recipe, _products);
+    }
+
+    private static MachineStepInput Dose(Ingredient ingredient, decimal amount) =>
+        new(MachineStepKind.Dose, ProductId: ingredient.ProductId, Amount: amount, Unit: ingredient.Unit);
+
+    private Ingredient AddIngredient(string name, DosingKind? dosing)
+    {
+        var product = TestProducts.Food(name, MeasuringUnit.Gram, dosing);
         _products[product.Id] = product;
-        return _recipe.AddIngredient(product.Id, amount, unit);
+        return _recipe.AddIngredient(product.Id, 200, MeasuringUnit.Gram);
     }
 }

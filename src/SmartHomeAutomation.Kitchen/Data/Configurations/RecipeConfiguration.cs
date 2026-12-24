@@ -32,6 +32,12 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
             .HasForeignKey(s => s.RecipeId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // Höchstens ein Maschinenrezept pro Rezept. HasOne/WithOne legt dafür einen eindeutigen Index an.
+        builder.HasOne(r => r.MachineRecipe)
+            .WithOne()
+            .HasForeignKey<MachineRecipe>(m => m.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         // Fehlt das Bild, bleibt das Rezept. Das Bild beim Löschen des Rezepts mitzunehmen, erledigt der RecipeService.
         builder.HasOne<StoredImage>()
             .WithMany()

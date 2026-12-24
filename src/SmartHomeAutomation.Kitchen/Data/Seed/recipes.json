@@ -12,20 +12,23 @@
       { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" }
     ],
     "steps": [
-      { "name": "Wasser und Salz in den Topf", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
-      { "name": "Wasser aufkochen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Nudeln zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "pasta", "amount": 200 } ] },
-      { "name": "Nudeln kochen", "kind": "Heat", "durationMinutes": 10, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Sauce zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
-      { "name": "Sauce erhitzen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 80,
-        "usedIngredients": [] },
-      { "name": "Anrichten", "kind": "Manual", "durationMinutes": 1,
-        "usedIngredients": [] }
+      { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
+      { "name": "Nudeln kochen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
+      { "name": "Sauce zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
+      { "name": "Anrichten", "durationMinutes": 1, "usedIngredients": [] }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "water", "amount": 1000 },
+      { "kind": "Dose", "step": 1, "ref": "salt", "amount": 5 },
+      { "kind": "Heat", "step": 1, "temperature": 100 },
+      { "kind": "Dose", "step": 2, "ref": "pasta", "amount": 200 },
+      { "kind": "Mix", "step": 2, "seconds": 20, "power": 30 },
+      { "kind": "Heat", "step": 2, "temperature": 98, "seconds": 580, "power": 60 },
+      { "kind": "Dose", "step": 3, "ref": "sauce", "amount": 250 },
+      { "kind": "Dose", "step": 3, "ref": "oil", "amount": 10 },
+      { "kind": "Mix", "step": 3, "seconds": 30, "power": 40 },
+      { "kind": "Heat", "step": 3, "temperature": 80, "seconds": 120, "power": 50 },
+      { "kind": "Manual", "step": 4, "instruction": "Auf zwei Teller verteilen" }
     ]
   },
   {
@@ -42,20 +45,23 @@
       { "ref": "cheese", "productKey": "cheese", "amount": 30, "unit": "Gram" }
     ],
     "steps": [
-      { "name": "Wasser und Salz in den Topf", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
-      { "name": "Wasser aufkochen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Nudeln zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "pasta", "amount": 200 } ] },
-      { "name": "Nudeln kochen", "kind": "Heat", "durationMinutes": 10, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Sauce zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
-      { "name": "Sauce erhitzen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 80,
-        "usedIngredients": [] },
-      { "name": "Käse darüberstreuen", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] }
+      { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
+      { "name": "Nudeln kochen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
+      { "name": "Sauce zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
+      { "name": "Käse darüberstreuen", "durationMinutes": 0, "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "water", "amount": 1000 },
+      { "kind": "Dose", "step": 1, "ref": "salt", "amount": 5 },
+      { "kind": "Heat", "step": 1, "temperature": 100 },
+      { "kind": "Dose", "step": 2, "ref": "pasta", "amount": 200 },
+      { "kind": "Mix", "step": 2, "seconds": 20, "power": 30 },
+      { "kind": "Heat", "step": 2, "temperature": 98, "seconds": 580, "power": 60 },
+      { "kind": "Dose", "step": 3, "ref": "sauce", "amount": 250 },
+      { "kind": "Dose", "step": 3, "ref": "oil", "amount": 10 },
+      { "kind": "Mix", "step": 3, "seconds": 30, "power": 40 },
+      { "kind": "Heat", "step": 3, "temperature": 80, "seconds": 120, "power": 50 },
+      { "kind": "Dose", "step": 4, "ref": "cheese", "amount": 30 }
     ]
   },
   {
@@ -71,22 +77,22 @@
       { "ref": "cheese", "productKey": "cheese", "amount": 30, "unit": "Gram" }
     ],
     "steps": [
-      { "name": "Wasser und Salz in den Topf", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
-      { "name": "Wasser aufkochen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Nudeln zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "pasta", "amount": 200 } ] },
-      { "name": "Nudeln kochen", "kind": "Heat", "durationMinutes": 10, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Sahne zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "cream", "amount": 200 } ] },
-      { "name": "Sahne erhitzen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 80,
-        "usedIngredients": [] },
-      { "name": "Käse zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] },
-      { "name": "Käse einrühren", "kind": "Mix", "durationMinutes": 1,
-        "usedIngredients": [] }
+      { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
+      { "name": "Nudeln kochen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
+      { "name": "Sahne zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "cream", "amount": 200 } ] },
+      { "name": "Käse einrühren", "durationMinutes": 1, "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "water", "amount": 1000 },
+      { "kind": "Dose", "step": 1, "ref": "salt", "amount": 5 },
+      { "kind": "Heat", "step": 1, "temperature": 100 },
+      { "kind": "Dose", "step": 2, "ref": "pasta", "amount": 200 },
+      { "kind": "Mix", "step": 2, "seconds": 20, "power": 30 },
+      { "kind": "Heat", "step": 2, "temperature": 98, "seconds": 580, "power": 60 },
+      { "kind": "Dose", "step": 3, "ref": "cream", "amount": 200 },
+      { "kind": "Heat", "step": 3, "temperature": 80, "seconds": 60, "power": 40, "instruction": "Sahne brennt leicht an, deshalb wenig Leistung" },
+      { "kind": "Dose", "step": 4, "ref": "cheese", "amount": 30 },
+      { "kind": "Mix", "step": 4, "seconds": 60, "power": 50 }
     ]
   },
   {
@@ -102,18 +108,21 @@
       { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" }
     ],
     "steps": [
-      { "name": "Wasser und Salz in den Topf", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "water", "amount": 400 }, { "ref": "salt", "amount": 3 } ] },
-      { "name": "Wasser aufkochen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Reis zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "rice", "amount": 180 } ] },
-      { "name": "Reis kochen", "kind": "Heat", "durationMinutes": 18, "targetTemperature": 100,
-        "usedIngredients": [] },
-      { "name": "Sauce zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
-      { "name": "Sauce erhitzen", "kind": "Heat", "durationMinutes": 5, "targetTemperature": 80,
-        "usedIngredients": [] }
+      { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 400 }, { "ref": "salt", "amount": 3 } ] },
+      { "name": "Reis kochen", "durationMinutes": 18, "usedIngredients": [ { "ref": "rice", "amount": 180 } ], "description": "Bei kleiner Hitze, bis das Wasser aufgesogen ist." },
+      { "name": "Sauce zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "water", "amount": 400 },
+      { "kind": "Dose", "step": 1, "ref": "salt", "amount": 3 },
+      { "kind": "Heat", "step": 1, "temperature": 100 },
+      { "kind": "Dose", "step": 2, "ref": "rice", "amount": 180 },
+      { "kind": "Mix", "step": 2, "seconds": 15, "power": 30 },
+      { "kind": "Heat", "step": 2, "temperature": 96, "seconds": 1080, "power": 40 },
+      { "kind": "Dose", "step": 3, "ref": "sauce", "amount": 250 },
+      { "kind": "Dose", "step": 3, "ref": "oil", "amount": 10 },
+      { "kind": "Mix", "step": 3, "seconds": 30, "power": 40 },
+      { "kind": "Heat", "step": 3, "temperature": 80, "seconds": 120, "power": 50 }
     ]
   },
   {
@@ -126,16 +135,16 @@
       { "ref": "oats", "productKey": "oats", "amount": 80, "unit": "Gram" }
     ],
     "steps": [
-      { "name": "Milch in den Topf", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "milk", "amount": 300 } ] },
-      { "name": "Milch erhitzen", "kind": "Heat", "durationMinutes": 4, "targetTemperature": 90,
-        "usedIngredients": [] },
-      { "name": "Haferflocken zugeben", "kind": "Dose", "durationMinutes": 0,
-        "usedIngredients": [ { "ref": "oats", "amount": 80 } ] },
-      { "name": "Einrühren", "kind": "Mix", "durationMinutes": 1,
-        "usedIngredients": [] },
-      { "name": "Quellen lassen", "kind": "Wait", "durationMinutes": 5,
-        "usedIngredients": [] }
+      { "name": "Milch erhitzen", "durationMinutes": 4, "usedIngredients": [ { "ref": "milk", "amount": 300 } ] },
+      { "name": "Haferflocken einrühren", "durationMinutes": 1, "usedIngredients": [ { "ref": "oats", "amount": 80 } ] },
+      { "name": "Quellen lassen", "durationMinutes": 5, "usedIngredients": [] }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "milk", "amount": 300 },
+      { "kind": "Heat", "step": 1, "temperature": 90, "power": 50, "instruction": "Milch brennt leicht an, deshalb halbe Leistung" },
+      { "kind": "Dose", "step": 2, "ref": "oats", "amount": 80 },
+      { "kind": "Mix", "step": 2, "seconds": 60, "power": 40 },
+      { "kind": "Wait", "step": 3, "seconds": 300 }
     ]
   }
 ]

@@ -30,6 +30,23 @@ public class SimulatedKitchenTests
     }
 
     [Fact]
+    public void LessPower_TakesLonger()
+    {
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_water);
+        Do(_water, StationAction.Dose, amount: 500);
+        MovePotTo(_hob);
+        var full = Run(_hob, StationCommand.New(StationAction.Heat, targetTemperature: 60, seconds: 0)).Duration;
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_water);
+        Do(_water, StationAction.Dose, amount: 500);
+        MovePotTo(_hob);
+        var half = Run(_hob, StationCommand.New(StationAction.Heat, targetTemperature: 60, seconds: 0, power: 50)).Duration;
+
+        Assert.InRange(half / full, 1.9, 2.3);
+    }
+
+    [Fact]
     public void ColdPasta_CoolsTheWaterDown_AndThePotCoolsWithoutHeat()
     {
         _kitchen.Pot.Add(1000);

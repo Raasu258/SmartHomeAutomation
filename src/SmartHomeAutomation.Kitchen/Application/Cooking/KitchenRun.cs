@@ -10,7 +10,7 @@ internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<Plann
     private readonly Lock _lock = new();
     private readonly DateTime _startedAt = DateTime.UtcNow;
     private readonly List<RunStepDto> _steps =
-        steps.Select(s => new RunStepDto(s.RecipeName, s.Text, (s as UseStation)?.StationId)).ToList();
+        steps.Select(s => s.ToDto()).ToList();
 
     private int _current;
     private RunStatus _status = RunStatus.Cooking;

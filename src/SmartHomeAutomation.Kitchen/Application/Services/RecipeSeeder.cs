@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Data.Seed;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
@@ -54,10 +55,20 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
         foreach (var step in entry.Steps)
         {
             var used = step.UsedIngredients.Select(u => (ResolveRef(step.Name, u.Ref), u.Amount));
-            recipe.AddStep(step.Name, step.Description, TimeSpan.FromMinutes(step.DurationMinutes), used, step.Kind, step.TargetTemperature);
+            recipe.AddStep(step.Name, step.Description, TimeSpan.FromMinutes(step.DurationMinutes), used);
         }
 
+        if (entry.MachineSteps is { } machineSteps)
+            recipe.ChangeMachineRecipe(machineSteps.Select(BuildMachineStep).ToList());
+
         return recipe;
+
+        MachineStepInput BuildMachineStep(MachineStepSeedEntry step)
+        {
+            var ingredient = step.Ref is null ? null : recipe.Ingredients.First(i => i.Id == ResolveRef($"{step.Kind} {step.Ref}", step.Ref));
+            return new MachineStepInput(step.Kind, step.Step, step.Instruction,
+                ingredient?.ProductId, step.Amount, ingredient?.Unit, step.Temperature, step.Seconds, step.Power);
+        }
 
         Guid ResolveRef(string stepName, string reference) =>
             ingredientIds.TryGetValue(reference, out var id)

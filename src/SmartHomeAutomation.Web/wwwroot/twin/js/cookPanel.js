@@ -70,10 +70,17 @@ export class CookPanel {
             return;
         }
 
-        const steps = el('ol', { className: 'steps' }, ...run.steps.map((step, i) => el('li', {
-            className: i < run.currentStep ? 'done' : i === run.currentStep && isActive(run) ? 'now' : '',
-            textContent: step.text,
-        })));
+        // Den Namen des Rezepts nur dazuschreiben, wenn der Job mehrere hat.
+        const several = run.steps.some(s => s.recipeName !== run.steps[0].recipeName);
+        const heading = step => !step ? null : !step.recipeStep ? step.recipeName
+            : several ? `${step.recipeName} · ${step.recipeStep}` : step.recipeStep;
+        const steps = el('ol', { className: 'steps' }, ...run.steps.flatMap((step, i) => [
+            heading(step) === heading(run.steps[i - 1]) ? null : el('li', { className: 'heading', textContent: heading(step) }),
+            el('li', {
+                className: i < run.currentStep ? 'done' : i === run.currentStep && isActive(run) ? 'now' : '',
+                textContent: step.text,
+            }),
+        ]));
         this.#run.replaceChildren(el('h2', {}, run.jobName), this.#createNotice(run) ?? '', steps);
         steps.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
     }

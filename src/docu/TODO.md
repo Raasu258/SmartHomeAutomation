@@ -59,7 +59,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 - ✅ Simulierte Küche mit 3D-Ansicht zum Nachbauen, Steuerung über MQTT → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ Verlauf aller Bestandsänderungen, Mindestbestand, Einkaufsliste → Aufgabe 7 und 8 im Stock-Guide.
 - ✅ Wochenplan (`/plan`) und Rezeptvorschläge für bald Ablaufendes (Startseite).
-- ✅ Rezeptschritte und Zutaten so beschrieben, dass auch eine Maschine sie versteht → [`vision/automation-principles.md`](../vision/automation-principles.md).
+- ✅ Rezept für Menschen und Maschinenrezept getrennt, Checkliste auf der Job-Seite → [`machine-recipes.md`](machine-recipes.md).
 - ✅ Home Assistant über MQTT → [`home-assistant.md`](home-assistant.md).
 - ✅ Login mit Haushalts-Passwort und API-Key, tägliche Sicherung nach `./backups` → `.env.example`, `docker/backup.sh`.
 - ✅ Barcode- und Kassenzettel-Scan neu gebaut, Laden-Erkennung und Open Food Facts repariert.

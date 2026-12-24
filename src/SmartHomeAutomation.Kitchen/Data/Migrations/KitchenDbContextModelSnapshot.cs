@@ -36,11 +36,6 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                     b.Property<TimeSpan>("Duration")
                         .HasColumnType("interval");
 
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -51,9 +46,6 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
 
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uuid");
-
-                    b.Property<int?>("TargetTemperature")
-                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -150,6 +142,78 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                     b.ToTable("JobItems", "kitchen");
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.MachineRecipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RecipeRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipeId")
+                        .IsUnique();
+
+                    b.ToTable("MachineRecipes", "kitchen");
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.MachineStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("Instruction")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("MachineRecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Power")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("RecipeStep")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Seconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TargetTemperature")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MachineRecipeId");
+
+                    b.ToTable("MachineSteps", "kitchen");
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Recipe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -174,6 +238,9 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Servings")
                         .HasColumnType("integer");
@@ -364,6 +431,24 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                     b.Navigation("Recipe");
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.MachineRecipe", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Kitchen.Domain.Entities.Recipe", null)
+                        .WithOne("MachineRecipe")
+                        .HasForeignKey("SmartHomeAutomation.Kitchen.Domain.Entities.MachineRecipe", "RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.MachineStep", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Kitchen.Domain.Entities.MachineRecipe", null)
+                        .WithMany("Steps")
+                        .HasForeignKey("MachineRecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Recipe", b =>
                 {
                     b.HasOne("SmartHomeAutomation.SharedKernel.Images.StoredImage", null)
@@ -397,11 +482,18 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.MachineRecipe", b =>
+                {
+                    b.Navigation("Steps");
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Recipe", b =>
                 {
                     b.Navigation("CookingSteps");
 
                     b.Navigation("Ingredients");
+
+                    b.Navigation("MachineRecipe");
                 });
 #pragma warning restore 612, 618
         }

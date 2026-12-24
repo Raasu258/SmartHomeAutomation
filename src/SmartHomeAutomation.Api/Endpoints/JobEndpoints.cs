@@ -3,6 +3,7 @@ using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
 
 namespace SmartHomeAutomation.Api.Endpoints;
 
@@ -28,6 +29,7 @@ internal static class JobEndpoints
 
         group.MapGet("/{id:guid}/availability", GetAvailability);
         group.MapGet("/{id:guid}/reserved", GetReserved);
+        group.MapGet("/{id:guid}/plan", GetPlan);
 
         return app;
     }
@@ -74,6 +76,10 @@ internal static class JobEndpoints
     private static async Task<Results<Ok<IReadOnlyList<ProductAmount>>, NotFound>> GetReserved(
         Guid id, IJobService service, CancellationToken ct) =>
         await service.GetReservedAsync(id, ct) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
+
+    // Die Checkliste: was die Küche tun wird, was von Hand zu tun ist und wie weit sie ist.
+    private static async Task<Results<Ok<JobPlanDto>, NotFound>> GetPlan(Guid id, IJobPlanService service, CancellationToken ct) =>
+        await service.GetAsync(id, ct) is { } plan ? TypedResults.Ok(plan) : TypedResults.NotFound();
 
     private static Results<Ok<JobDto>, NotFound> OkOrNotFound(JobDto? job) =>
         job is not null ? TypedResults.Ok(job) : TypedResults.NotFound();

@@ -366,6 +366,25 @@ Content-Type: application/json
   ]
 }
 
+### Maschinenrezept: Vorschlag aus dem Text des Rezepts (wird nicht gespeichert)
+GET {{host}}/api/kitchen/recipes/{{recipeId}}/machine/draft
+
+### Maschinenrezept anlegen/ersetzen. recipeRevision = "revision" aus "Rezept im Detail"
+PUT {{host}}/api/kitchen/recipes/{{recipeId}}/machine
+Content-Type: application/json
+
+{
+  "recipeRevision": 2,
+  "steps": [
+    { "kind": "Dose", "recipeStep": 1, "productId": "{{pastaId}}", "amount": 400, "unit": "Gram" },
+    { "kind": "Heat", "recipeStep": 1, "targetTemperature": 98, "seconds": 660, "power": 60 },
+    { "kind": "Manual", "instruction": "Abgießen" }
+  ]
+}
+
+### Maschinenrezept löschen
+DELETE {{host}}/api/kitchen/recipes/{{recipeId}}/machine
+
 ### Rezeptbild setzen/ersetzen
 PUT {{host}}/api/kitchen/recipes/{{recipeId}}/image
 Content-Type: multipart/form-data; boundary=Bild
@@ -407,6 +426,9 @@ GET {{host}}/api/kitchen/jobs
 
 ### Job im Detail
 GET {{host}}/api/kitchen/jobs/{{jobId}}
+
+### Checkliste: was die Küche tut und was von Hand zu tun ist
+GET {{host}}/api/kitchen/jobs/{{jobId}}/plan
 
 ### Job ändern
 PUT {{host}}/api/kitchen/jobs/{{jobId}}

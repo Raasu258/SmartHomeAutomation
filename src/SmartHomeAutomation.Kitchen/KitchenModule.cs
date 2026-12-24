@@ -17,6 +17,7 @@ public static class KitchenModule
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", KitchenDbContext.Schema)));
 
         services.AddScoped<IRecipeService, RecipeService>();
+        services.AddScoped<IMachineRecipeService, MachineRecipeService>();
         services.AddScoped<IJobService, JobService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IShoppingListService, ShoppingListService>();
@@ -33,6 +34,7 @@ public static class KitchenModule
         services.AddSingleton<IStationGateway, NoStationGateway>();
         services.AddSingleton<IKitchenRunner, KitchenRunner>();
         services.AddScoped<RunPreparation>();
+        services.AddScoped<IJobPlanService, JobPlanService>();
         services.AddScoped<IStationService, StationService>();
 
         return services;

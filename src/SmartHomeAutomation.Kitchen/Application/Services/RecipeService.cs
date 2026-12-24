@@ -30,7 +30,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
 
     public async Task<RecipeDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        var recipe = await LoadRecipe(tracking: false).FirstOrDefaultAsync(r => r.Id == id, ct);
+        var recipe = await db.Recipes.WithDetails().AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (recipe is null)
             return null;
 
@@ -54,7 +54,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
 
     public async Task<RecipeDto?> UpdateAsync(Guid id, UpdateRecipeRequest request, CancellationToken ct = default)
     {
-        var recipe = await LoadRecipe(tracking: true).FirstOrDefaultAsync(r => r.Id == id, ct);
+        var recipe = await db.Recipes.WithDetails().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (recipe is null)
             return null;
 
@@ -62,6 +62,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         var alreadyUsed = recipe.Ingredients.Select(i => i.ProductId).ToHashSet();
         var products = await LoadValidFoodProductsAsync(request.Ingredients, alreadyUsed, ct);
 
+        var before = DescribeCooking(recipe);
         recipe.Rename(request.Name);
         recipe.ChangeDescription(request.Description);
         recipe.ChangeServings(request.Servings);
@@ -71,6 +72,8 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         recipe.ClearIngredients();
         var ingredients = AddIngredients(recipe, request.Ingredients);
         AddSteps(recipe, request.Steps, ingredients);
+        if (DescribeCooking(recipe) != before)
+            recipe.StartNewRevision();
 
         await db.SaveChangesAsync(ct);
 
@@ -96,14 +99,17 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         return deleted > 0;
     }
 
-    private IQueryable<Recipe> LoadRecipe(bool tracking)
+    // Alles, was fürs Kochen zählt, als ein Text zum Vergleichen. Wer nur den Namen oder das Bild ändert, muss das
+    // Maschinenrezept nicht neu prüfen. (Mit Format, weil 200 aus der Datenbank als 200,000 zurückkommt.)
+    private static string DescribeCooking(Recipe recipe)
     {
-        var query = db.Recipes
-            .Include(r => r.Ingredients)
-            .Include(r => r.CookingSteps).ThenInclude(s => s.UsedIngredients)
-            .AsSplitQuery();
+        var ingredients = recipe.Ingredients.ToDictionary(i => i.Id, i => $"{i.ProductId} {i.Amount:0.###} {i.Unit}");
+        var steps = recipe.CookingSteps.OrderBy(s => s.Order).Select(s =>
+            $"{s.Name}|{s.Description}|{s.Duration}|{Join(s.UsedIngredients.Select(u => $"{u.Amount:0.###} von {ingredients[u.IngredientId]}"))}");
+        return $"{recipe.Servings}\n{Join(ingredients.Values)}\n{string.Join("\n", steps)}";
 
-        return tracking ? query : query.AsNoTracking();
+        // Sortiert, weil die Datenbank bei Zutaten keine Reihenfolge verspricht.
+        static string Join(IEnumerable<string> texts) => string.Join(", ", texts.Order(StringComparer.Ordinal));
     }
 
     // Jede Zutat muss auf ein existierendes, nicht archiviertes Lebensmittel zeigen
@@ -164,7 +170,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
                     return (ingredients[u.IngredientIndex].Id, u.Amount);
                 });
 
-            recipe.AddStep(input.Name, input.Description, input.Duration, used, input.Kind, input.TargetTemperature);
+            recipe.AddStep(input.Name, input.Description, input.Duration, used);
         }
     }
 }

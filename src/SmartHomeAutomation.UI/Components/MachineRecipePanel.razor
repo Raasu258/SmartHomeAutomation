@@ -1,0 +1,84 @@
+@* Das Maschinenrezept auf der Rezeptseite: Schritte zum Lesen, und was daran noch Handarbeit ist. *@
+<MudPaper Outlined="true" Class="pa-4">
+    <div class="d-flex align-center gap-2 mb-1">
+        <MudText Typo="Typo.h6" Style="flex: 1;">Maschinenrezept</MudText>
+        <MudButton Size="Size.Small" Href="@($"recipes/{Recipe.Id}/machine")"
+                   StartIcon="@(Machine is null ? Icons.Material.Filled.Add : Icons.Material.Filled.Edit)">
+            @(Machine is null ? "Anlegen" : "Bearbeiten")
+        </MudButton>
+    </div>
+
+    @if (Machine is null)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Noch keins. Ein Job mit diesem Rezept ist eine Checkliste, die man von Hand abarbeitet.
+        </MudText>
+    }
+    else
+    {
+        @if (Machine.IsOutdated)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">
+                Das Rezept wurde geändert. Bitte das Maschinenrezept prüfen und speichern, vorher kocht die Küche es nicht.
+            </MudAlert>
+        }
+        @foreach (var step in Machine.Steps)
+        {
+            @if (step.RecipeStep != Machine.Steps.ElementAtOrDefault(step.Order - 2)?.RecipeStep || step.Order == 1)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2" Style="display: block;">
+                    @(Recipe.Steps.FirstOrDefault(s => s.Order == step.RecipeStep)?.Name ?? "Zusätzlich")
+                </MudText>
+            }
+            <div class="d-flex align-center gap-2 py-1">
+                <MudIcon Icon="@step.Kind.ToIcon()" Size="Size.Small" Color="Color.Primary" Title="@step.Kind.ToLabel()" />
+                <div>
+                    <MudText Typo="Typo.body2">@Describe(step)</MudText>
+                    @if (step.Instruction is not null && step.Kind != MachineStepKind.Manual)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@step.Instruction</MudText>
+                    }
+                </div>
+            </div>
+        }
+
+        <MudDivider Class="my-3" />
+        @if (Machine.IsOutdated)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Ob es allein kochbar ist, zeigt sich nach dem Prüfen.</MudText>
+        }
+        else if (Machine.Issues.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Success">Eine voll ausgestattete Küche kocht das allein.</MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Ganz ohne Hilfe geht es noch nicht:</MudText>
+            @foreach (var issue in Machine.Issues)
+            {
+                <MudText Typo="Typo.body2">• @issue</MudText>
+            }
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public RecipeDto Recipe { get; set; } = null!;
+
+    private MachineRecipeDto? Machine => Recipe.MachineRecipe;
+
+    private static string Describe(MachineStepDto step)
+    {
+        var product = step.ProductId is null ? null : $"{step.Amount:0.###} {step.Unit?.ToLabel()} {step.ProductName}";
+        string?[] parts = step.Kind == MachineStepKind.Manual
+            ? [step.Instruction, product]
+            :
+            [
+                product,
+                step.TargetTemperature is null ? null : $"{step.TargetTemperature} °C",
+                step.Seconds == 0 ? null : TimeSpan.FromSeconds(step.Seconds).ToExactLabel() + (step.Kind == MachineStepKind.Heat ? " halten" : ""),
+                step.Power is null ? null : $"{step.Power} % Leistung",
+            ];
+        return string.Join(" · ", parts.OfType<string>());
+    }
+}

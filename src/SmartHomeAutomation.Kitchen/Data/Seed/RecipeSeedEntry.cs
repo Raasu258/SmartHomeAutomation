@@ -12,7 +12,8 @@ internal sealed record RecipeSeedEntry(
     int Servings,
     IReadOnlyList<IngredientSeedEntry> Ingredients,
     IReadOnlyList<CookingStepSeedEntry> Steps,
-    string? Description = null);
+    string? Description = null,
+    IReadOnlyList<MachineStepSeedEntry>? MachineSteps = null);
 
 // Ref: rezeptinterner Name der Zutat, auf den sich die Schritte beziehen.
 // ProductKey: der "key" aus products.json, wird über die Map des ProductSeeders zur Product.Id.
@@ -22,9 +23,18 @@ internal sealed record CookingStepSeedEntry(
     string Name,
     int DurationMinutes,
     IReadOnlyList<StepIngredientSeedEntry> UsedIngredients,
-    string? Description = null,
-    CookingStepKind Kind = CookingStepKind.Manual,
-    int? TargetTemperature = null);
+    string? Description = null);
+
+// Step: Nummer des Rezeptschritts, den er umsetzt. Bedeutung der übrigen Felder: MachineStepInput.
+internal sealed record MachineStepSeedEntry(
+    MachineStepKind Kind,
+    int Step,
+    string? Ref = null,
+    decimal? Amount = null,
+    int? Temperature = null,
+    int Seconds = 0,
+    int? Power = null,
+    string? Instruction = null);
 
 // Die Einheit ist immer die der Zutat, deshalb hier nur die Menge.
 internal sealed record StepIngredientSeedEntry(string Ref, decimal Amount);

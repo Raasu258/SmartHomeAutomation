@@ -3,7 +3,7 @@ using SmartHomeAutomation.Inventory.Contracts;
 namespace SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
 // ImageId: Bild abrufen über GET /api/kitchen/images/{imageId}. Null = kein Bild.
-// AutomationIssues: warum eine Maschine das Rezept nicht allein kochen kann. Leer = sie könnte es.
+// Revision: steigt, wenn sich etwas ändert, das fürs Kochen zählt. MachineRecipe null = es gibt noch keins, alles ist Handarbeit.
 public sealed record RecipeDto(
     Guid Id,
     string Name,
@@ -18,4 +18,5 @@ public sealed record RecipeDto(
     bool HasUnknownProducts,
     IReadOnlyList<IngredientDto> Ingredients,
     IReadOnlyList<CookingStepDto> Steps,
-    IReadOnlyList<string> AutomationIssues);
+    int Revision,
+    MachineRecipeDto? MachineRecipe);

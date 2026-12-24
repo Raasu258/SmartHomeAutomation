@@ -6,53 +6,33 @@ using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Application;
 
-// "Könnte eine Maschine dieses Rezept ohne Hilfe kochen?" Antwort als Liste von Gründen, warum nicht. Leer = ja.
-// Bewusst keine Regel in der Entity: Ein Rezept mit Handarbeit ist völlig in Ordnung, nur eben nicht automatisch.
+// "Könnte eine voll ausgestattete Küche dieses Maschinenrezept ohne Hilfe kochen?" Antwort als Liste von Gründen, warum
+// nicht. Leer = ja. Bewusst keine Regel in der Entity: Ein Schritt Handarbeit ist völlig in Ordnung.
 internal static class RecipeAutomation
 {
-    // Erwartet ein Recipe mit Ingredients und CookingSteps (inkl. UsedIngredients).
+    // Erwartet ein Recipe mit Ingredients und MachineRecipe (inkl. Steps).
     public static IReadOnlyList<string> FindIssues(Recipe recipe, IReadOnlyDictionary<Guid, ProductDto> products)
     {
-        if (recipe.CookingSteps.Count == 0)
-            return ["Das Rezept hat keine Schritte."];
+        // Ein veraltetes Maschinenrezept muss sowieso erst jemand prüfen, seine Mengen passen vielleicht gar nicht mehr.
+        if (recipe.MachineRecipe is not { } machine || machine.IsOutdated(recipe))
+            return [];
 
-        var steps = recipe.CookingSteps.OrderBy(s => s.Order).Select(FindIssue);
-        var ingredients = recipe.Ingredients.Select(i => FindIssue(i, recipe, products.GetValueOrDefault(i.ProductId)));
-        return steps.Concat(ingredients).OfType<string>().Distinct().ToList();
-    }
+        var steps = machine.Steps.OrderBy(s => s.Order).Select(s => FindIssue(s, NameOf(s.ProductId)));
+        var unused = machine.FindUnused(recipe)
+            .Select(rest => $"{rest.Amount:0.###} {rest.Unit.ToLabel()} {NameOf(rest.ProductId)}: kommt in keinem Schritt vor.");
+        return steps.OfType<string>().Concat(unused).Distinct().ToList();
 
-    private static string? FindIssue(CookingStep step)
-    {
-        var problem = step.Kind switch
+        string NameOf(Guid? productId) => RecipeMappings.NameOf(productId, products);
+        string? FindIssue(MachineStep step, string product) => step.Kind switch
         {
-            CookingStepKind.Manual => "ist Handarbeit",
-            CookingStepKind.Dose when step.UsedIngredients.Count == 0 => "dosiert keine Zutat",
-            CookingStepKind.Heat when step.TargetTemperature is null => "hat keine Zieltemperatur",
-            CookingStepKind.Wait when step.Duration == TimeSpan.Zero => "hat keine Dauer",
+            MachineStepKind.Manual => $"Schritt {step.Order} ist Handarbeit: {step.Instruction ?? product}",
+            MachineStepKind.Dose => products.GetValueOrDefault(step.ProductId!.Value)?.Food?.Dosing switch
+            {
+                null => $"Bei '{product}' ist nicht angegeben, ob es dosierbar ist.",
+                DosingKind.NotDosable => $"'{product}' ist nicht dosierbar.",
+                _ => null
+            },
             _ => null
         };
-        return problem is null ? null : $"Schritt {step.Order} '{step.Name}' {problem}.";
-    }
-
-    private static string? FindIssue(Ingredient ingredient, Recipe recipe, ProductDto? product)
-    {
-        var name = product?.Name ?? RecipeMappings.UnknownProductName;
-
-        if (ingredient.Unit.IsEstimate())
-            return $"'{name}' ist nur geschätzt, eine Maschine braucht eine genaue Menge.";
-        if (product?.Food?.Dosing is not { } dosing)
-            return $"Bei '{name}' ist nicht angegeben, ob es dosierbar ist.";
-        if (dosing == DosingKind.NotDosable)
-            return $"'{name}' ist nicht dosierbar.";
-
-        // Zutaten kommen nur über Dosier-Schritte in den Topf. Alles andere müsste jemand von Hand zugeben.
-        var dosed = recipe.CookingSteps
-            .Where(s => s.Kind == CookingStepKind.Dose)
-            .SelectMany(s => s.UsedIngredients)
-            .Where(u => u.IngredientId == ingredient.Id)
-            .Sum(u => u.Amount);
-        return dosed < ingredient.Amount
-            ? $"'{name}': Nur {dosed:0.###} von {ingredient.Amount:0.###} werden in Dosier-Schritten zugegeben."
-            : null;
     }
 }

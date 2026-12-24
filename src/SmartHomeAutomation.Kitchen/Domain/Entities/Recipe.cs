@@ -4,7 +4,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
-// Aggregate Root: Zutaten und Schritte werden ausschließlich über Methoden dieser Klasse geändert.
+// Aggregate Root: Zutaten, Schritte und Maschinenrezept werden ausschließlich über Methoden dieser Klasse geändert.
 internal sealed class Recipe
 {
     public const int MaxNameLength = 200;
@@ -23,6 +23,13 @@ internal sealed class Recipe
 
     // Verweis auf ein StoredImage in kitchen."Images". Die Bytes lädt nur, wer das Bild wirklich abruft.
     public Guid? ImageId { get; private set; }
+
+    // Zählt hoch, wenn sich etwas ändert, das fürs Kochen zählt (siehe RecipeService.UpdateAsync).
+    // Daran merkt das Maschinenrezept, dass es veraltet ist.
+    public int Revision { get; private set; } = 1;
+
+    // Die Fassung für die automatische Küche. Null = noch keine, dann ist alles Handarbeit.
+    public MachineRecipe? MachineRecipe { get; private set; }
 
     public IReadOnlyList<Ingredient> Ingredients => _ingredients;
     public IReadOnlyList<CookingStep> CookingSteps => _cookingSteps;
@@ -115,11 +122,9 @@ internal sealed class Recipe
         string name,
         string? description,
         TimeSpan duration,
-        IEnumerable<(Guid IngredientId, decimal Amount)>? usedIngredients = null,
-        CookingStepKind kind = CookingStepKind.Manual,
-        int? targetTemperature = null)
+        IEnumerable<(Guid IngredientId, decimal Amount)>? usedIngredients = null)
     {
-        var step = new CookingStep(_cookingSteps.Count + 1, name, description, duration, kind, targetTemperature);
+        var step = new CookingStep(_cookingSteps.Count + 1, name, description, duration);
 
         foreach (var (ingredientId, amount) in usedIngredients ?? [])
         {
@@ -132,6 +137,19 @@ internal sealed class Recipe
     }
 
     public void ClearSteps() => _cookingSteps.Clear();
+
+    public void StartNewRevision() => Revision++;
+
+    // Legt das Maschinenrezept an oder ersetzt seine Schritte. Danach gilt es als geprüft für die aktuelle Revision.
+    public void ChangeMachineRecipe(IReadOnlyList<MachineStepInput> steps)
+    {
+        if (MachineRecipe is null)
+            MachineRecipe = new MachineRecipe(this, steps);
+        else
+            MachineRecipe.ReplaceSteps(this, steps);
+    }
+
+    public void RemoveMachineRecipe() => MachineRecipe = null;
 
     // Über alle Schritte hinweg darf nicht mehr verbraucht werden, als die Zutat hergibt.
     private void EnsureEnoughLeft(Guid ingredientId, decimal amount)

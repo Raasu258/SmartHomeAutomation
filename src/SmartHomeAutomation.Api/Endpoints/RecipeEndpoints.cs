@@ -20,6 +20,11 @@ internal static class RecipeEndpoints
         group.MapGet("/{id:guid}/availability", GetAvailability);
         group.MapGet("/use-up", GetUseUp);
 
+        // Gelesen wird das Maschinenrezept mit dem Rezept zusammen (RecipeDto.MachineRecipe).
+        group.MapGet("/{id:guid}/machine/draft", GetMachineDraft);
+        group.MapPut("/{id:guid}/machine", SaveMachineRecipe);
+        group.MapDelete("/{id:guid}/machine", DeleteMachineRecipe);
+
         return app;
     }
 
@@ -43,6 +48,19 @@ internal static class RecipeEndpoints
 
     private static async Task<Results<NoContent, NotFound>> Delete(
         Guid id, IRecipeService service, CancellationToken ct) =>
+        await service.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // Vorschlag aus dem Text des Rezepts, wird nicht gespeichert.
+    private static async Task<Results<Ok<IReadOnlyList<MachineStepInput>>, NotFound>> GetMachineDraft(
+        Guid id, IMachineRecipeService service, CancellationToken ct) =>
+        await service.GetDraftAsync(id, ct) is { } steps ? TypedResults.Ok(steps) : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<RecipeDto>, NotFound>> SaveMachineRecipe(
+        Guid id, SaveMachineRecipeRequest request, IMachineRecipeService service, CancellationToken ct) =>
+        await service.SaveAsync(id, request, ct) is { } recipe ? TypedResults.Ok(recipe) : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> DeleteMachineRecipe(
+        Guid id, IMachineRecipeService service, CancellationToken ct) =>
         await service.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     // Rezepte, die bald Ablaufendes verwerten.

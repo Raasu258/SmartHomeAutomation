@@ -65,6 +65,10 @@ else
     {
         <div class="mt-3"><AvailabilityList Items="_availability" /></div>
     }
+    @if (_plan is not null)
+    {
+        <div class="mt-3"><JobChecklist Plan="_plan" /></div>
+    }
 
     @* Welche Wechsel erlaubt sind, entscheidet der Server (Job.ChangeStatus). Hier stehen nur die passenden Knöpfe. *@
     <MudStack Row="true" Spacing="2" Class="mt-4">
@@ -91,6 +95,7 @@ else
 
     private JobDto? _job;
     private IReadOnlyList<IngredientAvailabilityDto>? _availability;   // nur vor dem Start interessant
+    private JobPlanDto? _plan;   // die Checkliste, solange es etwas zu tun gibt
     private bool _busy;
     private bool _loading = true;
     private string? _error;
@@ -106,6 +111,7 @@ else
             await Features.EnsureLoadedAsync();
             _job = await JobsApi.GetByIdAsync(Id);
             _availability = _job?.Status == JobStatus.Pending && Features.StorageEnabled ? await JobsApi.GetAvailabilityAsync(Id) : null;
+            _plan = _job?.Status.IsOpen() == true ? await JobsApi.GetPlanAsync(Id) : null;
         }
         catch (ApiException ex)
         {
@@ -124,6 +130,8 @@ else
         {
             _job = await change(Id, CancellationToken.None);
             _availability = null;
+            if (!_job.Status.IsOpen())
+                _plan = null;
             Snackbar.Add(message, Severity.Success);
         }
         catch (ApiException ex)
@@ -144,6 +152,7 @@ else
         if (await dialog.Result is { Canceled: false, Data: JobDto job })
         {
             _job = job;
+            _plan = null;
             Snackbar.Add("Job abgebrochen.", Severity.Success);
         }
     }

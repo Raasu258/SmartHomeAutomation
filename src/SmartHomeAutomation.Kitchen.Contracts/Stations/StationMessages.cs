@@ -50,17 +50,20 @@ public enum StationAction
 }
 
 // Id: Der Broker darf eine Nachricht doppelt zustellen. Eine Station führt dieselbe Id nur einmal aus.
+// Power: Heizleistung beim Herd, Drehzahl beim Rührer, in Prozent. Null = volle Leistung.
 public sealed record StationCommand(
     Guid Id,
     StationAction Action,
     decimal? Amount = null,
     int? TargetTemperature = null,
     int? Seconds = null,
-    Guid? TargetStationId = null)
+    Guid? TargetStationId = null,
+    int? Power = null)
 {
     public static StationCommand New(
-        StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null, Guid? targetStationId = null) =>
-        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId);
+        StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null,
+        Guid? targetStationId = null, int? power = null) =>
+        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power);
 }
 
 // Dosed: Wie viel beim Dosieren wirklich im Topf gelandet ist, auch wenn es schiefging. Nur dann darf man wiederholen.

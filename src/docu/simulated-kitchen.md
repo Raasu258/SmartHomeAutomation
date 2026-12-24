@@ -8,8 +8,8 @@ durch echte (ESP32). Die Steuerung merkt davon nichts, weil beide dieselben Nach
 Browser (3D-Ansicht) ── HTTP ──► Api ── MQTT ──► Broker ──► Simulator (virtuelle Geräte)
    zeigt an, schickt               │                   └──► echte Geräte (später)
    Änderungen am Bauplan           ├─ Bauplan (Datenbank)
-                                   ├─ KitchenPlanner:  Rezept → Arbeitsschritte
-                                   └─ KitchenRunner:   Schritte nacheinander ausführen
+                                   ├─ KitchenPlanner:  Maschinenrezept → Checkliste
+                                   └─ KitchenRunner:   Checkliste abarbeiten
 ```
 
 ## Ausprobieren
@@ -24,8 +24,8 @@ Browser (3D-Ansicht) ── HTTP ──► Api ── MQTT ──► Broker ─�
 3. Reiter **Bauen** → "Beispielküche aufstellen".
 4. Einen Job anlegen, Reiter **Kochen** → Zeitraffer wählen → "Kochen".
 
-**Alles ist Handarbeit?** Beispielrezepte, die vor der Einführung der Schrittarten angelegt wurden, haben nur Schritte der
-Art "Handarbeit". Das Rezept löschen und neu anlegen lassen (`POST /api/dev/seed`), oder die Art der Schritte bearbeiten.
+**Alles ist Handarbeit?** Dann hat das Rezept noch kein Maschinenrezept. Auf der Rezeptseite "Anlegen", den Vorschlag prüfen,
+speichern. Wie das zusammenhängt: [`machine-recipes.md`](machine-recipes.md).
 
 **Ohne Container**, z. B. zum Debuggen in Rider: Broker mit
 `podman run --rm -p 127.0.0.1:1883:1883 -v ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro,z docker.io/library/eclipse-mosquitto:2`,
@@ -62,8 +62,8 @@ Befehle je Gerät:
 | Gerät | `action` | Felder |
 |---|---|---|
 | Dosierer | `Dose` | `amount` in der Einheit des Produkts |
-| Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen) |
-| Rührer | `Mix` | `seconds` |
+| Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
+| Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
 | Transport | `TakePot`, `MovePot` | `targetStationId`, dessen Position steht im `layout` |
 | alle | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
 
@@ -83,7 +83,7 @@ Regeln, die jedes Gerät einhalten muss:
 ## Wo steht was im Code?
 
 1. `Kitchen/Domain/Entities/Station.cs` → ein Gerät oder Möbelstück im Bauplan.
-2. `Kitchen/Application/Cooking/KitchenPlanner.cs` → aus Rezept und Bauplan werden Schritte. **Hier anfangen**, wenn sich ändern
+2. `Kitchen/Application/Cooking/KitchenPlanner.cs` → aus Maschinenrezept und Bauplan wird die Checkliste. **Hier anfangen**, wenn sich ändern
    soll, *was* die Küche tut.
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.

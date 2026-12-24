@@ -2,7 +2,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Heizt mit voller Leistung bis zur Zieltemperatur und hält sie dann. Die Zeit zählt erst ab da.
+// Heizt bis zur Zieltemperatur (mit command.Power, sonst voll) und hält sie dann. Die Zeit zählt erst ab da.
 internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
     private const double Watt = 1600;       // 2000 W Herdplatte, etwa 80 % kommen im Topf an
@@ -23,7 +23,7 @@ internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen)
     {
         // Einfacher Zweipunktregler wie im Backofen: zu kalt = an, sonst aus.
         var tooCold = Kitchen.Pot.Temperature < command.TargetTemperature!.Value;
-        Kitchen.Pot.Advance(tooCold ? Watt : 0, time.TotalSeconds);
+        Kitchen.Pot.Advance(tooCold ? Watt * (command.Power ?? 100) / 100 : 0, time.TotalSeconds);
 
         _reached |= Kitchen.Pot.Temperature >= command.TargetTemperature - Tolerance;
         if (_reached)

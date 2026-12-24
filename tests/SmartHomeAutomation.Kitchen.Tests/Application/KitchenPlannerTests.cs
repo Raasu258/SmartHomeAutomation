@@ -20,11 +20,14 @@ public class KitchenPlannerTests
     public void FullKitchen_NeedsNobody_AndMovesThePotOnlyWhenNecessary()
     {
         var pasta = AddIngredient("Nudeln", 200, MeasuringUnit.Gram);
-        _recipe.AddStep("Nudeln zugeben", null, TimeSpan.Zero, [(pasta.Id, 200)], CookingStepKind.Dose);
-        _recipe.AddStep("Kochen", null, TenMinutes, null, CookingStepKind.Heat, 100);
-        _recipe.AddStep("Weiterkochen", null, TenMinutes, null, CookingStepKind.Heat, 80);   // bleibt auf dem Herd
-        _recipe.AddStep("Ruhen", null, TenMinutes, null, CookingStepKind.Wait);
-        _recipe.AddStep("Rühren", null, TenMinutes, null, CookingStepKind.Mix);
+        _recipe.ChangeMachineRecipe(
+        [
+            Dose(pasta, 200),
+            Heat(100, 600, power: 60),
+            Heat(80, 600),   // bleibt auf dem Herd
+            new(MachineStepKind.Wait, Seconds: 600),
+            new(MachineStepKind.Mix, Seconds: 30),
+        ]);
         var doser = AddDoser(pasta);
         var transporter = Add("Schiene", StationKind.Transporter);
         var hob = Add("Herd", StationKind.Hob);
@@ -50,7 +53,18 @@ public class KitchenPlannerTests
         Assert.Empty(plan.OfType<AskPerson>());
 
         var heat = plan.OfType<UseStation>().First(s => s.Command.Action == StationAction.Heat).Command;
-        Assert.Equal((100, 600), (heat.TargetTemperature, heat.Seconds));
+        Assert.Equal((100, 600, 60), (heat.TargetTemperature, heat.Seconds, heat.Power));
+    }
+
+    // Damit man in der Checkliste sieht, wozu ein Punkt gehört. Auch der Weg dorthin zählt schon zum Schritt.
+    [Fact]
+    public void ChecklistItems_KnowTheirRecipeStep()
+    {
+        _recipe.AddStep("Wasser kochen", null, TenMinutes);
+        _recipe.ChangeMachineRecipe([Heat(100, 0) with { RecipeStep = 1 }, new(MachineStepKind.Manual, Instruction: "Probieren")]);
+        Add("Herd", StationKind.Hob);
+
+        Assert.Equal(["Wasser kochen", "Wasser kochen", null], Plan().Select(s => s.Section.Step));
     }
 
     // Rezept für 2, gekocht für 3. Das Rezept sagt Kilogramm, der Dosierer rechnet in Gramm.
@@ -58,7 +72,7 @@ public class KitchenPlannerTests
     public void Amounts_AreScaledToServings_AndConvertedToTheUnitOfTheDoser()
     {
         var pasta = AddIngredient("Nudeln", 0.2m, MeasuringUnit.Kilogram, defaultUnit: MeasuringUnit.Gram);
-        _recipe.AddStep("Nudeln zugeben", null, TimeSpan.Zero, [(pasta.Id, 0.2m)], CookingStepKind.Dose);
+        _recipe.ChangeMachineRecipe([Dose(pasta, 0.2m)]);
         AddDoser(pasta);
 
         Assert.Equal(300, Assert.Single(Plan(servings: 3).OfType<UseStation>()).Command.Amount);
@@ -69,20 +83,45 @@ public class KitchenPlannerTests
     public void EmptyKitchen_AsksAPersonForEverything()
     {
         var pasta = AddIngredient("Nudeln", 200, MeasuringUnit.Gram);
-        _recipe.AddStep("Nudeln zugeben", null, TimeSpan.Zero, [(pasta.Id, 200)], CookingStepKind.Dose);
-        _recipe.AddStep("Kochen", null, TenMinutes, null, CookingStepKind.Heat, 100);
-        _recipe.AddStep("Anrichten", "Schön bitte", TimeSpan.Zero);
+        _recipe.ChangeMachineRecipe(
+        [
+            Dose(pasta, 200),
+            Heat(100, 600, power: 60),
+            new(MachineStepKind.Mix, Seconds: 90),
+            new(MachineStepKind.Manual, Instruction: "Schön anrichten"),
+        ]);
 
         var plan = Plan();
 
         Assert.All(plan, step => Assert.IsType<AskPerson>(step));
-        Assert.Equal(["Von Hand zugeben: 200 g Nudeln", "Kochen: 100 °C, 10 min", "Anrichten. Schön bitte"], plan.Select(s => s.Text));
+        Assert.Equal(
+            ["Von Hand zugeben: 200 g Nudeln", "Auf 100 °C erhitzen, 10 min halten, 60 % Leistung", "1:30 min rühren", "Schön anrichten"],
+            plan.Select(s => s.Text));
+    }
+
+    // Ohne Maschinenrezept rührt sich keine Station, auch wenn alle da sind.
+    [Fact]
+    public void WithoutMachineRecipe_TheRecipeItselfIsTheChecklist()
+    {
+        var pasta = AddIngredient("Nudeln", 200, MeasuringUnit.Gram);
+        AddIngredient("Käse", 30, MeasuringUnit.Gram);
+        _recipe.AddStep("Kochen", "Ab und zu umrühren", TenMinutes, [(pasta.Id, 200)]);
+        AddDoser(pasta);
+        Add("Herd", StationKind.Hob);
+        Add("Schiene", StationKind.Transporter);
+
+        var plan = Plan(servings: 4);
+
+        Assert.All(plan, step => Assert.IsType<AskPerson>(step));
+        Assert.Equal(
+            ["Bereitlegen, kein Schritt gibt es zu: 60 g Käse", "Kochen (400 g Nudeln, 10 min). Ab und zu umrühren"],
+            plan.Select(s => s.Text));
     }
 
     [Fact]
     public void WithoutTransporter_APersonMovesThePot()
     {
-        _recipe.AddStep("Kochen", null, TenMinutes, null, CookingStepKind.Heat, 100);
+        _recipe.ChangeMachineRecipe([Heat(100, 600)]);
         Add("Herd", StationKind.Hob);
 
         Assert.Collection(Plan(),
@@ -90,14 +129,12 @@ public class KitchenPlannerTests
             step => Assert.IsType<UseStation>(step));
     }
 
-    // Ohne Dichte weiß niemand, wie viel Gramm ein Esslöffel ist. Und eine Prise ist gar keine Menge.
-    [Theory]
-    [InlineData(MeasuringUnit.Tablespoon)]
-    [InlineData(MeasuringUnit.Pinch)]
-    public void AmountTheDoserCannotMeasure_IsAddedByHand(MeasuringUnit unit)
+    // Ohne Dichte weiß niemand, wie viel Gramm ein Esslöffel ist.
+    [Fact]
+    public void AmountTheDoserCannotMeasure_IsAddedByHand()
     {
-        var salt = AddIngredient("Salz", 1, unit, defaultUnit: MeasuringUnit.Gram);
-        _recipe.AddStep("Salzen", null, TimeSpan.Zero, [(salt.Id, 1)], CookingStepKind.Dose);
+        var salt = AddIngredient("Salz", 1, MeasuringUnit.Tablespoon, defaultUnit: MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Dose(salt, 1)]);
         AddDoser(salt);
 
         Assert.Contains("Salz", Assert.IsType<AskPerson>(Assert.Single(Plan())).Text);
@@ -107,7 +144,7 @@ public class KitchenPlannerTests
     public void IngredientNoStepMentions_IsNotForgotten()
     {
         AddIngredient("Käse", 30, MeasuringUnit.Gram);
-        _recipe.AddStep("Kochen", null, TenMinutes, null, CookingStepKind.Heat, 100);
+        _recipe.ChangeMachineRecipe([Heat(100, 600)]);
 
         Assert.Contains("30 g Käse", Plan()[0].Text);
     }
@@ -116,10 +153,7 @@ public class KitchenPlannerTests
     public void Problems_NameEveryStationThatIsNotReady()
     {
         var pasta = AddIngredient("Nudeln", 200, MeasuringUnit.Gram);
-        _recipe.AddStep("Nudeln zugeben", null, TimeSpan.Zero, [(pasta.Id, 100)], CookingStepKind.Dose);
-        _recipe.AddStep("Mehr Nudeln", null, TimeSpan.Zero, [(pasta.Id, 100)], CookingStepKind.Dose);
-        _recipe.AddStep("Kochen", null, TenMinutes, null, CookingStepKind.Heat, 100);
-        _recipe.AddStep("Rühren", null, TenMinutes, null, CookingStepKind.Mix);
+        _recipe.ChangeMachineRecipe([Dose(pasta, 100), Dose(pasta, 100), Heat(100, 600), new(MachineStepKind.Mix, Seconds: 600)]);
         var doser = AddDoser(pasta);
         var mixer = Add("Rührer", StationKind.Mixer);
         Add("Herd", StationKind.Hob);
@@ -136,6 +170,12 @@ public class KitchenPlannerTests
 
     // ---- Hilfen ----
 
+    private static MachineStepInput Dose(Ingredient ingredient, decimal amount) =>
+        new(MachineStepKind.Dose, ProductId: ingredient.ProductId, Amount: amount, Unit: ingredient.Unit);
+
+    private static MachineStepInput Heat(int temperature, int seconds, int? power = null) =>
+        new(MachineStepKind.Heat, TargetTemperature: temperature, Seconds: seconds, Power: power);
+
     private IReadOnlyList<PlannedStep> Plan(int servings = 2)
     {
         var job = new Job("Abendessen", DateTime.UtcNow);
@@ -148,8 +188,7 @@ public class KitchenPlannerTests
     private Ingredient AddIngredient(string name, decimal amount, MeasuringUnit unit, MeasuringUnit? defaultUnit = null)
     {
         var id = Guid.NewGuid();
-        _products[id] = new ProductDto(id, name, defaultUnit ?? unit, ProductOrigin.UserCreated, false, null, DateTime.UtcNow,
-            new FoodDetailsDto(FoodCategory.Other, DietType.Vegan, [], DosingKind.Granular), null, null, null, [], null, false);
+        _products[id] = TestProducts.Food(name, defaultUnit ?? unit, DosingKind.Granular) with { Id = id };
         return _recipe.AddIngredient(id, amount, unit);
     }
 

@@ -1,0 +1,159 @@
+@page "/recipes/{Id:guid}/machine"
+@inject RecipesApi RecipesApi
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+
+<PageTitle>Maschinenrezept</PageTitle>
+
+<PageHeader Title="@(_recipe is null ? "Maschinenrezept" : $"Maschinenrezept: {_recipe.Name}")" BackHref="@($"recipes/{Id}")">
+    <Actions>
+        @if (_recipe?.MachineRecipe is not null)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="Löschen" />
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                   OnClick="SaveAsync" Disabled="@(_busy || _recipe is null)">Speichern</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_recipe is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        Ein Schritt ist genau eine Handlung. Mengen gelten für @_recipe.Servings Portionen und werden beim Kochen umgerechnet.
+        Wohin der Topf muss, entscheidet die Küche selbst.
+    </MudText>
+    @if (_isDraft)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+            Vorschlag aus dem Text des Rezepts, noch nicht gespeichert. Bitte Temperaturen, Zeiten und Mengen prüfen.
+        </MudAlert>
+    }
+    else if (_recipe.MachineRecipe?.IsOutdated == true)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+            Das Rezept wurde geändert, seit dieses Maschinenrezept gespeichert wurde. Speichern heißt: geprüft, passt wieder.
+        </MudAlert>
+    }
+
+    @for (var i = 0; i < _steps.Count; i++)
+    {
+        var step = _steps[i];
+        var number = i + 1;   // eigene Variable: i selbst steht beim Rendern der Komponente schon am Ende
+        <MudPaper Outlined="true" Class="pa-3 mb-3" @key="step">
+            <MachineStepEditor Step="step" Recipe="_recipe" Number="number"
+                               OnMove="offset => Move(step, offset)" OnRemove="() => _steps.Remove(step)" />
+        </MudPaper>
+    }
+
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
+        <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="AddStep">Schritt</MudButton>
+        <MudButton StartIcon="@Icons.Material.Filled.AutoFixHigh" OnClick="ReplaceWithDraftAsync" Disabled="_busy">Neu vorschlagen</MudButton>
+    </MudStack>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private RecipeDto? _recipe;
+    private List<MachineStepForm> _steps = [];
+    private bool _isDraft;
+    private bool _busy;
+    private string? _error;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            var recipe = await RecipesApi.GetByIdAsync(Id);
+            if (recipe is null)
+            {
+                _error = "Dieses Rezept gibt es nicht (mehr).";
+                return;
+            }
+            if (recipe.MachineRecipe is { } machine)
+                _steps = machine.Steps.Select(MachineStepForm.From).ToList();
+            else
+                await LoadDraftAsync();
+            _recipe = recipe;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task LoadDraftAsync()
+    {
+        _steps = (await RecipesApi.GetMachineDraftAsync(Id)).Select(MachineStepForm.From).ToList();
+        _isDraft = true;
+    }
+
+    private void AddStep() => _steps.Add(new MachineStepForm { RecipeStep = _steps.LastOrDefault()?.RecipeStep });
+
+    private void Move(MachineStepForm step, int offset)
+    {
+        var from = _steps.IndexOf(step);
+        var to = from + offset;
+        if (to < 0 || to >= _steps.Count)
+            return;
+        (_steps[from], _steps[to]) = (_steps[to], _steps[from]);
+    }
+
+    private async Task ReplaceWithDraftAsync()
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Neu vorschlagen?", "Ersetzt die Schritte auf dieser Seite. Gespeichert wird erst mit „Speichern“.", yesText: "Ersetzen", cancelText: "Abbrechen");
+        if (confirmed == true)
+            await RunAsync(LoadDraftAsync);
+    }
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        await RecipesApi.SaveMachineRecipeAsync(Id, new SaveMachineRecipeRequest(_recipe!.Revision, _steps.Select(s => s.ToInput()).ToList()));
+        Snackbar.Add("Maschinenrezept gespeichert.", Severity.Success);
+        Navigation.NavigateTo($"recipes/{Id}");
+    });
+
+    private async Task DeleteAsync()
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Maschinenrezept löschen?", "Das Rezept selbst bleibt. Jobs damit sind dann wieder Handarbeit.", yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+            return;
+
+        await RunAsync(async () =>
+        {
+            await RecipesApi.DeleteMachineRecipeAsync(Id);
+            Navigation.NavigateTo($"recipes/{Id}");
+        });
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

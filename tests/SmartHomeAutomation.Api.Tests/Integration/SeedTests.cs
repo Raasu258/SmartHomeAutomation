@@ -14,9 +14,9 @@ public class SeedTests(ApiFixture api) : ApiTest(api)
 
         var names = (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).ToLookup(r => r.Name, r => r.Id);
 
-        Assert.Empty((await RecipeAsync("Haferbrei mit Milch")).AutomationIssues);
-        Assert.Empty((await RecipeAsync("Reis mit Tomatensauce")).AutomationIssues);
-        Assert.Contains("Anrichten", Assert.Single((await RecipeAsync("Nudeln mit Tomatensauce")).AutomationIssues));
+        Assert.Empty((await RecipeAsync("Haferbrei mit Milch")).MachineRecipe!.Issues);
+        Assert.Empty((await RecipeAsync("Reis mit Tomatensauce")).MachineRecipe!.Issues);
+        Assert.Contains("Teller", Assert.Single((await RecipeAsync("Nudeln mit Tomatensauce")).MachineRecipe!.Issues));
 
         Task<RecipeDto> RecipeAsync(string name) => GetAsync<RecipeDto>($"{Kitchen}/recipes/{Assert.Single(names[name])}");
     }

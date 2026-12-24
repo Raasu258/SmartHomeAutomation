@@ -77,15 +77,23 @@ public static class Labels
         _ => dosing.ToString()
     };
 
-    public static string ToLabel(this CookingStepKind kind) => kind switch
+    public static string ToLabel(this MachineStepKind kind) => kind switch
     {
-        CookingStepKind.Manual => "Handarbeit",
-        CookingStepKind.Dose => "Dosieren",
-        CookingStepKind.Heat => "Erhitzen",
-        CookingStepKind.Wait => "Warten",
-        CookingStepKind.Transport => "Transportieren",
-        CookingStepKind.Mix => "Rühren",
+        MachineStepKind.Dose => "Dosieren",
+        MachineStepKind.Heat => "Erhitzen",
+        MachineStepKind.Mix => "Rühren",
+        MachineStepKind.Wait => "Warten",
+        MachineStepKind.Manual => "Handarbeit",
         _ => kind.ToString()
+    };
+
+    public static string ToIcon(this MachineStepKind kind) => kind switch
+    {
+        MachineStepKind.Dose => MudBlazor.Icons.Material.Filled.Scale,
+        MachineStepKind.Heat => MudBlazor.Icons.Material.Filled.LocalFireDepartment,
+        MachineStepKind.Mix => MudBlazor.Icons.Material.Filled.Cyclone,
+        MachineStepKind.Wait => MudBlazor.Icons.Material.Filled.HourglassEmpty,
+        _ => MudBlazor.Icons.Material.Filled.PanTool,
     };
 
     public static string ToLabel(this StockMovementKind kind) => kind switch
@@ -111,6 +119,12 @@ public static class Labels
         duration.TotalHours >= 1
             ? $"{(int)duration.TotalHours} h {duration.Minutes} min"
             : $"{(int)duration.TotalMinutes} min";
+
+    // Mit Sekunden, für Maschinenschritte: 45 s, 10 min, 1:30 min
+    public static string ToExactLabel(this TimeSpan duration) =>
+        duration.TotalMinutes < 1 ? $"{duration.Seconds} s"
+        : duration.Seconds == 0 ? $"{(int)duration.TotalMinutes} min"
+        : $"{(int)duration.TotalMinutes}:{duration.Seconds:00} min";
 
     // Die API liefert UTC, angezeigt wird lokale Zeit des Geräts.
     public static string ToLocalLabel(this DateTime utc) => utc.ToLocalTime().ToString("ddd, dd.MM.yyyy HH:mm");

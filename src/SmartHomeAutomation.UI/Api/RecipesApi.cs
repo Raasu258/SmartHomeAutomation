@@ -28,6 +28,14 @@ public sealed class RecipesApi(IHttpClientFactory factory) : ApiClientBase(facto
     public Task<IReadOnlyList<IngredientAvailabilityDto>> GetAvailabilityAsync(Guid id, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<IngredientAvailabilityDto>>($"{Base}/{id}/availability", ct);
 
+    public Task<IReadOnlyList<MachineStepInput>> GetMachineDraftAsync(Guid id, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MachineStepInput>>($"{Base}/{id}/machine/draft", ct);
+
+    public Task<RecipeDto> SaveMachineRecipeAsync(Guid id, SaveMachineRecipeRequest request, CancellationToken ct = default) =>
+        PutAsync<RecipeDto>($"{Base}/{id}/machine", request, ct);
+
+    public Task DeleteMachineRecipeAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}/machine", ct);
+
     // Nach dem Speichern aufrufen. Ohne Änderung kein Request.
     public async Task<RecipeDto> ApplyImageAsync(RecipeDto recipe, ImageChange? change, CancellationToken ct = default) => change switch
     {

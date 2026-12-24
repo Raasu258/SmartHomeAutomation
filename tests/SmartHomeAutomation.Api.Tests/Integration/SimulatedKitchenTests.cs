@@ -69,6 +69,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
 
         Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
         Assert.Equal(run.Steps.Count, run.CurrentStep);
+        Assert.Contains(run.Steps, s => s is { RecipeStep: "Milch erhitzen", Text: "Auf 90 °C erhitzen, 50 % Leistung. Milch brennt leicht an, deshalb halbe Leistung" });
         await WaitUntilAsync(async () => (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status == JobStatus.Done);
         Assert.Equal(before - 160, await StockOfAsync(oats));
 
@@ -117,6 +118,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await SendAsync(HttpMethod.Post, $"{Run}/stop", null);
 
         Assert.Equal(RunStatus.Stopped, (await GetLiveAsync()).Run!.Status);
+        Assert.NotNull((await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.CurrentStep);
         Assert.Equal(JobStatus.Running, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
         await AssertStatusAsync(await _http.PostAsJsonAsync($"{Kitchen}/jobs/{job.Id}/fail", new FailJobRequest([]), Json), HttpStatusCode.OK);
     }
@@ -149,6 +151,12 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await AssertStatusAsync(response, HttpStatusCode.Conflict);
         Assert.Contains("100 von 150", await response.Content.ReadAsStringAsync());
         Assert.Equal(JobStatus.Pending, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
+
+        // Dasselbe steht schon vorher in der Checkliste.
+        var plan = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!;
+        Assert.Contains("100 von 150", Assert.Single(plan.Problems));
+        Assert.Equal(["Topf zu 'Reis' stellen", "150 g"], plan.Steps.Select(s => s.StationId is null ? s.Text : s.Text[..5]));
+        Assert.Null(plan.CurrentStep);
     }
 
     [Fact]
@@ -171,7 +179,9 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await AddStockAsync(rice, 5000);
         var recipe = await CreateAsync<RecipeDto>($"{Kitchen}/recipes", new CreateRecipeRequest(Unique("Reis"), null, 1, "Test",
             [new IngredientInput(rice.Id, amount, MeasuringUnit.Gram, null)],
-            [new CookingStepInput("Reis zugeben", null, TimeSpan.Zero, [new StepIngredientInput(0, amount)], CookingStepKind.Dose)]));
+            [new CookingStepInput("Reis zugeben", null, TimeSpan.Zero, [new StepIngredientInput(0, amount)])]));
+        await ReadAsync<RecipeDto>(await Http.PutAsJsonAsync($"{Kitchen}/recipes/{recipe.Id}/machine", new SaveMachineRecipeRequest(recipe.Revision,
+            [new MachineStepInput(MachineStepKind.Dose, RecipeStep: 1, ProductId: rice.Id, Amount: amount, Unit: MeasuringUnit.Gram)]), Json));
 
         var response = await SendAsync(HttpMethod.Post, Stations,
             new StationRequest("Reis", StationKind.Doser, new Placement(0, 0, 0, 0, 1, 1, 1), ProductId: rice.Id, Capacity: capacity));

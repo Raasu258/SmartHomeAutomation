@@ -1,6 +1,7 @@
 using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
 
 namespace SmartHomeAutomation.UI.Api;
 
@@ -32,6 +33,9 @@ public sealed class JobsApi(IHttpClientFactory factory) : ApiClientBase(factory)
 
     public Task<IReadOnlyList<ProductAmount>> GetReservedAsync(Guid id, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ProductAmount>>($"{Base}/{id}/reserved", ct);
+
+    public Task<JobPlanDto?> GetPlanAsync(Guid id, CancellationToken ct = default) =>
+        FindAsync<JobPlanDto>($"{Base}/{id}/plan", ct);
 
     public Task<IReadOnlyList<IngredientAvailabilityDto>> GetAvailabilityAsync(Guid id, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<IngredientAvailabilityDto>>($"{Base}/{id}/availability", ct);
