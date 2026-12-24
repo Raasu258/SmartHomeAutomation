@@ -1,5 +1,6 @@
 @page "/recipes/{Id:guid}"
 @inject RecipesApi RecipesApi
+@inject AppFeatures Features
 @inject ImageUrls ImageUrls
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -77,6 +78,10 @@ else
                     </div>
                 }
             </MudPaper>
+            @if (_availability is not null)
+            {
+                <div class="mt-3"><AvailabilityList Items="_availability" /></div>
+            }
         </MudItem>
         <MudItem xs="12" md="7">
             <MudPaper Outlined="true" Class="pa-4">
@@ -109,6 +114,7 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private RecipeDto? _recipe;
+    private IReadOnlyList<IngredientAvailabilityDto>? _availability;   // null = Lager ausgeschaltet
     private bool _loading = true;
     private string? _error;
 
@@ -120,7 +126,9 @@ else
         _error = null;
         try
         {
+            await Features.EnsureLoadedAsync();
             _recipe = await RecipesApi.GetByIdAsync(Id);
+            _availability = _recipe is not null && Features.StorageEnabled ? await RecipesApi.GetAvailabilityAsync(Id) : null;
         }
         catch (ApiException ex)
         {

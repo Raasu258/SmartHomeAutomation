@@ -1,0 +1,13 @@
+<MudChip T="string" Size="Size.Small" Color="@StatusColor" Variant="Variant.Outlined">@Status.ToLabel()</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public JobStatus Status { get; set; }
+
+    private Color StatusColor => Status switch
+    {
+        JobStatus.Running => Color.Info,
+        JobStatus.Done => Color.Success,
+        JobStatus.Failed => Color.Error,
+        _ => Color.Default,
+    };
+}

@@ -37,7 +37,7 @@ else
                         @foreach (var job in _upcomingJobs)
                         {
                             <MudListItem T="JobSummaryDto" Href="@($"jobs/{job.Id}")" Icon="@Icons.Material.Filled.Event"
-                                         Text="@job.Name" SecondaryText="@job.DueDate.ToLocalLabel()" />
+                                         Text="@job.Name" SecondaryText="@($"{job.DueDate.ToLocalLabel()} · {job.Status.ToLabel()}")" />
                         }
                     </MudList>
                 }
@@ -69,7 +69,7 @@ else
 
             _productCount = products.Result.Count;
             _recipeCount = recipes.Result.Count;
-            _upcomingJobs = jobs.Result.Where(j => j.DueDate >= DateTime.UtcNow).Take(5).ToList();
+            _upcomingJobs = jobs.Result.Where(j => j.Status.IsOpen()).Take(5).ToList();
         }
         catch (ApiException ex)
         {

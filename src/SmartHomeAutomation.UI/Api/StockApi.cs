@@ -17,6 +17,18 @@ public sealed class StockApi(IHttpClientFactory factory) : ApiClientBase(factory
     public Task ConsumeAsync(Guid productId, ConsumeStockRequest request, CancellationToken ct = default) =>
         PostAsync($"api/inventory/products/{productId}/consume", request, ct);
 
+    // Einen Teil einer bestimmten Charge wegwerfen.
+    public Task DiscardAsync(Guid id, DiscardStockRequest request, CancellationToken ct = default) =>
+        PostAsync($"{Base}/{id}/discard", request, ct);
+
+    // Nachgezählt: Menge und MHD richtigstellen.
+    public Task<StockEntryDto> CorrectAsync(Guid id, CorrectStockEntryRequest request, CancellationToken ct = default) =>
+        PutAsync<StockEntryDto>($"{Base}/{id}", request, ct);
+
+    // Was laufende Jobs zurückgelegt haben, pro Produkt.
+    public Task<IReadOnlyList<ProductAmount>> GetReservedAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ProductAmount>>($"{Base}/reserved", ct);
+
     // Eine Charge komplett ausbuchen.
     public Task RemoveAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
 

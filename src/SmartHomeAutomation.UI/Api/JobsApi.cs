@@ -1,4 +1,6 @@
+using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
 namespace SmartHomeAutomation.UI.Api;
 
@@ -19,4 +21,18 @@ public sealed class JobsApi(IHttpClientFactory factory) : ApiClientBase(factory)
         PutAsync<JobDto>($"{Base}/{id}", request, ct);
 
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
+
+    // Reserviert die Zutaten. Fehlt etwas → ApiException (409), die Meldung nennt alles, was fehlt.
+    public Task<JobDto> StartAsync(Guid id, CancellationToken ct = default) => PostAsync<JobDto>($"{Base}/{id}/start", new { }, ct);
+    public Task<JobDto> CompleteAsync(Guid id, CancellationToken ct = default) => PostAsync<JobDto>($"{Base}/{id}/complete", new { }, ct);
+    public Task<JobDto> CancelAsync(Guid id, CancellationToken ct = default) => PostAsync<JobDto>($"{Base}/{id}/cancel", new { }, ct);
+
+    public Task<JobDto> FailAsync(Guid id, FailJobRequest request, CancellationToken ct = default) =>
+        PostAsync<JobDto>($"{Base}/{id}/fail", request, ct);
+
+    public Task<IReadOnlyList<ProductAmount>> GetReservedAsync(Guid id, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ProductAmount>>($"{Base}/{id}/reserved", ct);
+
+    public Task<IReadOnlyList<IngredientAvailabilityDto>> GetAvailabilityAsync(Guid id, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<IngredientAvailabilityDto>>($"{Base}/{id}/availability", ct);
 }

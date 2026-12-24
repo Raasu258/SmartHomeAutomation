@@ -9,7 +9,8 @@ using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Inventory.Application.Services;
 
-internal sealed class StockReservationService(InventoryDbContext db, IStockService stock, IProductCatalog catalog) : IStockReservationService
+internal sealed class StockReservationService(
+    InventoryDbContext db, IStockService stock, IProductCatalog catalog, IInventorySettingsService settings) : IStockReservationService
 {
     public async Task ReserveAsync(Guid ownerId, IReadOnlyList<ProductAmount> needs, CancellationToken ct = default)
     {
@@ -18,6 +19,13 @@ internal sealed class StockReservationService(InventoryDbContext db, IStockServi
         // Direkt löschen statt über SaveChanges: Sonst könnte EF erst einfügen und dann löschen,
         // und der Unique-Index (OwnerId, ProductId) würde meckern.
         await db.StockReservations.Where(r => r.OwnerId == ownerId).ExecuteDeleteAsync(ct);
+
+        // Wer das Lager ausgeschaltet hat, führt keinen Bestand. Kochen soll trotzdem gehen, also nichts reservieren.
+        if (!(await settings.GetAsync(ct)).StorageEnabled)
+        {
+            await transaction.CommitAsync(ct);
+            return;
+        }
 
         var products = await LoadProductsAsync(needs.Select(n => n.ProductId), ct);
         var needed = SumPerProduct(needs.Where(n => !n.Unit.IsEstimate()), products);

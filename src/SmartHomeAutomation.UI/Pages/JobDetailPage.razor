@@ -1,5 +1,6 @@
 @page "/jobs/{Id:guid}"
 @inject JobsApi JobsApi
+@inject AppFeatures Features
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -27,12 +28,19 @@ else
 {
     <PageHeader Title="@_job.Name" BackHref="jobs">
         <Actions>
-            <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"jobs/{Id}/edit")" aria-label="Bearbeiten" />
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="Löschen" />
+            @if (_job.Status == JobStatus.Pending)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"jobs/{Id}/edit")" aria-label="Bearbeiten" />
+            }
+            @if (_job.Status != JobStatus.Running)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="Löschen" />
+            }
         </Actions>
     </PageHeader>
 
     <div class="mb-3">
+        <JobStatusChip Status="_job.Status" />
         <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Event">@_job.DueDate.ToLocalLabel()</MudChip>
         <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer">ca. @_job.EstimatedDuration.ToLabel()</MudChip>
     </div>
@@ -52,12 +60,36 @@ else
             }
         </MudList>
     </MudPaper>
+
+    @if (_availability is not null)
+    {
+        <div class="mt-3"><AvailabilityList Items="_availability" /></div>
+    }
+
+    @* Welche Wechsel erlaubt sind, entscheidet der Server (Job.ChangeStatus). Hier stehen nur die passenden Knöpfe. *@
+    <MudStack Row="true" Spacing="2" Class="mt-4">
+        @if (_job.Status == JobStatus.Pending)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="_busy"
+                       OnClick="@(() => ChangeStatusAsync(JobsApi.StartAsync, "Gestartet. Die Zutaten sind reserviert."))">Starten</MudButton>
+            <MudButton Variant="Variant.Outlined" Disabled="_busy"
+                       OnClick="@(() => ChangeStatusAsync(JobsApi.CancelAsync, "Job abgesagt."))">Absagen</MudButton>
+        }
+        else if (_job.Status == JobStatus.Running)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.Check" Disabled="_busy"
+                       OnClick="@(() => ChangeStatusAsync(JobsApi.CompleteAsync, "Fertig. Die Zutaten sind abgebucht."))">Fertig</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy" OnClick="OpenFailDialogAsync">Abbrechen</MudButton>
+        }
+    </MudStack>
 }
 
 @code {
     [Parameter] public Guid Id { get; set; }
 
     private JobDto? _job;
+    private IReadOnlyList<IngredientAvailabilityDto>? _availability;   // nur vor dem Start interessant
+    private bool _busy;
     private bool _loading = true;
     private string? _error;
 
@@ -69,7 +101,9 @@ else
         _error = null;
         try
         {
+            await Features.EnsureLoadedAsync();
             _job = await JobsApi.GetByIdAsync(Id);
+            _availability = _job?.Status == JobStatus.Pending && Features.StorageEnabled ? await JobsApi.GetAvailabilityAsync(Id) : null;
         }
         catch (ApiException ex)
         {
@@ -78,6 +112,37 @@ else
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task ChangeStatusAsync(Func<Guid, CancellationToken, Task<JobDto>> change, string message)
+    {
+        _busy = true;
+        try
+        {
+            _job = await change(Id, CancellationToken.None);
+            _availability = null;
+            Snackbar.Add(message, Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            // z. B. 409: Zutaten fehlen, oder ein anderes Gerät war schneller.
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OpenFailDialogAsync()
+    {
+        var parameters = new DialogParameters<FailJobDialog> { { d => d.JobId, Id } };
+        var dialog = await DialogService.ShowAsync<FailJobDialog>("Job abbrechen", parameters, Dialogs.Options);
+        if (await dialog.Result is { Canceled: false, Data: JobDto job })
+        {
+            _job = job;
+            Snackbar.Add("Job abgebrochen.", Severity.Success);
         }
     }
 

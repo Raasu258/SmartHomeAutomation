@@ -10,7 +10,7 @@
     </Actions>
 </PageHeader>
 
-<MudSwitch T="bool" @bind-Value="_showPast" Label="Vergangene anzeigen" Class="mb-2" />
+<MudSwitch T="bool" @bind-Value="_showClosed" Label="Erledigte anzeigen" Class="mb-2" />
 
 @if (_error is not null)
 {
@@ -32,7 +32,7 @@ else
             {
                 <MudListItem T="JobSummaryDto" Href="@($"jobs/{job.Id}")" Icon="@Icons.Material.Filled.Event"
                              Text="@job.Name"
-                             SecondaryText="@($"{job.DueDate.ToLocalLabel()} · {job.RecipeCount} Rezept(e)")" />
+                             SecondaryText="@($"{job.DueDate.ToLocalLabel()} · {job.RecipeCount} Rezept(e) · {job.Status.ToLabel()}")" />
             }
         </MudList>
     </MudPaper>
@@ -42,10 +42,11 @@ else
     private IReadOnlyList<JobSummaryDto> _jobs = [];
     private bool _loading = true;
     private string? _error;
-    private bool _showPast;
+    private bool _showClosed;
 
     // Die API liefert nach Fälligkeit sortiert.
-    private IEnumerable<JobSummaryDto> Visible => _showPast ? _jobs : _jobs.Where(j => j.DueDate >= DateTime.UtcNow);
+    // Überfällige bleiben sichtbar, bis man sie startet oder absagt.
+    private IEnumerable<JobSummaryDto> Visible => _showClosed ? _jobs : _jobs.Where(j => j.Status.IsOpen());
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

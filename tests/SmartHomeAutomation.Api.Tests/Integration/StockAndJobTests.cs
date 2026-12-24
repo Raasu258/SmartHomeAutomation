@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts.Settings;
 using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
@@ -136,6 +137,23 @@ public class StockAndJobTests(ApiFixture api) : ApiTest(api)
     }
 
     [Fact]
+    public async Task WithStorageDisabled_JobsRunWithoutStock()
+    {
+        var job = await CreateJobAsync((await CreateRecipeAsync(1, (await CreateFoodAsync("Mehl"), 100)), 1));
+        await SetStorageEnabledAsync(false);
+        try
+        {
+            await ChangeAsync(job, "start");
+            Assert.Empty(await ReservedAsync(job));
+            Assert.Equal(JobStatus.Done, (await ChangeAsync(job, "complete")).Status);
+        }
+        finally
+        {
+            await SetStorageEnabledAsync(true);   // gilt global, also auch für die anderen Tests
+        }
+    }
+
+    [Fact]
     public async Task ReservedProduct_CannotChangeUnit()
     {
         var (flour, job) = await FlourJobAsync(stock: 1000, perServing: 100, servings: 3);
@@ -202,6 +220,9 @@ public class StockAndJobTests(ApiFixture api) : ApiTest(api)
         await AddStockAsync(flour, stock);
         return (flour, await CreateJobAsync((await CreateRecipeAsync(1, (flour, perServing)), servings)));
     }
+
+    private async Task SetStorageEnabledAsync(bool enabled) =>
+        await AssertStatusAsync(await Http.PutAsJsonAsync($"{Inventory}/settings", new UpdateInventorySettingsRequest(enabled), Json), HttpStatusCode.OK);
 
     private static string Url(JobDto job, string action) => $"{Kitchen}/jobs/{job.Id}/{action}";
 

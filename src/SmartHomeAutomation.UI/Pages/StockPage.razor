@@ -137,7 +137,17 @@ else
                     }
                 </MudStack>
             </MudTd>
-            <MudTd DataLabel="Menge"><b>@FormatAmount(context.Total, context.Product.DefaultUnit)</b></MudTd>
+            <MudTd DataLabel="Menge">
+                <div>
+                    <b>@FormatAmount(context.Total, context.Product.DefaultUnit)</b>
+                    @if (_reserved.TryGetValue(context.Product.Id, out var reserved))
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Info" Style="display: block;">
+                            @FormatAmount(reserved, context.Product.DefaultUnit) reserviert
+                        </MudText>
+                    }
+                </div>
+            </MudTd>
             <MudTd DataLabel="Lagerort">@string.Join(", ", context.LocationIds.Select(id => LocationName(id)))</MudTd>
             <MudTd DataLabel="Nächstes MHD">
                 <MudText Typo="Typo.body2" Color="BestBeforeColor(context.NextBestBefore)">@FormatDate(context.NextBestBefore)</MudText>
@@ -185,10 +195,14 @@ else
                                         <td><MudText Typo="Typo.body2" Color="BestBeforeColor(entry.BestBefore)">@FormatDate(entry.BestBefore)</MudText></td>
                                         <td>@entry.StockedAt.ToLocalTime().ToString("dd.MM.yyyy")</td>
                                         <td style="text-align: right;">
-                                            @* Ganze Charge weg, unabhängig vom MHD: weggeworfen, verschenkt, verdorben. *@
-                                            <MudTooltip Text="Charge ausbuchen">
-                                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small"
-                                                               aria-label="Charge ausbuchen" OnClick="() => RemoveEntryAsync(context.Product, entry)" />
+                                            <MudTooltip Text="Korrigieren">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Charge korrigieren"
+                                                               OnClick="() => OpenCorrectDialogAsync(context.Product, entry)" />
+                                            </MudTooltip>
+                                            @* Weggeworfen, verschenkt, verdorben: ein Teil oder die ganze Charge. *@
+                                            <MudTooltip Text="Entsorgen">
+                                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" aria-label="Charge entsorgen"
+                                                               OnClick="() => OpenDiscardDialogAsync(context.Product, entry)" />
                                             </MudTooltip>
                                         </td>
                                     </tr>
@@ -220,6 +234,7 @@ else
     }
 
     private IReadOnlyList<StockEntryDto> _entries = [];
+    private Dictionary<Guid, decimal> _reserved = [];   // pro Produkt, in dessen DefaultUnit
     private Dictionary<Guid, ProductDto> _products = [];
     private Dictionary<Guid, StorageLocationDto> _locations = [];
     private IReadOnlyList<ProductCategoryDto> _categories = [];
@@ -283,11 +298,13 @@ else
         {
             // Unabhängig voneinander, also parallel. Archivierte Produkte mitladen: Ihr Bestand ist ja noch da.
             var entries = StockApi.GetAllAsync();
+            var reserved = StockApi.GetReservedAsync();
             var products = ProductsApi.GetAllAsync(includeArchived: true);
             var locations = LocationsApi.GetAllAsync();
             var categories = CategoriesApi.GetAllAsync();
 
             _entries = await entries;
+            _reserved = (await reserved).ToDictionary(r => r.ProductId, r => r.Amount);
             _products = (await products).ToDictionary(p => p.Id);
             _locations = (await locations).ToDictionary(l => l.Id);
             _categories = await categories;
@@ -339,8 +356,8 @@ else
 
     private async Task OpenConsumeDialogAsync(ProductDto product)
     {
-        // Gesamtbestand aus allen Chargen, nicht nur aus den gefilterten: Verbraucht wird immer über alle.
-        var available = _entries.Where(e => e.ProductId == product.Id).Sum(e => e.Amount);
+        // Alle Chargen, nicht nur die gefilterten: Verbraucht wird immer über alle. Reserviertes gehört laufenden Jobs.
+        var available = _entries.Where(e => e.ProductId == product.Id).Sum(e => e.Amount) - _reserved.GetValueOrDefault(product.Id);
         var parameters = new DialogParameters<ConsumeStockDialog>
         {
             { d => d.Product, product },
@@ -352,25 +369,20 @@ else
             await LoadAsync();
     }
 
-    private async Task RemoveEntryAsync(ProductDto product, StockEntryDto entry)
+    private async Task OpenCorrectDialogAsync(ProductDto product, StockEntryDto entry)
     {
-        var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Charge ausbuchen",
-            $"{FormatAmount(entry.Amount, entry.Unit)} {product.Name} ({LocationName(entry.StorageLocationId)}) komplett ausbuchen?",
-            yesText: "Ausbuchen", cancelText: "Abbrechen");
-        if (confirmed != true)
-            return;
-
-        try
-        {
-            await StockApi.RemoveAsync(entry.Id);
-            Snackbar.Add($"Charge {product.Name} ausgebucht.", Severity.Success);
+        var parameters = new DialogParameters<CorrectStockDialog> { { d => d.Entry, entry } };
+        var dialog = await DialogService.ShowAsync<CorrectStockDialog>($"{product.Name} korrigieren", parameters, Dialogs.Options);
+        if (await dialog.Result is { Canceled: false })
             await LoadAsync();
-        }
-        catch (ApiException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
+    }
+
+    private async Task OpenDiscardDialogAsync(ProductDto product, StockEntryDto entry)
+    {
+        var parameters = new DialogParameters<DiscardStockDialog> { { d => d.Entry, entry } };
+        var dialog = await DialogService.ShowAsync<DiscardStockDialog>($"{product.Name} entsorgen", parameters, Dialogs.Options);
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
     }
 
     // Mehrere Chargen auf einmal verschieben, z. B. den ganzen Kühlschrank ins Gefrierfach.

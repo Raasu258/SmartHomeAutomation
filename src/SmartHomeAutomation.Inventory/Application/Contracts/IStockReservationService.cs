@@ -12,7 +12,7 @@ namespace SmartHomeAutomation.Inventory.Application.Contracts;
 public interface IStockReservationService
 {
     // Reserviert alles oder nichts (ConflictException, wenn etwas fehlt). Ersetzt frühere Reservierungen des Vorgangs.
-    // Schätzmengen (Prise) werden übersprungen.
+    // Schätzmengen (Prise) werden übersprungen. Ist das Lager ausgeschaltet, wird nichts reserviert.
     Task ReserveAsync(Guid ownerId, IReadOnlyList<ProductAmount> needs, CancellationToken ct = default);
 
     // Was der Vorgang gerade reserviert hat, in der DefaultUnit der Produkte.

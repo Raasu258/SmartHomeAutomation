@@ -1,0 +1,54 @@
+@inject StockApi StockApi
+@inject ISnackbar Snackbar
+
+@* Eine Charge korrigieren (nachgezählt, vertippt, falsches MHD). Zum Wegwerfen gibt es den DiscardStockDialog. *@
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudNumericField T="decimal" @bind-Value="_amount" Label="@($"Tatsächliche Menge ({Entry.Unit.ToLabel()})")" Format="0.###"
+                             Min="0" HideSpinButtons="true" AutoFocus="true" />
+            <MudDatePicker @bind-Date="_bestBefore" Label="Mindestens haltbar bis" DateFormat="dd.MM.yyyy" Clearable="true" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _amount <= 0)">Speichern</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public StockEntryDto Entry { get; set; } = null!;
+
+    private decimal _amount;
+    private DateTime? _bestBefore;
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        _amount = Entry.Amount;
+        _bestBefore = Entry.BestBefore?.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            var bestBefore = _bestBefore is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
+            await StockApi.CorrectAsync(Entry.Id, new CorrectStockEntryRequest(_amount, Entry.Unit, bestBefore));
+            Snackbar.Add("Charge korrigiert.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (ApiException ex)
+        {
+            // z. B. 409: Ein Teil ist für einen laufenden Job reserviert.
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

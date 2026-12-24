@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 
 namespace SmartHomeAutomation.UI;
 
@@ -67,6 +68,19 @@ public static class Labels
         StorageKind.Freezer => "Gefrierschrank",
         _ => kind.ToString()
     };
+
+    public static string ToLabel(this JobStatus status) => status switch
+    {
+        JobStatus.Pending => "geplant",
+        JobStatus.Running => "läuft",
+        JobStatus.Done => "fertig",
+        JobStatus.Failed => "abgebrochen",
+        JobStatus.Cancelled => "abgesagt",
+        _ => status.ToString()
+    };
+
+    // Kommt noch etwas, oder ist der Job erledigt?
+    public static bool IsOpen(this JobStatus status) => status is JobStatus.Pending or JobStatus.Running;
 
     public static string ToIcon(this StorageKind kind) => kind switch
     {

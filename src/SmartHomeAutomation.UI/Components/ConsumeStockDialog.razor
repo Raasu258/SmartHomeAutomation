@@ -5,11 +5,11 @@
     <DialogContent>
         <MudStack Spacing="3">
             <MudText Typo="Typo.body2" Color="Color.Secondary">
-                Vorhanden: <b>@FormatAmount(Available, Product.DefaultUnit)</b>. Zuerst ablaufende Chargen werden zuerst verbraucht.
+                Frei verfügbar: <b>@FormatAmount(Available, Product.DefaultUnit)</b>. Zuerst ablaufende Chargen werden zuerst verbraucht.
             </MudText>
 
             <MudStack Row="true" Spacing="2">
-                <MudNumericField T="decimal" @bind-Value="_amount" Label="Menge" Min="0" HideSpinButtons="true"
+                <MudNumericField T="decimal" @bind-Value="_amount" Label="Menge" Format="0.###" Min="0" HideSpinButtons="true"
                                  AutoFocus="true" Style="flex: 2;" />
                 @* Wie beim Einlagern: nur Einheiten, die sich in die Einheit des Produkts umrechnen lassen. *@
                 <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1;">
@@ -43,7 +43,7 @@
 
     [Parameter, EditorRequired] public ProductDto Product { get; set; } = null!;
 
-    // Summe aller Chargen in der DefaultUnit, nur zur Anzeige. Ob es reicht, entscheidet der Server (sonst 409).
+    // Bestand ohne Reservierungen, in der DefaultUnit, nur zur Anzeige. Ob es reicht, entscheidet der Server (sonst 409).
     [Parameter] public decimal Available { get; set; }
 
     private decimal _amount;

@@ -1,0 +1,45 @@
+@inject StockApi StockApi
+@inject ISnackbar Snackbar
+
+@* Aus genau dieser Charge etwas wegwerfen. Vorausgefüllt ist die ganze Charge, das ist der häufigste Fall. *@
+<MudDialog>
+    <DialogContent>
+        <MudNumericField T="decimal" @bind-Value="_amount" Label="@($"Menge ({Entry.Unit.ToLabel()})")" Format="0.###"
+                         Min="0" Max="Entry.Amount" HideSpinButtons="true" AutoFocus="true"
+                         HelperText="@($"In der Charge sind {Entry.Amount:0.###} {Entry.Unit.ToLabel()}.")" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _amount <= 0)">Entsorgen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public StockEntryDto Entry { get; set; } = null!;
+
+    private decimal _amount;
+    private bool _saving;
+
+    protected override void OnInitialized() => _amount = Entry.Amount;
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await StockApi.DiscardAsync(Entry.Id, new DiscardStockRequest(_amount, Entry.Unit));
+            Snackbar.Add($"{_amount:0.###} {Entry.Unit.ToLabel()} entsorgt.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}
