@@ -25,6 +25,12 @@
         </div>
     </div>
 
+    <!-- Blazor startet nur über HTTPS oder localhost. Ohne diesen Hinweis stünde hier für immer "Lädt…". -->
+    <div id="https-notice" hidden>
+        <p data-t>Diese Adresse ist nicht verschlüsselt, deshalb startet die App hier nicht.</p>
+        <a data-t>Verschlüsselt öffnen</a>
+    </div>
+
     <div id="blazor-error-ui">
         <span data-t>Ein unerwarteter Fehler ist aufgetreten.</span>
         <a href="." class="reload" data-t>Neu laden</a>
@@ -41,7 +47,14 @@
         // Erst die Sprache, dann die App: Beim Start lädt Blazor die passenden Daten für Datum und Zahlen.
         import { culture, translatePage } from './lang/language.js';
         translatePage();
-        Blazor.start({ applicationCulture: culture });
+        if (isSecureContext) {
+            Blazor.start({ applicationCulture: culture });
+        } else {
+            const notice = document.getElementById('https-notice');
+            notice.querySelector('a').href = `https://${location.hostname}:8443${location.pathname}`;
+            notice.hidden = false;
+            document.getElementById('app').hidden = true;
+        }
     </script>
     <script type="module" src="update.js"></script>
 </body>

@@ -1,6 +1,6 @@
 # Drei Netze, nach Aufgabe getrennt. Ein Container erreicht nur, wer mit ihm in einem Netz ist:
 #
-#   frontend   web, api                 Heimnetz ──8081──► web ──► api
+#   frontend   web, api                 Heimnetz ──8443──► web ──► api
 #   devices    api, simulator, mqtt     Küchengeräte und ihr Broker
 #   database   api, postgres, backup
 #
@@ -91,7 +91,10 @@ services:
       dockerfile: src/SmartHomeAutomation.Web/Dockerfile
     networks: [frontend]
     ports:
-      - "8081:8080"   # Browser: http://localhost:8081. Der einzige offene Port.
+      - "8081:8080"   # http://localhost:8081
+      - "8443:8443"   # https://<Name oder IP>:8443, sobald ein Zertifikat in docker/certs liegt (src/docu/https.md)
+    volumes:
+      - ./docker/certs:/certs:ro
     depends_on:
       - api
 

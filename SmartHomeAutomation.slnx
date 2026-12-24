@@ -22,6 +22,7 @@
     <File Path="src/docu/architecture.md" />
     <File Path="src/docu/development.md" />
     <File Path="src/docu/home-assistant.md" />
+    <File Path="src/docu/https.md" />
     <File Path="src/docu/languages.md" />
     <File Path="src/docu/machine-recipes.md" />
     <File Path="src/docu/simulated-kitchen.md" />

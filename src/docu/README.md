@@ -16,6 +16,7 @@ automatische Küchenzeile, steht in [`../vision`](../vision/README.md).
 | Barcode- und Kassenzettel-Scan verstehen | [`agent/barcode-und-kassenzettel-scan.md`](../../agent/barcode-und-kassenzettel-scan.md) |
 | Maschinenrezepte verstehen | [`machine-recipes.md`](machine-recipes.md) |
 | die 3D-Küche benutzen oder ein echtes Gerät bauen | [`simulated-kitchen.md`](simulated-kitchen.md) |
+| die App auf dem Handy benutzen (HTTPS) | [`https.md`](https.md) |
 | Home Assistant anbinden | [`home-assistant.md`](home-assistant.md) |
 | Texte übersetzen, eine Sprache ergänzen | [`languages.md`](languages.md) |
 | mitgelieferte Produkte und Rezepte ändern | [`plan/seed_data_guide.md`](plan/seed_data_guide.md) |
@@ -49,8 +50,8 @@ podman compose up -d --build    # beim ersten Mal dauert das ein paar Minuten
 
 Dann `http://localhost:8081` öffnen.
 
-> **Von anderen Geräten geht es mit .NET 11 noch nicht.** Blazor startet dort nur über HTTPS, `http://<IP>:8081` bleibt bei
-> "Lädt…" stehen. Siehe [`TODO.md`](TODO.md), Punkt 0.
+Von anderen Geräten geht es nur verschlüsselt, über `https://<Name oder IP>:8443`. Dafür braucht nginx ein Zertifikat:
+[`https.md`](https.md).
 
 **Beispieldaten** (11 Produkte, 5 Rezepte mit Maschinenrezept). Darf man mehrfach aufrufen, es wird nichts doppelt angelegt:
 
@@ -62,14 +63,14 @@ curl -X POST http://localhost:8081/api/dev/seed
 ### Was dann läuft
 
 ```
-Browser ──8081──► web (nginx) ──/api──► api ──────────► postgres ◄── backup (täglich → ./backups)
+Browser ──8443──► web (nginx) ──/api──► api ──────────► postgres ◄── backup (täglich → ./backups)
                                          │
                                          └── MQTT ──► Broker ◄──► simulator oder echte Geräte
                                                         ▲
                                                         └── Home Assistant
 ```
 
-**Port 8081 ist der einzige offene.** Alles, was von außen kommt, geht durch nginx und dort nur an die Oberfläche oder die Api.
+**Offen sind nur die beiden Ports von nginx**, 8443 (HTTPS) und 8081 (HTTP). Alles, was von außen kommt, geht durch nginx und dort nur an die Oberfläche oder die Api.
 
 Auch untereinander sehen sich die Container nur, wenn sie zusammenarbeiten. Dafür gibt es drei Netze:
 
@@ -127,6 +128,6 @@ man schon etwas angeklickt hat. Wie das geht, steht in `Web/wwwroot/update.js`.
   Ohne `AUTH_PASSWORD` lässt sie jeden durch.
 - **Die Datenbank hat keinen offenen Port**, und nur `api` und `backup` sind mit ihr in einem Netz. Auch mit der
   Entwicklungsdatei ist sie nur vom selben Rechner erreichbar.
-- **Kein HTTPS.** Im Heimnetz in Ordnung, für Zugriff von außen nicht.
+- **HTTPS** braucht ein eigenes Zertifikat, siehe [`https.md`](https.md). Port 8081 bleibt unverschlüsselt.
 - **Die Api läuft im Container als `Development`.** Deshalb gibt es dort `/api/dev`, und die Datenbank wird beim
   Start angepasst. Bequem für ein Projekt zu Hause, nichts für das offene Internet.

@@ -7,3 +7,4 @@ tests/
 docu/
 .env
 backups/
+docker/certs/

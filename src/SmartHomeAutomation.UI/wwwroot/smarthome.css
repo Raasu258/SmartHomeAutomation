@@ -81,6 +81,13 @@
     z-index: 2000;
 }
 
+/* Statt der App, wenn die Seite ohne HTTPS geöffnet wurde (Web/wwwroot/index.html). */
+#https-notice {
+    padding: 20vh 1.5rem 0;
+    text-align: center;
+    font-family: Roboto, sans-serif;
+}
+
 /* Hinweis auf eine neue Version (Web/wwwroot/update.js). Oben, weil unten die Navigation des Handys sitzt. */
 #update-notice {
     position: fixed;

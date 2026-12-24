@@ -2,16 +2,15 @@
 
 Stand: 2026-12-24. Reihenfolge = Vorschlag. Legende: 🔴 kaputt · 🟡 wichtig · ⚪ später
 
-## 0. 🔴 App startet auf dem Handy nicht
+## 0. 🔴 Zertifikat einrichten — du selbst
 
-Seit .NET 11 verlangt Blazor `crypto.subtle`, und das gibt es im Browser nur über HTTPS oder auf `localhost`. Entweder HTTPS
-einrichten (Reverse-Proxy mit Zertifikat vor nginx) oder zurück auf .NET 10: `git revert 50ee90b`.
+Ohne HTTPS startet die App auf dem Handy nicht. Zwei Dateien nach `docker/certs/` legen → [`https.md`](https.md).
 
 ## 1. 🟡 Mit echten Bons und Barcodes ausprobieren
 
 Getestet ist der Scan mit nachgestellten Bildern. Echte Bons sind zerknittert, verblasst oder schlecht beleuchtet.
 
-- `podman compose up -d --build`, dann `http://<IP des Rechners>:8081` auf dem Handy öffnen.
+- `podman compose up -d --build`, dann `https://<IP des Rechners>:8443` auf dem Handy öffnen.
 - Liest er einen Bon falsch: Text aus dem Dialog abtippen und als Test in `ReceiptParserTests` ergänzen, dann den Parser
   anpassen. So bleibt der Fehler behoben. Aufbau und Grenzen: [`agent/barcode-und-kassenzettel-scan.md`](../../agent/barcode-und-kassenzettel-scan.md).
 
@@ -43,7 +42,7 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
 - Einzige Ausnahme: `ReceiptAmount` (Stück → Lagermenge) rechnet auch in der UI. Für JavaScript entweder nachbauen oder
   die fertige Menge von `/receipts/read` mitliefern lassen.
 - Übersetzungen (`Web/wwwroot/lang`) nutzt die 3D-Ansicht schon aus JavaScript → [`languages.md`](languages.md).
-- Installieren als App und Live-Kamera brauchen **HTTPS** → Reverse-Proxy mit Zertifikat (Caddy oder Traefik).
+- Installieren als App und Live-Kamera brauchen HTTPS. Das kann nginx jetzt → [`https.md`](https.md).
 
 ## 5. ⚪ Küche: nächste Schritte
 

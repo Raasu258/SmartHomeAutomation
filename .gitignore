@@ -10,3 +10,6 @@ src/SmartHomeAutomation.Api/bild.jpg
 .env
 # Datenbank-Sicherungen
 backups/
+# Zertifikat und privater Schlüssel (src/docu/https.md)
+docker/certs/*
+!docker/certs/.gitkeep

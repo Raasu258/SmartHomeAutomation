@@ -23,5 +23,6 @@ FROM docker.io/library/nginx:1.29-alpine AS runtime
 # Der Filter sorgt dafür, dass nginx-Variablen wie $host und $uri unverändert bleiben.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_FILTER=^NGINX_
 COPY src/SmartHomeAutomation.Web/nginx.conf /etc/nginx/templates/default.conf.template
+COPY docker/https.sh /docker-entrypoint.d/30-https.sh
 COPY --from=build /app/wwwroot /usr/share/nginx/html
-EXPOSE 8080
+EXPOSE 8080 8443
