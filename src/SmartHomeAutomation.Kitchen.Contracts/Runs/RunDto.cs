@@ -5,7 +5,7 @@ namespace SmartHomeAutomation.Kitchen.Contracts.Runs;
 // Message: was gerade zu tun ist oder schiefging. CanRetry: false, wenn niemand weiß, wie viel schon im Topf ist.
 public sealed record RunDto(
     Guid JobId, string JobName, DateTime StartedAt, RunStatus Status,
-    int CurrentStep, IReadOnlyList<RunStepDto> Steps, string? Message, bool CanRetry);
+    int CurrentStep, IReadOnlyList<RunStepDto> Steps, string? Message, bool CanRetry, bool IsTest);
 
 // Ein Punkt der Checkliste. StationId: wer ihn ausführt. Null = ein Mensch (IsByHand), oder es vergeht nur Zeit.
 // RecipeStep: Name des Rezeptschritts, zu dem er gehört. Null = gehört zu keinem ("Topf holen").

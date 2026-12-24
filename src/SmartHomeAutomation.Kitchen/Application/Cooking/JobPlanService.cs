@@ -8,7 +8,8 @@ internal sealed class JobPlanService(RunPreparation preparation, IKitchenRunner 
     public async Task<JobPlanDto?> GetAsync(Guid jobId, CancellationToken ct = default)
     {
         // Wird gerade gekocht, zählt der Plan vom Start. Rezept oder Küche könnten sich seitdem geändert haben.
-        if (runner.Current is { } run && run.JobId == jobId)
+        // Ein Probelauf zählt nicht, danach ist ja nichts gekocht.
+        if (runner.Current is { IsTest: false } run && run.JobId == jobId)
             return new JobPlanDto(run.Steps, run.CurrentStep, []);
 
         return await preparation.PlanAsync(jobId, ct) is { } plan

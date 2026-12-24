@@ -3,8 +3,10 @@ extern alias Simulator;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Simulator::SmartHomeAutomation.Simulator;
+using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
@@ -113,6 +115,24 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.Single().State!.Level == 50);
     }
 
+    // Zum Ausprobieren der Küche. Der Job bleibt geplant, und niemandem fehlen danach Zutaten.
+    [Fact]
+    public async Task TestRun_ChangesNeitherTheJobNorTheStock()
+    {
+        var (doser, job) = await PrepareDoserAsync(capacity: 200, amount: 150);
+        var before = await GetFreeAsync(doser.ProductId!.Value);
+        await StartAsync(job.Id, isTest: true);
+        await WaitForRunAsync(r => r.Status == RunStatus.WaitingForPerson);
+        await DecideAsync(RunDecision.Done);
+
+        var run = await WaitForRunAsync(r => r.Status is RunStatus.Finished or RunStatus.Faulted);
+
+        Assert.Equal((RunStatus.Finished, true), (run.Status, run.IsTest));
+        Assert.Equal(JobStatus.Pending, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
+        Assert.Equal(before, await GetFreeAsync(doser.ProductId!.Value));
+        Assert.Null((await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.CurrentStep);
+    }
+
     [Fact]
     public async Task Stop_LeavesTheJobRunning_SoThatLossesCanBeEntered()
     {
@@ -198,10 +218,16 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         return (doser, await CreateJobAsync((recipe, 1)));
     }
 
-    private async Task StartAsync(Guid jobId)
+    private async Task<decimal> GetFreeAsync(Guid productId)
+    {
+        await using var scope = _app.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<IStockService>().GetFreeAmountsAsync([productId]))[productId];
+    }
+
+    private async Task StartAsync(Guid jobId, bool isTest = false)
     {
         await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.All(s => !s.IsDevice || s.State is not null));
-        await SendAsync(HttpMethod.Post, Run, new StartRunRequest(jobId));
+        await SendAsync(HttpMethod.Post, Run, new StartRunRequest(jobId, isTest));
     }
 
     private async Task DecideAsync(RunDecision decision) =>

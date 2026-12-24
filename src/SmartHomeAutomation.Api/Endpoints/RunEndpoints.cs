@@ -19,7 +19,7 @@ internal static class RunEndpoints
     }
 
     private static async Task<Results<Ok<RunDto>, NotFound>> Start(StartRunRequest request, IKitchenRunner runner, CancellationToken ct) =>
-        await runner.StartAsync(request.JobId, ct) is { } run ? TypedResults.Ok(run) : TypedResults.NotFound();
+        await runner.StartAsync(request.JobId, request.IsTest, ct) is { } run ? TypedResults.Ok(run) : TypedResults.NotFound();
 
     private static Ok<RunDto> Decide(RunDecisionRequest request, IKitchenRunner runner) => TypedResults.Ok(runner.Decide(request));
 

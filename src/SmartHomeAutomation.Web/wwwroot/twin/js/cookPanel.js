@@ -8,6 +8,7 @@ const SPEEDS = [1, 10, 60, 300];
 
 export class CookPanel {
     #act;
+    #test = el('input', { type: 'checkbox', checked: true });   // Probelauf
     #jobs = [];
     #runKey = null;
     #speed; #jobSelect; #start; #run; #stations; #rows = new Map();
@@ -16,7 +17,7 @@ export class CookPanel {
     constructor(container, act, preselectedJobId) {
         this.#act = act;
         this.#jobSelect = el('select');
-        this.#start = el('button', { className: 'primary', textContent: t('Kochen'), onclick: () => act(api.startRun(this.#jobSelect.value)) });
+        this.#start = el('button', { className: 'primary', textContent: t('Kochen'), onclick: () => act(api.startRun(this.#jobSelect.value, this.#test.checked)) });
         this.#speed = el('select', { onchange: e => act(api.changeSpeed(Number(e.target.value))) },
             ...SPEEDS.map(s => el('option', { value: s, textContent: s === 1 ? t('Echtzeit') : t`${s}× schneller` })));
         this.#run = el('div');
@@ -26,6 +27,7 @@ export class CookPanel {
         container.append(
             el('h2', {}, t('Job')),
             el('label', {}, t('Geplanter Job'), this.#jobSelect),
+            el('label', {}, this.#test, t('Probelauf: echter Bestand bleibt unverändert')),
             el('div', { className: 'buttons' }, this.#start),
             el('label', {}, t('Zeitraffer'), this.#speed),
             this.#run,
@@ -51,6 +53,12 @@ export class CookPanel {
         const active = isActive(live.run);
         this.#start.disabled = active || this.#jobs.length === 0;
         this.#jobSelect.disabled = active;
+
+        // Mit einem echten Gerät wird wirklich gekocht, dann gibt es keinen Probelauf.
+        const real = live.stations.some(s => s.isDevice && !s.station.isSimulated);
+        this.#test.disabled = active || real;
+        if (real)
+            this.#test.checked = false;
         if (document.activeElement !== this.#speed) {
             if (![...this.#speed.options].some(o => Number(o.value) === live.speed))
                 this.#speed.append(el('option', { value: live.speed, textContent: t`${live.speed}× schneller` }));
@@ -82,7 +90,7 @@ export class CookPanel {
                 textContent: step.text,
             }),
         ]));
-        this.#run.replaceChildren(el('h2', {}, run.jobName), this.#createNotice(run) ?? '', steps);
+        this.#run.replaceChildren(el('h2', {}, run.isTest ? t`${run.jobName} (Probelauf)` : run.jobName), this.#createNotice(run) ?? '', steps);
         steps.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
     }
 
@@ -101,7 +109,7 @@ export class CookPanel {
             case 'Finished':
                 return notice('good', t('Fertig'), run.message ?? t('Die Zutaten sind abgebucht.'));
             case 'Stopped':
-                return notice('bad', t('Gestoppt'), run.message,
+                return notice('bad', t('Gestoppt'), run.message, run.isTest ? null :
                     el('button', { textContent: t('Zum Job'), onclick: () => { location.href = `../jobs/${run.jobId}`; } }));
             default:
                 return null;

@@ -36,7 +36,7 @@ export const api = {
     createExample: () => send('POST', 'kitchen/stations/example'),
     stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break
 
-    startRun: jobId => send('POST', 'kitchen/run', { jobId }),
+    startRun: (jobId, isTest) => send('POST', 'kitchen/run', { jobId, isTest }),
     decide: (step, decision) => send('POST', 'kitchen/run/decision', { step, decision }),   // Done, Retry
     stop: () => send('POST', 'kitchen/run/stop'),
 

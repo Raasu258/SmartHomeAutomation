@@ -1,6 +1,7 @@
 namespace SmartHomeAutomation.Kitchen.Contracts.Runs;
 
-public sealed record StartRunRequest(Guid JobId);
+// IsTest: Probelauf. Der Job bleibt geplant, und der echte Bestand ändert sich nicht. Nur mit simulierten Geräten.
+public sealed record StartRunRequest(Guid JobId, bool IsTest = false);
 
 // Step: der Schritt, den der Nutzer vor sich sieht. Ist die Küche inzwischen weiter (Doppelklick, zweites Handy),
 // lehnt der Server ab, statt aus Versehen den nächsten Schritt zu bestätigen.

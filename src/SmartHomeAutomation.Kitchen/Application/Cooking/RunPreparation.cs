@@ -10,7 +10,7 @@ namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 // ganze Zeit lebt, ein DbContext aber nur für einen Vorgang.
 internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalog, IStationGateway gateway)
 {
-    internal sealed record Plan(string JobName, IReadOnlyList<PlannedStep> Steps, IReadOnlyList<string> Problems);
+    internal sealed record Plan(string JobName, IReadOnlyList<PlannedStep> Steps, IReadOnlyList<string> Problems, string? RealDevice = null);
 
     // null = Job unbekannt.
     public async Task<Plan?> PlanAsync(Guid jobId, CancellationToken ct)
@@ -40,15 +40,20 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
         var problems = !gateway.IsConnected && steps.OfType<UseStation>().Any()
             ? [T("Keine Verbindung zu den Stationen (MQTT-Broker). Siehe src/docu/simulated-kitchen.md.")]
             : KitchenPlanner.FindProblems(steps, stations, gateway.GetState);
-        return new Plan(job.Name, steps, problems);
+        var used = steps.OfType<UseStation>().Select(s => s.StationId).ToHashSet();
+        return new Plan(job.Name, steps, problems, stations.FirstOrDefault(s => used.Contains(s.Id) && !s.IsSimulated)?.Name);
     }
 
-    public async Task<KitchenRun?> PrepareAsync(Guid jobId, CancellationToken ct)
+    public async Task<KitchenRun?> PrepareAsync(Guid jobId, bool isTest, CancellationToken ct)
     {
         if (await PlanAsync(jobId, ct) is not { } plan)
             return null;
         if (plan.Problems.Count > 0)
             throw new ConflictException(string.Join(" ", plan.Problems));
-        return new KitchenRun(jobId, plan.JobName, plan.Steps);
+
+        // Ein echter Herd würde wirklich heizen und echte Zutaten verbrauchen, die dann keiner abbucht.
+        if (isTest && plan.RealDevice is { } device)
+            throw new ConflictException(T($"Ein Probelauf geht nur mit simulierten Geräten, '{device}' ist echt."));
+        return new KitchenRun(jobId, plan.JobName, plan.Steps, isTest);
     }
 }

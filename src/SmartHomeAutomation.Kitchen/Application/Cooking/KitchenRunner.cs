@@ -28,9 +28,9 @@ internal sealed class KitchenRunner(
 
     public RunDto? Current => _run?.ToDto();
     public bool IsActive => _run?.IsActive ?? false;
-    public bool IsCooking(Guid jobId) => _run is { IsActive: true } run && run.JobId == jobId;
+    public bool IsCooking(Guid jobId) => _run is { IsActive: true, IsTest: false } run && run.JobId == jobId;
 
-    public async Task<RunDto?> StartAsync(Guid jobId, CancellationToken ct = default)
+    public async Task<RunDto?> StartAsync(Guid jobId, bool isTest = false, CancellationToken ct = default)
     {
         await _starting.WaitAsync(ct);
         try
@@ -39,11 +39,11 @@ internal sealed class KitchenRunner(
                 throw new ConflictException(T($"Die Küche kocht gerade '{Current!.JobName}'."));
 
             await using var scope = scopes.CreateAsyncScope();
-            if (await scope.ServiceProvider.GetRequiredService<RunPreparation>().PrepareAsync(jobId, ct) is not { } run)
+            if (await scope.ServiceProvider.GetRequiredService<RunPreparation>().PrepareAsync(jobId, isTest, ct) is not { } run)
                 return null;
 
             // Reserviert die Zutaten. Lehnt ab, wenn etwas fehlt oder der Job schon lief. Dann ist noch nichts passiert.
-            if (await scope.ServiceProvider.GetRequiredService<IJobService>().StartAsync(jobId, ct) is null)
+            if (!isTest && await scope.ServiceProvider.GetRequiredService<IJobService>().StartAsync(jobId, ct) is null)
                 return null;
 
             _stop.Dispose();
@@ -88,7 +88,9 @@ internal sealed class KitchenRunner(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            run.End(RunStatus.Stopped, () => T("Gestoppt. Den Job auf seiner Seite abbrechen und eintragen, was verloren ist."));
+            run.End(RunStatus.Stopped, () => run.IsTest
+                ? T("Probelauf gestoppt.")
+                : T("Gestoppt. Den Job auf seiner Seite abbrechen und eintragen, was verloren ist."));
             return;
         }
         catch (Exception ex)
@@ -96,6 +98,12 @@ internal sealed class KitchenRunner(
             logger.LogError(ex, "Kochen von Job {JobId} abgebrochen.", run.JobId);
             await TryAsync(() => gateway.StopAllAsync(CancellationToken.None));
             run.End(RunStatus.Stopped, () => T("Unerwarteter Fehler, alle Stationen sind aus. Einzelheiten stehen im Log der Api."));
+            return;
+        }
+
+        if (run.IsTest)
+        {
+            run.End(RunStatus.Finished, () => T("Probelauf geschafft. Der echte Bestand ist unverändert."));
             return;
         }
 

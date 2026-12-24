@@ -8,11 +8,12 @@ public interface IKitchenRunner
     // Der laufende Job, sonst der letzte. null = seit dem Start der Api noch keiner.
     RunDto? Current { get; }
     bool IsActive { get; }
-    bool IsCooking(Guid jobId);
+    bool IsCooking(Guid jobId);   // false beim Probelauf, der ändert am Job nichts
 
     // Startet den Job (reserviert die Zutaten) und kocht ihn im Hintergrund. null = Job unbekannt.
     // ConflictException, wenn schon gekocht wird, Zutaten fehlen oder eine Station nicht bereit ist.
-    Task<RunDto?> StartAsync(Guid jobId, CancellationToken ct = default);
+    // isTest = Probelauf: reserviert und bucht nichts, der Job bleibt geplant. Geht nur, wenn alle Geräte simuliert sind.
+    Task<RunDto?> StartAsync(Guid jobId, bool isTest = false, CancellationToken ct = default);
 
     // Antwort des Nutzers, wenn die Küche wartet (WaitingForPerson, Faulted).
     RunDto Decide(RunDecisionRequest request);
