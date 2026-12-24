@@ -1,3 +1,9 @@
+# Von außen erreichbar ist nur "web" (Port 8081). nginx reicht /api an die Api weiter, die Api fragt die Datenbank:
+#
+#   Heimnetz ──8081──► web ──► api ──► postgres
+#                      └─ default ─┘└─ database ─┘
+#
+# Zum Entwickeln öffnet docker-compose.dev.yml Datenbank und Api für den eigenen Rechner.
 services:
   postgres:
     image: docker.io/library/postgres:17   # voller Name, weil Podman keine Kurznamen kennt; feste Major-Version: "latest" springt sonst unbemerkt auf eine neue Major-Version
@@ -5,8 +11,7 @@ services:
       POSTGRES_DB: smarthome
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: devpassword
-    ports:
-      - "5432:5432"      # für Rider / dotnet ef / psql vom Host aus
+    networks: [database]
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -34,9 +39,7 @@ services:
     volumes:
       # Schlüssel, mit denen ASP.NET die Login-Cookies verschlüsselt. Ohne Volume müssten sich nach jedem Neubau alle neu anmelden.
       - apikeys:/home/app/.aspnet/DataProtection-Keys
-    ports:
-      # Direkt erreichbar für Scalar (/scalar) und für die Android-App, die ohne nginx mit der API spricht.
-      - "8080:8080"
+    networks: [default, database]   # default: nginx, MQTT-Broker und Internet (Open Food Facts)
     depends_on:
       postgres:
         condition: service_healthy   # erst starten, wenn Postgres wirklich Verbindungen annimmt
@@ -52,6 +55,7 @@ services:
       PGUSER: postgres
       PGPASSWORD: devpassword
       KEEP_DAYS: "14"
+    networks: [database]
     volumes:
       - ./docker/backup.sh:/backup.sh:ro
       - ./backups:/backups
@@ -82,9 +86,17 @@ services:
       context: .
       dockerfile: src/SmartHomeAutomation.Web/Dockerfile
     ports:
-      - "8081:8080"   # Browser: http://localhost:8081
+      - "8081:8080"   # Browser: http://localhost:8081. Der einzige offene Port.
     depends_on:
       - api
+
+networks:
+  # Services ohne "networks" landen im Netz "default", das Compose selbst anlegt.
+  # "internal" heißt: keine Verbindung ins Internet und keine offenen Ports, also auch kein Zugriff aus dem Heimnetz.
+  # Gegen die anderen Container schützt es unter Podman nicht sicher. Je nachdem, welches Netz zuerst startet, erreichen sie
+  # die Datenbank per IP-Adresse. Sie brauchen dann aber immer noch das Passwort.
+  database:
+    internal: true
 
 volumes:
   pgdata:

@@ -1,4 +1,4 @@
-### Docker: http://localhost:8080 · dotnet run: http://localhost:5055
+### Docker: http://localhost:8080 (braucht docker-compose.dev.yml) · dotnet run: http://localhost:5055
 @host = http://localhost:8080
 
 ### ---------- Inventory: Produkte ----------

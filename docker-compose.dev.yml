@@ -1,0 +1,12 @@
+# Zum Entwickeln: macht Datenbank und Api auf diesem Rechner erreichbar, für Rider, dotnet ef und Scalar.
+# "127.0.0.1" heißt: nur von hier, nicht aus dem Heimnetz. Ergänzt docker-compose.yml und wird in .env eingeschaltet:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml
+services:
+  postgres:
+    networks: [default, database]   # Ein internes Netz kann keine Ports öffnen, deshalb zusätzlich "default".
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  api:
+    ports:
+      - "127.0.0.1:8080:8080"       # http://localhost:8080/scalar
