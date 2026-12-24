@@ -212,6 +212,19 @@ public class StockAndJobTests(ApiFixture api) : ApiTest(api)
         Assert.Equal((800, 700, false), (forFour.Required, forFour.Available, forFour.IsEnough));
     }
 
+    // Leitungswasser lagert niemand ein. Trotzdem muss der Job starten.
+    [Fact]
+    public async Task AlwaysAvailableProduct_IsNeverMissing()
+    {
+        var water = await CreateAsync<ProductDto>($"{Inventory}/products", new CreateProductRequest(
+            Unique("Wasser"), MeasuringUnit.Milliliter, new FoodDetailsInput(FoodCategory.Other, DietType.Vegan, []), IsAlwaysAvailable: true));
+        var job = await CreateJobAsync((await CreateRecipeAsync(1, (water, 1000)), 1));
+
+        Assert.Empty(await GetAsync<List<IngredientAvailabilityDto>>($"{Kitchen}/jobs/{job.Id}/availability"));
+        await ChangeAsync(job, "start");
+        Assert.Empty(await ReservedAsync(job));
+    }
+
     // ---- Hilfen ----
 
     private async Task<(ProductDto Flour, JobDto Job)> FlourJobAsync(decimal stock, decimal perServing, int servings)

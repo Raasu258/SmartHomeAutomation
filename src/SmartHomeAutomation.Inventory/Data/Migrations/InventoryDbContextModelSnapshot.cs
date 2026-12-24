@@ -119,8 +119,15 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.Property<Guid?>("ImageId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsAlwaysAvailable")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsArchived")
                         .HasColumnType("boolean");
+
+                    b.Property<decimal?>("MinimumStock")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -444,6 +451,10 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
 
                     b.Property<string>("Diet")
                         .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Dosing")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 

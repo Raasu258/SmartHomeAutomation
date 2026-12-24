@@ -14,10 +14,12 @@ internal static class ProductMappings
         product.DeletionRequestedAt,
         product.CreatedAt,
         product is FoodProduct food
-            ? new FoodDetailsDto(food.Category, food.Diet, food.Allergens)
+            ? new FoodDetailsDto(food.Category, food.Diet, food.Allergens, food.Dosing)
             : null,
         product.DefaultStorageLocationId,
         product.ImageId,
         product.CategoryId,
-        product.CustomFieldValues.Select(v => v.ToDto()).ToList());
+        product.CustomFieldValues.Select(v => v.ToDto()).ToList(),
+        product.MinimumStock,
+        product.IsAlwaysAvailable);
 }

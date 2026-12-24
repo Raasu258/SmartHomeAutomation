@@ -165,7 +165,7 @@ public class FoodProductTests
     {
         var food = new FoodProduct("Brot", MeasuringUnit.Piece, ProductOrigin.UserCreated, FoodCategory.Grain, DietType.Vegan, [Allergen.Gluten, Allergen.Sesame]);
 
-        food.ChangeFoodDetails(FoodCategory.Grain, DietType.Vegetarian, [Allergen.Milk]);
+        food.ChangeFoodDetails(FoodCategory.Grain, DietType.Vegetarian, [Allergen.Milk], dosing: null);
 
         Assert.Equal([Allergen.Milk], food.Allergens);
         Assert.Equal(DietType.Vegetarian, food.Diet);
@@ -186,6 +186,30 @@ public class FoodProductTests
     public void UndefinedAllergen_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new FoodProduct("Tofu", MeasuringUnit.Gram, ProductOrigin.UserCreated,FoodCategory.Other, DietType.Vegan, [Allergen.Soy, (Allergen)99]));
+
+    [Fact]
+    public void UndefinedDosing_Throws() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new FoodProduct("Tofu", MeasuringUnit.Gram, ProductOrigin.UserCreated, FoodCategory.Other, DietType.Vegan, dosing: (DosingKind)99));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(0.0001)]
+    public void InvalidMinimumStock_Throws(double minimum)
+    {
+        var product = new Product("Alufolie", MeasuringUnit.Piece, ProductOrigin.UserCreated);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => product.ChangeStockRules((decimal)minimum, isAlwaysAvailable: false));
+    }
+
+    [Fact]
+    public void AlwaysAvailable_WithMinimumStock_Throws()
+    {
+        var water = new Product("Wasser", MeasuringUnit.Milliliter, ProductOrigin.UserCreated);
+
+        Assert.Throws<ArgumentException>(() => water.ChangeStockRules(1000, isAlwaysAvailable: true));
+    }
 
     [Fact]
     public void FoodProduct_IsAProduct()

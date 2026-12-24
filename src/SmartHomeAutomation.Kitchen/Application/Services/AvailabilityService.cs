@@ -27,8 +27,11 @@ internal sealed class AvailabilityService(KitchenDbContext db, IProductCatalog c
 
     private async Task<IReadOnlyList<IngredientAvailabilityDto>> CompareWithStockAsync(IEnumerable<ProductAmount> ingredients, CancellationToken ct)
     {
-        var needed = ingredients.Where(i => !i.Unit.IsEstimate()).ToList();
-        var products = await catalog.GetByIdsAsync(needed.Select(i => i.ProductId), ct);
+        var all = ingredients.ToList();
+        var products = await catalog.GetByIdsAsync(all.Select(i => i.ProductId), ct);
+        var needed = all
+            .Where(i => !i.Unit.IsEstimate() && products.GetValueOrDefault(i.ProductId) is not { IsAlwaysAvailable: true })
+            .ToList();
         var free = await stock.GetFreeAmountsAsync(needed.Select(i => i.ProductId), ct);
 
         return needed

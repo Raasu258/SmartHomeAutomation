@@ -28,7 +28,9 @@ internal sealed class StockReservationService(
         }
 
         var products = await LoadProductsAsync(needs.Select(n => n.ProductId), ct);
-        var needed = SumPerProduct(needs.Where(n => !n.Unit.IsEstimate()), products);
+        // Eine unbekannte Id bleibt drin, damit SumPerProduct sie meldet.
+        var needed = SumPerProduct(
+            needs.Where(n => !n.Unit.IsEstimate() && products.GetValueOrDefault(n.ProductId) is not { IsAlwaysAvailable: true }), products);
         var free = await stock.GetFreeAmountsAsync(needed.Keys, ct);
 
         // Alles auflisten, was fehlt. Sonst kauft man Mehl nach und erfährt erst dann, dass auch Milch fehlt.

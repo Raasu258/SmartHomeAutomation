@@ -12,7 +12,7 @@
 
             <MudTextField @bind-Value="_name" Label="Name" MaxLength="100" AutoFocus="true" Immediate="true" />
 
-            <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="Standard-Einheit" ToStringFunc="u => u.ToLabel()">
+            <MudSelect T="MeasuringUnit" Value="_unit" ValueChanged="ChangeUnit" Label="Standard-Einheit" ToStringFunc="u => u.ToLabel()">
                 @foreach (var unit in Enum.GetValues<MeasuringUnit>())
                 {
                     <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
@@ -42,6 +42,17 @@
                 </MudSelect>
             }
 
+            @if (Features.StorageEnabled)
+            {
+                <MudSwitch T="bool" @bind-Value="_isAlwaysAvailable" Color="Color.Primary" Label="Immer verfügbar (z. B. Leitungswasser)" />
+                @if (!_isAlwaysAvailable)
+                {
+                    <MudNumericField T="decimal?" @bind-Value="_minimumStock" Label="@($"Mindestbestand ({_unit.ToLabel()})")" Format="0.###"
+                                     Min="0" HideSpinButtons="true" Clearable="true"
+                                     HelperText="Optional. Ist weniger da, kommt es auf die Einkaufsliste." />
+                }
+            }
+
             @if (_isFood)
             {
                 <MudSelect T="FoodCategory" @bind-Value="_category" Label="Lebensmittelgruppe" ToStringFunc="c => c.ToLabel()">
@@ -63,6 +74,14 @@
                     @foreach (var allergen in Enum.GetValues<Allergen>())
                     {
                         <MudSelectItem T="Allergen" Value="allergen">@allergen.ToLabel()</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudSelect T="DosingKind?" @bind-Value="_dosing" Label="Dosierbar" Clearable="true" ToStringFunc="@(d => d?.ToLabel() ?? "")"
+                           HelperText="Optional. Kann eine Maschine die Zutat abmessen?">
+                    @foreach (var dosing in Enum.GetValues<DosingKind>())
+                    {
+                        <MudSelectItem T="DosingKind?" Value="dosing">@dosing.ToLabel()</MudSelectItem>
                     }
                 </MudSelect>
             }
@@ -96,6 +115,9 @@
     private FoodCategory _category = FoodCategory.Other;
     private DietType _diet = DietType.Vegan;
     private IReadOnlyCollection<Allergen> _allergens = [];
+    private DosingKind? _dosing;
+    private decimal? _minimumStock;
+    private bool _isAlwaysAvailable;
     private Guid? _locationId;
     private Guid? _categoryId;
     private ImageChange? _image;
@@ -146,12 +168,23 @@
         // Auch bei ausgeschaltetem Lager merken: PUT ersetzt alles, ohne den Wert wäre der Lagerort danach weg.
         _locationId = Product.DefaultStorageLocationId;
         _categoryId = Product.CategoryId;
+        _minimumStock = Product.MinimumStock;
+        _isAlwaysAvailable = Product.IsAlwaysAvailable;
         if (Product.Food is { } food)
         {
             _category = food.Category;
             _diet = food.Diet;
             _allergens = food.Allergens;
+            _dosing = food.Dosing;
         }
+    }
+
+    // 500 g Mindestbestand werden beim Wechsel auf kg zu 0,5. Geht es nicht (g → Stück), lieber leeren als falsch lassen.
+    private void ChangeUnit(MeasuringUnit unit)
+    {
+        if (_minimumStock is { } minimum)
+            _minimumStock = MeasuringUnitConversion.TryConvert(minimum, _unit, unit, out var converted) ? converted : null;
+        _unit = unit;
     }
 
     private async Task SaveAsync()
@@ -159,11 +192,15 @@
         _saving = true;
         try
         {
-            var food = _isFood ? new FoodDetailsInput(_category, _diet, _allergens.ToList()) : null;
+            var food = _isFood ? new FoodDetailsInput(_category, _diet, _allergens.ToList(), _dosing) : null;
+            // Ein leeres Feld kommt je nach Eingabe als null oder 0 an, beides heißt "kein Mindestbestand".
+            var minimum = _isAlwaysAvailable || _minimumStock is 0 ? null : _minimumStock;
 
             var saved = Product is null
-                ? await ProductsApi.CreateAsync(new CreateProductRequest(_name!, _unit, food, _locationId, _categoryId))
-                : await ProductsApi.UpdateAsync(Product.Id, new UpdateProductRequest(_name!, _unit, food, _locationId, _categoryId));
+                ? await ProductsApi.CreateAsync(new CreateProductRequest(_name!, _unit, food, _locationId, _categoryId,
+                    MinimumStock: minimum, IsAlwaysAvailable: _isAlwaysAvailable))
+                : await ProductsApi.UpdateAsync(Product.Id, new UpdateProductRequest(_name!, _unit, food, _locationId, _categoryId,
+                    MinimumStock: minimum, IsAlwaysAvailable: _isAlwaysAvailable));
 
             saved = await ApplyImageAsync(saved);
             Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);

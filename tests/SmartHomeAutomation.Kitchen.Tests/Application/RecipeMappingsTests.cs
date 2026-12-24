@@ -11,7 +11,8 @@ public class RecipeMappingsTests
 {
     private static ProductDto Food(string name, DietType diet, params Allergen[] allergens) => new(
         Guid.NewGuid(), name, MeasuringUnit.Gram, ProductOrigin.UserCreated, IsArchived: false, DeletionRequestedAt: null, CreatedAt: DateTime.UtcNow,
-        new FoodDetailsDto(FoodCategory.Other, diet, allergens), DefaultStorageLocationId: null, ImageId: null, CategoryId: null, CustomFieldValues: []);
+        new FoodDetailsDto(FoodCategory.Other, diet, allergens, Dosing: null), DefaultStorageLocationId: null, ImageId: null, CategoryId: null,
+        CustomFieldValues: [], MinimumStock: null, IsAlwaysAvailable: false);
 
     private static (Recipe Recipe, Dictionary<Guid, ProductDto> Products) RecipeWith(params ProductDto[] products)
     {

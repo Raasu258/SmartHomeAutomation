@@ -42,8 +42,10 @@ internal sealed class ProductSeeder(InventoryDbContext db) : IProductSeeder
     private Guid Add(ProductSeedEntry entry)
     {
         Product product = entry.Food is { } food
-            ? new FoodProduct(entry.Name, entry.DefaultUnit, ProductOrigin.Seed, food.Category, food.Diet, food.Allergens)
+            ? new FoodProduct(entry.Name, entry.DefaultUnit, ProductOrigin.Seed, food.Category, food.Diet, food.Allergens, food.Dosing)
             : new Product(entry.Name, entry.DefaultUnit, ProductOrigin.Seed);
+
+        product.ChangeStockRules(minimumStock: null, entry.IsAlwaysAvailable);
 
         db.Products.Add(product);
         return product.Id;   // Die Id vergibt der Konstruktor, sie steht also schon vor SaveChanges fest.

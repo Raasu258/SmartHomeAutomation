@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartHomeAutomation.Inventory.Domain.Entities;
+using SmartHomeAutomation.SharedKernel;
 using SmartHomeAutomation.SharedKernel.Images;
 
 namespace SmartHomeAutomation.Inventory.Data.Configurations;
@@ -25,6 +26,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.DefaultUnit).HasConversion<string>().HasMaxLength(20);
         
         builder.Property(p => p.Origin).HasConversion<string>().HasMaxLength(30);
+
+        builder.Property(p => p.MinimumStock).HasPrecision(Quantity.Precision, Quantity.Scale);
 
         // Wird der Lagerort gelöscht, verliert das Produkt nur seinen Standard-Ort (SET NULL), nicht sich selbst.
         builder.HasOne<StorageLocation>()

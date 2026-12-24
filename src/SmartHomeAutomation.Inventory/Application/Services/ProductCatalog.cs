@@ -15,8 +15,9 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
     public async Task<ProductDto> CreateAsync(CreateProductRequest request, CancellationToken ct = default)
     {
         Product product = request.Food is { } food
-            ? new FoodProduct(request.Name, request.DefaultUnit, ProductOrigin.UserCreated, food.Category, food.Diet, food.Allergens)
+            ? new FoodProduct(request.Name, request.DefaultUnit, ProductOrigin.UserCreated, food.Category, food.Diet, food.Allergens, food.Dosing)
             : new Product(request.Name, request.DefaultUnit, ProductOrigin.UserCreated);
+        product.ChangeStockRules(request.MinimumStock, request.IsAlwaysAvailable);
 
         await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
         await SetCategoryAsync(product, request.CategoryId, ct);
@@ -70,13 +71,14 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
         var oldUnit = product.DefaultUnit;
         product.Rename(request.Name);
         product.ChangeDefaultUnit(request.DefaultUnit);
+        product.ChangeStockRules(request.MinimumStock, request.IsAlwaysAvailable);
         await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
         await SetCategoryAsync(product, request.CategoryId, ct);
 
         switch (product, request.Food)
         {
             case (FoodProduct food, { } details):
-                food.ChangeFoodDetails(details.Category, details.Diet, details.Allergens ?? []);
+                food.ChangeFoodDetails(details.Category, details.Diet, details.Allergens ?? [], details.Dosing);
                 break;
             case (FoodProduct, null):
                 throw new ArgumentException("Das Produkt ist ein Lebensmittel, 'food' muss angegeben werden.");

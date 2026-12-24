@@ -1,34 +1,34 @@
 [
   { "key": "pasta", "name": "Nudeln", "defaultUnit": "Gram",
-    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"] } },
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
 
   { "key": "rice", "name": "Reis", "defaultUnit": "Gram",
-    "food": { "category": "Grain", "diet": "Vegan", "allergens": [] } },
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
 
   { "key": "oats", "name": "Haferflocken", "defaultUnit": "Gram",
-    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"] } },
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
 
-  { "key": "water", "name": "Wasser", "defaultUnit": "Milliliter",
-    "food": { "category": "Other", "diet": "Vegan", "allergens": [] } },
+  { "key": "water", "name": "Wasser", "defaultUnit": "Milliliter", "isAlwaysAvailable": true,
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
   { "key": "salt", "name": "Salz", "defaultUnit": "Gram",
-    "food": { "category": "Spice", "diet": "Vegan", "allergens": [] } },
+    "food": { "category": "Spice", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
 
   { "key": "tomato_sauce", "name": "Passierte Tomaten", "defaultUnit": "Milliliter",
-    "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [] } },
+    "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
   { "key": "cream", "name": "Sahne", "defaultUnit": "Milliliter",
-    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] } },
+    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"], "dosing": "Liquid" } },
 
   { "key": "milk", "name": "Milch", "defaultUnit": "Milliliter",
-    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] } },
+    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"], "dosing": "Liquid" } },
 
   { "key": "cheese", "name": "Käse, gerieben", "defaultUnit": "Gram",
-    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] } },
+    "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"], "dosing": "Granular" } },
 
   { "key": "olive_oil", "name": "Olivenöl", "defaultUnit": "Milliliter",
-    "food": { "category": "Other", "diet": "Vegan", "allergens": [] } },
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
   { "key": "vegetable_stock", "name": "Gemüsebrühe", "defaultUnit": "Milliliter",
-    "food": { "category": "Other", "diet": "Vegan", "allergens": [] } }
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } }
 ]

@@ -40,6 +40,13 @@ internal class Product
     // Werte der vom Nutzer angelegten Zusatzfelder (CustomField). Pro Feld höchstens ein Wert.
     public IReadOnlyList<CustomFieldValue> CustomFieldValues => _customFieldValues;
 
+    // So viel soll immer da sein (in der DefaultUnit). Weniger → Einkaufsliste. Null = kein Mindestbestand.
+    public decimal? MinimumStock { get; private set; }
+
+    // Leitungswasser: braucht man in fast jedem Rezept, lagert es aber nicht ein. Ohne diese Angabe ließe sich kein Job
+    // starten, bevor jemand "Wasser" einlagert.
+    public bool IsAlwaysAvailable { get; private set; }
+
     protected Product() { }  // für EF Core
 
     public Product(string name, MeasuringUnit defaultUnit, ProductOrigin origin)
@@ -79,6 +86,17 @@ internal class Product
         if (categoryId == Guid.Empty)
             throw new ArgumentException("Kategorie-Id darf nicht leer sein. Keine Kategorie = null.", nameof(categoryId));
         CategoryId = categoryId;
+    }
+
+    public void ChangeStockRules(decimal? minimumStock, bool isAlwaysAvailable)
+    {
+        if (minimumStock is { } minimum)
+            Quantity.ThrowIfInvalid(minimum, nameof(minimumStock));
+        if (minimumStock is not null && isAlwaysAvailable)
+            throw new ArgumentException("Was immer verfügbar ist, braucht keinen Mindestbestand.", nameof(minimumStock));
+
+        MinimumStock = minimumStock;
+        IsAlwaysAvailable = isAlwaysAvailable;
     }
 
     // Das Bild selbst legt der ProductImageService an. Die Entity merkt sich nur, welches es ist.

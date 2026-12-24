@@ -11,6 +11,7 @@ internal sealed class FoodProduct : Product
     public FoodCategory Category { get; private set; }     // Gemüse, Obst, Milchprodukt, …
     public DietType Diet { get; private set; }             // Tomate: Vegan, Ei: Vegetarian, Lachs: Pescetarian
     public IReadOnlyList<Allergen> Allergens => _allergens;
+    public DosingKind? Dosing { get; private set; }        // null = noch nicht angegeben
 
     private FoodProduct() { }  // für EF Core
 
@@ -20,22 +21,26 @@ internal sealed class FoodProduct : Product
         ProductOrigin origin,
         FoodCategory category,
         DietType diet,
-        IEnumerable<Allergen>? allergens = null)
+        IEnumerable<Allergen>? allergens = null,
+        DosingKind? dosing = null)
         : base(name, defaultUnit, origin)
     {
-        ChangeFoodDetails(category, diet, allergens ?? []);
+        ChangeFoodDetails(category, diet, allergens ?? [], dosing);
     }
 
-    public void ChangeFoodDetails(FoodCategory category, DietType diet, IEnumerable<Allergen> allergens)
+    public void ChangeFoodDetails(FoodCategory category, DietType diet, IEnumerable<Allergen> allergens, DosingKind? dosing)
     {
         EnumGuard.ThrowIfUndefined(category);
         EnumGuard.ThrowIfUndefined(diet);
         var allergenList = allergens.Distinct().Order().ToList();
         foreach (var allergen in allergenList)
             EnumGuard.ThrowIfUndefined(allergen, nameof(allergens));
+        if (dosing is { } kind)
+            EnumGuard.ThrowIfUndefined(kind, nameof(dosing));
 
         Category = category;
         Diet = diet;
         _allergens = allergenList;
+        Dosing = dosing;
     }
 }

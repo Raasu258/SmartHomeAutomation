@@ -2,7 +2,8 @@ using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
 namespace SmartHomeAutomation.Kitchen.Application.Contracts;
 
-// "Kann ich das mit meinem Vorrat kochen?" Schätzmengen (Prise) kommen in der Antwort nicht vor.
+// "Kann ich das mit meinem Vorrat kochen?" Schätzmengen (Prise) und immer verfügbare Produkte (Leitungswasser)
+// kommen in der Antwort nicht vor.
 public interface IAvailabilityService
 {
     // servings null = Portionen des Rezepts. Ergebnis null = Rezept unbekannt.

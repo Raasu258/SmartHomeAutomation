@@ -10,6 +10,7 @@ internal sealed class FoodProductConfiguration : IEntityTypeConfiguration<FoodPr
     {
         builder.Property(f => f.Category).HasConversion<string>().HasMaxLength(20);
         builder.Property(f => f.Diet).HasConversion<string>().HasMaxLength(20);
+        builder.Property(f => f.Dosing).HasConversion<string>().HasMaxLength(20);
 
         // Primitive Collection: landet in Postgres als text[]-Spalte, keine eigene Tabelle.
         builder.PrimitiveCollection(f => f.Allergens)

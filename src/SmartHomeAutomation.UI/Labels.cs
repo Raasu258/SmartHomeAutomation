@@ -79,6 +79,15 @@ public static class Labels
         _ => status.ToString()
     };
 
+    public static string ToLabel(this DosingKind dosing) => dosing switch
+    {
+        DosingKind.NotDosable => "nicht dosierbar",
+        DosingKind.Granular => "rieselfähig",
+        DosingKind.Liquid => "flüssig",
+        DosingKind.Paste => "pastös",
+        _ => dosing.ToString()
+    };
+
     public static string ToLabel(this StockMovementKind kind) => kind switch
     {
         StockMovementKind.Added => "eingelagert",
