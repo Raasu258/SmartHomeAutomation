@@ -36,6 +36,7 @@ public static class KitchenModule
         services.AddScoped<RunPreparation>();
         services.AddScoped<IJobPlanService, JobPlanService>();
         services.AddScoped<IStationService, StationService>();
+        services.AddScoped<IWiringService, WiringService>();
         services.AddScoped<IStorageContentService, StorageContentService>();
 
         return services;

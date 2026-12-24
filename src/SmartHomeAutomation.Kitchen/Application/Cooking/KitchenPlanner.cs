@@ -47,7 +47,9 @@ internal static class KitchenPlanner
             var needed = work.Where(s => s.Command.Action == StationAction.Dose).Sum(s => s.Command.Amount ?? 0);
 
             if (getState(station.Id) is not { } state)
-                problems.Add(T($"'{station.Name}' meldet sich nicht."));
+                problems.Add(stations.FirstOrDefault(s => s.Id == station.ControllerId) is { } controller
+                    ? T($"'{station.Name}' meldet sich nicht. Läuft die Steuerung '{controller.Name}'?")
+                    : T($"'{station.Name}' meldet sich nicht."));
             else if (state.Error is not null)
                 problems.Add(T($"'{station.Name}' hat eine Störung: {T(state.Error)}"));
             else if (state.Pressure <= 0)

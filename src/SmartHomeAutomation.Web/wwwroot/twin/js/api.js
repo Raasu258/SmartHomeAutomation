@@ -37,6 +37,8 @@ export const api = {
     changeContent: (id, productId, amount, isFrozen) => send('PUT', `kitchen/stations/${id}/contents/${productId}`, { amount, isFrozen }),
     copyStock: (id, storageLocationId) => send('POST', `kitchen/stations/${id}/contents/copy`, { storageLocationId }),
     dock: id => send('POST', `kitchen/stations/${id}/dock`),
+    connect: (id, controllerId) => send('PUT', `kitchen/stations/${id}/controller`, { controllerId }),   // null = abziehen
+    changePin: (id, signal, pin) => send('PUT', `kitchen/stations/${id}/wires/${signal}`, { pin }),
     createDefault: replace => send('POST', `kitchen/stations/default?replace=${replace}`),
     stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break, cut-water, leak
 

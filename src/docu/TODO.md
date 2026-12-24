@@ -46,6 +46,7 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
 
 ## 5. ⚪ Küche: nächste Schritte
 
+- **Programm für den ESP32.** Kann sich aus dem `layout` selbst einrichten (`controllerId`, `pins`).
 - **Erste echte Station.** Am einfachsten ein Dosierer (ESP32, Waage, Schnecke): kein Strom am Herd, Fehler sind harmlos.
   Nachrichten und Regeln stehen in [`simulated-kitchen.md`](simulated-kitchen.md).
 - **Die eigene Küche nachbauen.** Maße eintragen und schauen, ob das Band überall hinkommt. Bei einer Küche über Eck fehlt noch ein
@@ -67,7 +68,8 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 ## Erledigt (Dezember 2026)
 
 - ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
-  Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment → [`simulated-kitchen.md`](simulated-kitchen.md).
+  Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment,
+  virtuelle ESP32 mit Pins → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ HTTPS in nginx mit eigenem Zertifikat → [`https.md`](https.md).
 - ✅ Umstieg auf .NET 11.
 - ✅ Nur noch nginx ist von außen erreichbar, drei getrennte Netze für Oberfläche, Geräte und Datenbank → [`README.md`](README.md), "Sicherheit".

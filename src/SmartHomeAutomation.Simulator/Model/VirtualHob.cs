@@ -10,6 +10,7 @@ internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen)
 
     private TimeSpan _held;
     private bool _reached;
+    private double _power;   // %, gerade eingeschaltet
 
     public override StationState GetState() =>
         base.GetState() with { Temperature = HasPot ? Math.Round(Kitchen.Pot.Temperature, 1) : null };
@@ -23,7 +24,8 @@ internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen)
     {
         // Einfacher Zweipunktregler wie im Backofen: zu kalt = an, sonst aus.
         var tooCold = Kitchen.Pot.Temperature < command.TargetTemperature!.Value;
-        Kitchen.Pot.Advance(tooCold ? Watt * (command.Power ?? 100) / 100 : 0, time.TotalSeconds);
+        _power = tooCold ? command.Power ?? 100 : 0;
+        Kitchen.Pot.Advance(Watt * _power / 100, time.TotalSeconds);
 
         _reached |= Kitchen.Pot.Temperature >= command.TargetTemperature - Tolerance;
         if (_reached)
@@ -31,6 +33,15 @@ internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen)
         if (_reached && _held >= TimeSpan.FromSeconds(command.Seconds!.Value))
             Finish();
     }
+
+    protected override void Idle(TimeSpan time) => _power = 0;
+
+    protected override double Read(Signal signal) => signal switch
+    {
+        Signal.Heater => IsWorking ? _power : 0,
+        Signal.TemperatureSensor => HasPot ? Kitchen.Pot.Temperature : Pot.RoomTemperature,
+        _ => 0
+    };
 
     private bool HasPot => !Kitchen.KnowsPotPosition || Kitchen.PotAt == Layout.Id;
 }

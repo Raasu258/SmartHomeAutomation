@@ -15,4 +15,6 @@ internal sealed class VirtualMixer(LayoutStation layout, SimulatedKitchen kitche
         if (_mixed >= TimeSpan.FromSeconds(command.Seconds!.Value))
             Finish();
     }
+
+    protected override double Read(Signal signal) => Current is { } command ? command.Power ?? 100 : 0;
 }

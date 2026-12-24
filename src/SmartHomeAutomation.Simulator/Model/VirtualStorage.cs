@@ -26,7 +26,7 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
 
     protected override void Work(StationCommand command, TimeSpan time)
     {
-        var grams = (double)command.Amount!.Value * Weight.GramsPer(command.Unit);
+        var grams = GramsOf(command);
         _worked += time;
         if (_worked.TotalSeconds < SecondsToFind + grams / GramsPerSecond)
             return;
@@ -36,4 +36,17 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
         Kitchen.Box = new Box(Layout.Id, grams, temperature ?? Pot.RoomTemperature, position);
         Finish();
     }
+
+    protected override double Read(Signal signal) => signal switch
+    {
+        Signal.Gripper or Signal.ScaleClock => IsWorking ? 1 : 0,
+        Signal.ScaleData => Current is { } command
+            ? Math.Clamp((_worked.TotalSeconds - SecondsToFind) * GramsPerSecond, 0, GramsOf(command))
+            : 0,
+        Signal.TemperatureSensor => Fridge ?? 0,
+        Signal.FreezerSensor => Freezer ?? 0,
+        _ => 0
+    };
+
+    private static double GramsOf(StationCommand command) => (double)command.Amount!.Value * Weight.GramsPer(command.Unit);
 }

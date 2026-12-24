@@ -93,6 +93,7 @@ Recipe ── Ingredient (ProductId) , CookingStep ── StepIngredient
    └── MachineRecipe ── MachineStep
 Job ── JobItem (Rezept + Portionen)
 ShoppingItem: Zeile der Einkaufsliste        Station: Gerät oder Möbel im Bauplan der Küche ─1:n─ StoredItem (Inhalt eines Schranks, nur 3D-Küche)
+                                             Wire: Leitung von einem Gerät zu einem Pin einer Steuerung (beides Station)
 ```
 
 Drei Dinge, die man beim Lesen wissen sollte:

@@ -84,6 +84,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // und seinen Befehl vergessen hat.
 // Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotZ und Box (Band: wo Topf und Dose gerade sind),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
+// Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(
     Guid? CommandId = null,
     string? Error = null,
@@ -95,7 +96,8 @@ public sealed record StationState(
     double? Pressure = null,
     double? Flow = null,
     BoxState? Box = null,
-    MotorState? Motor = null);
+    MotorState? Motor = null,
+    IReadOnlyDictionary<Signal, double>? Signals = null);
 
 public sealed record BoxState(double X, double Z, bool IsFull, bool IsTipping);
 
@@ -103,9 +105,11 @@ public sealed record BoxState(double X, double Z, bool IsFull, bool IsTipping);
 public sealed record MotorState(double Speed, double LoadKg, double Effort);
 
 // Width, Rotation und Drive braucht das Band für Weg und Antrieb (BeltTrack, BeltDrive).
+// ControllerId und Pins: an welcher Steuerung das Gerät hängt. Ein ESP32 sucht sich hier heraus, was an ihm angeschlossen ist.
 // Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
 public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);
 
 public sealed record LayoutStation(
     Guid Id, string Name, StationKind Kind, bool IsSimulated, double X, double Z, double Width, int Rotation,
-    MeasuringUnit? Unit, decimal? Capacity, BeltDrive? Drive = null);
+    MeasuringUnit? Unit, decimal? Capacity, BeltDrive? Drive = null,
+    Guid? ControllerId = null, IReadOnlyDictionary<Signal, int>? Pins = null);

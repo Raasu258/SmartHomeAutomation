@@ -238,6 +238,62 @@ public class SimulatedKitchenTests
         Assert.Contains("keine Dose", Run(_transporter, EmptyBox()).Result.Error);
     }
 
+    // Ein abgestürzter ESP32 meldet nichts mehr, also verstummt alles, was an ihm hängt. Der Rest läuft weiter.
+    [Fact]
+    public void CrashedController_SilencesItsDevices_UntilReset()
+    {
+        var controller = Device("ESP32", StationKind.Controller, x: 0);
+        var pasta = _pasta with { ControllerId = controller.Id, Pins = new Dictionary<Signal, int> { [Signal.MotorSpeed] = 4, [Signal.ScaleData] = 34 } };
+        _kitchen.Apply(new KitchenLayout(1, [controller, pasta, _water]));
+        _kitchen.Receive(pasta.Id, StationCommand.New(StationAction.Dose, amount: 100));
+        _kitchen.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal((100, 250), (State(pasta).Signals![Signal.MotorSpeed], State(pasta).Signals![Signal.ScaleData]));
+
+        _kitchen.Receive(controller.Id, StationCommand.New(StationAction.Break));
+        _kitchen.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.DoesNotContain(pasta.Id, _kitchen.GetStates().Keys);
+        Assert.NotNull(State(controller).Error);
+        Assert.NotNull(State(_water));
+        Assert.Empty(_kitchen.TakeResults());   // niemand mehr da, der ein Ergebnis melden könnte
+
+        _kitchen.Receive(controller.Id, StationCommand.New(StationAction.Reset));
+        _kitchen.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal((null, 250), (State(pasta).CommandId, State(pasta).Level));   // Befehl vergessen, Füllstand echt
+        Assert.Equal(0, State(pasta).Signals![Signal.MotorSpeed]);
+    }
+
+    [Fact]
+    public void CrashedController_TurnsTheHobOff()
+    {
+        var controller = Device("ESP32", StationKind.Controller, x: 0);
+        var hob = _hob with { ControllerId = controller.Id };
+        _kitchen.Apply(new KitchenLayout(1, [controller, hob]));
+        _kitchen.Pot.Add(1000);
+        _kitchen.Receive(hob.Id, StationCommand.New(StationAction.Heat, targetTemperature: 100, seconds: 600));
+        _kitchen.Advance(TimeSpan.FromMinutes(2));
+
+        _kitchen.Receive(controller.Id, StationCommand.New(StationAction.Break));
+
+        var temperature = _kitchen.Pot.Temperature;
+        _kitchen.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(_kitchen.Pot.Temperature < temperature);
+    }
+
+    // So findet man ein Leck an den Leitungen: Das Ventil ist zu, und der Durchflussmesser zählt trotzdem.
+    [Fact]
+    public void Leak_ShowsOnTheWires()
+    {
+        var water = _water with { Pins = Wiring.SignalsOf(StationKind.Water).ToDictionary(s => s, _ => 0) };
+        _kitchen.Apply(new KitchenLayout(1, [water]));
+        _kitchen.Receive(water.Id, StationCommand.New(StationAction.Leak));
+        _kitchen.Advance(TimeSpan.FromSeconds(1));
+
+        var signals = State(water).Signals!;
+        Assert.Equal(0, signals[Signal.Valve]);
+        Assert.True(signals[Signal.FlowMeter] > 0);
+    }
+
     // Auftauen kostet viel Wärme. Wer das vergisst, wundert sich in der echten Küche, warum es so lange dauert.
     [Fact]
     public void FrozenFood_CoolsMuchMoreThanTheSameAmountFromTheCupboard()

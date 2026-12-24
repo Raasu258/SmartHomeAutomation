@@ -30,6 +30,11 @@ internal sealed class Station
     private readonly List<StoredItem> _contents = [];
     public IReadOnlyCollection<StoredItem> Contents => _contents;
 
+    // Leitungen zu einer Steuerung. Entweder alle oder keine: Ein halb angeschlossenes Gerät gibt es nicht.
+    private readonly List<Wire> _wires = [];
+    public IReadOnlyCollection<Wire> Wires => _wires;
+    public Guid? ControllerId => _wires.FirstOrDefault()?.ControllerId;
+
     private Station() { }  // für EF Core
 
     public Station(string name, StationKind kind, Placement placement, bool isSimulated = true, Guid? productId = null, decimal? capacity = null,
@@ -44,6 +49,8 @@ internal sealed class Station
     public void Change(string name, Placement placement, bool isSimulated, Guid? productId, decimal? capacity, BeltDrive? drive = null)
     {
         // Erst alles prüfen, dann ändern.
+        if (ControllerId is not null && isSimulated != IsSimulated)
+            throw new ConflictException(T($"'{Name}' hängt an einer Steuerung. Dort umstellen, ob sie simuliert ist."));
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         name = name.Trim();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, MaxNameLength, nameof(name));
@@ -100,6 +107,55 @@ internal sealed class Station
             _ => false
         };
     }
+
+    // usedPins: was an dieser Steuerung schon belegt ist. Ab jetzt gilt für das Gerät auch, ob die Steuerung echt ist.
+    public void Connect(Station controller, IEnumerable<int> usedPins)
+    {
+        if (controller.Kind != StationKind.Controller)
+            throw new ArgumentException(T($"'{controller.Name}' ist keine Steuerung."), nameof(controller));
+        var signals = Wiring.SignalsOf(Kind);
+        if (signals.Count == 0)
+            throw new ConflictException(T($"'{Name}' lässt sich nicht an eine Steuerung anschließen."));
+        if (ControllerId == controller.Id)
+            return;
+
+        // Erst für alles einen Pin suchen, dann stecken. Analog zuerst, dafür taugen die wenigsten.
+        var used = usedPins.ToHashSet();
+        var pins = new Dictionary<Signal, int>();
+        foreach (var signal in signals.OrderByDescending(Wiring.ModeOf))
+        {
+            var free = Esp32.PinsFor(Wiring.ModeOf(signal)).Where(p => !used.Contains(p)).ToList();
+            if (free.Count == 0)
+                throw new ConflictException(T($"An '{controller.Name}' sind nicht genug passende Pins frei für '{Name}'."));
+            used.Add(pins[signal] = free[0]);
+        }
+
+        foreach (var (signal, pin) in pins)
+        {
+            var wire = _wires.FirstOrDefault(w => w.Signal == signal);
+            if (wire is null)
+                _wires.Add(wire = new Wire(Id, signal));
+            wire.PlugInto(controller.Id, pin);
+        }
+        IsSimulated = controller.IsSimulated;
+    }
+
+    public void Disconnect() => _wires.Clear();
+
+    public void ChangePin(Signal signal, int pin, IEnumerable<int> usedPins)
+    {
+        var wire = _wires.FirstOrDefault(w => w.Signal == signal) ?? throw new ArgumentException(T($"'{Name}' hat keine Leitung {signal}."), nameof(signal));
+        if (pin == wire.Pin)
+            return;
+        if (!Esp32.PinsFor(Wiring.ModeOf(signal)).Contains(pin))
+            throw new ArgumentException(T($"GPIO {pin} taugt nicht für diese Leitung."), nameof(pin));
+        if (usedPins.Contains(pin))
+            throw new ConflictException(T($"GPIO {pin} ist schon belegt."));
+        wire.PlugInto(wire.ControllerId, pin);
+    }
+
+    // Die Steuerung wurde von simuliert auf echt umgestellt oder zurück.
+    public void Follow(Station controller) => IsSimulated = controller.IsSimulated;
 
     public void MoveTo(Placement placement)
     {

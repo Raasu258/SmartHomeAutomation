@@ -57,6 +57,15 @@ internal sealed class VirtualWater(LayoutStation layout, SimulatedKitchen kitche
         }
     }
 
+    // Bei einem Leck sieht man es an den Leitungen: Valve ist 0, FlowMeter nicht.
+    protected override double Read(Signal signal) => signal switch
+    {
+        Signal.Valve => IsWorking ? 1 : 0,
+        Signal.FlowMeter => _flow * 60 / 1000 * 7.5,   // übliche Bauart YF-S201: 7,5 Impulse pro Sekunde je l/min
+        Signal.PressureSensor => _hasPressure ? MainsPressure : 0,
+        _ => 0
+    };
+
     // Ventil zu, und trotzdem fließt etwas: Rohr undicht oder Ventil klemmt. Dann alles zu, bevor die Küche schwimmt.
     protected override void Idle(TimeSpan time)
     {

@@ -188,6 +188,23 @@ const SHAPES = {
         };
     },
 
+    // Platine im offenen Gehäuse. Blau blinkend = läuft, rot = abgestürzt, dunkel = meldet sich nicht.
+    Controller(group, w, h, d) {
+        const led = material(0x37474f, { emissive: 0x000000 });
+        group.add(box(w, h, d * 0.4, material(0xeceff1), 0, 0, -d * 0.3));
+        group.add(box(w * 0.62, h * 0.84, d * 0.12, material(0x14361f), 0, h * 0.08, 0));
+        group.add(box(w * 0.4, h * 0.3, d * 0.2, material(0xb0b8be, STEEL), 0, h * 0.56, d * 0.1));   // Funkmodul
+        group.add(box(w * 0.18, h * 0.08, d * 0.25, material(0x8d979f, STEEL), 0, h * 0.08, d * 0.1));   // USB
+        for (const side of [-1, 1])
+            group.add(box(w * 0.05, h * 0.7, d * 0.25, material(0x111111), side * w * 0.27, h * 0.15, d * 0.1));   // Pins
+        group.add(box(w * 0.12, w * 0.12, d * 0.2, led, w * 0.12, h * 0.32, d * 0.12));
+        let time = 0;
+        return ({ state }, seconds) => {
+            time += seconds;
+            led.emissive.setHex(!state ? 0x000000 : state.error ? 0xff1744 : time % 1 < 0.5 ? 0x2979ff : 0x000000);
+        };
+    },
+
     Serving(group, w, h, d) {
         group.add(box(w, h, d, material(0x43a047)));
     },

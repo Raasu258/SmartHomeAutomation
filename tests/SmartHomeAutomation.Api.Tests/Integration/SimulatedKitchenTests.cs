@@ -246,6 +246,60 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         Assert.Contains("meldet sich nicht mehr", run.Message);
     }
 
+    // Der Weg einer echten Fehlersuche: Das Band schweigt, schuld ist der ESP32, an dem es hängt.
+    [Fact]
+    public async Task CrashedController_IsNamedBeforeCooking_AndResetHelps()
+    {
+        var job = await PrepareDefaultKitchenAsync(r => r.Name == "Couscous mit Erbsen");
+        var stations = (await GetLiveAsync()).Stations;
+        var controller = stations.Single(s => s.Station.Name == "ESP32 Band & Lager").Station;
+        var belt = stations.Single(s => s.Station.Kind == StationKind.Transporter);
+        Assert.Equal(controller.Id, belt.Station.ControllerId);
+        Assert.Equal(belt.Station.Wires.Select(w => w.Signal).Order(), belt.State!.Signals!.Keys.Order());
+
+        await SendAsync(HttpMethod.Post, $"{Stations}/{controller.Id}/break", null);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.Single(s => s.Station.Id == belt.Station.Id).State is null);
+
+        var problems = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.Problems;
+        Assert.Contains("'Band' meldet sich nicht. Läuft die Steuerung 'ESP32 Band & Lager'?", problems);
+
+        await SendAsync(HttpMethod.Post, $"{Stations}/{controller.Id}/reset", null);
+        await WaitUntilAsync(async () =>
+            (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.Problems.Count == 0);
+    }
+
+    [Fact]
+    public async Task Wires_CanBeChangedOverTheApi_AndFollowTheController()
+    {
+        var controller = await CreateStationAsync(new StationRequest("ESP32", StationKind.Controller, Somewhere));
+        var hob = await CreateStationAsync(new StationRequest("Herd", StationKind.Hob, Somewhere));
+        var hobUrl = $"{Stations}/{hob.Id}";
+
+        await SendAsync(HttpMethod.Put, $"{hobUrl}/controller", new ConnectStationRequest(controller.Id));
+        await SendAsync(HttpMethod.Put, $"{hobUrl}/wires/Heater", new ChangePinRequest(27));
+
+        var connected = await FindAsync();
+        var heater = connected.Wires.Single(w => w.Signal == Signal.Heater);
+        Assert.Equal((27, PinMode.Output), (heater.Pin, heater.Mode));
+        Assert.DoesNotContain(27, heater.FreePins);
+        Assert.Contains(4, heater.FreePins);
+
+        // Umstellen geht nur an der Steuerung, und dann für alles, was daran hängt.
+        await AssertStatusAsync(await _http.PutAsJsonAsync(hobUrl,
+            new StationRequest("Herd", StationKind.Hob, Somewhere, IsSimulated: false), Json), HttpStatusCode.Conflict);
+        await SendAsync(HttpMethod.Put, $"{Stations}/{controller.Id}", new StationRequest("ESP32", StationKind.Controller, Somewhere, IsSimulated: false));
+        Assert.False((await FindAsync()).IsSimulated);
+        Assert.Equal(1, (await GetLiveAsync()).Speed);
+
+        await SendAsync(HttpMethod.Delete, $"{Stations}/{controller.Id}", null);
+        Assert.Empty((await FindAsync()).Wires);
+        await AssertStatusAsync(await _http.PutAsJsonAsync($"{Stations}/{Guid.NewGuid()}/controller", new ConnectStationRequest(null), Json), HttpStatusCode.NotFound);
+
+        async Task<StationDto> FindAsync() => (await GetLiveAsync()).Stations.Single(s => s.Station.Id == hob.Id).Station;
+        async Task<StationDto> CreateStationAsync(StationRequest request) =>
+            await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, request));
+    }
+
     [Fact]
     public async Task UnpreparedKitchen_DoesNotStart_AndTheJobStaysPlanned()
     {

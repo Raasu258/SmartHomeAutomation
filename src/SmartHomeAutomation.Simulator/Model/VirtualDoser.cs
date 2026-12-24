@@ -32,6 +32,14 @@ internal sealed class VirtualDoser(LayoutStation layout, SimulatedKitchen kitche
             Fail(Mark("Der Behälter ist leer."));
     }
 
+    protected override double Read(Signal signal) => signal switch
+    {
+        Signal.MotorSpeed => IsWorking ? 100 : 0,
+        Signal.ScaleClock => IsWorking ? 1 : 0,
+        Signal.ScaleData => (double)(_level ?? 0) * Weight.GramsPer(Layout.Unit),
+        _ => 0
+    };
+
     // Eine Pumpe schafft mehr als eine Förderschnecke.
     private decimal RatePerSecond => Layout.Unit switch
     {

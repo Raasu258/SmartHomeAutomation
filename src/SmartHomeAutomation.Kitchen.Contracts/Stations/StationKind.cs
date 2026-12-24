@@ -15,6 +15,8 @@ public enum StationKind
     Freezer,
     FridgeFreezer, // beides in einem Gerät, zwei Fächer (StoredItem.IsFrozen)
 
+    Controller,    // Steuerung (ESP32): an ihren Pins hängen andere Geräte (Wiring)
+
     Serving,       // Ausgabe: hier landet der fertige Topf
     Counter,
     Sink,
@@ -25,7 +27,7 @@ public static class StationKinds
 {
     // Hat eine Steuerung, bekommt Befehle und meldet ihren Zustand.
     public static bool IsDevice(this StationKind kind) =>
-        kind.Doses() || kind.IsStorage() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter;
+        kind.Doses() || kind.IsStorage() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter or StationKind.Controller;
 
     // Gibt genau ein bestimmtes Produkt in den Topf.
     public static bool Doses(this StationKind kind) => kind is StationKind.Doser or StationKind.Water;
@@ -36,5 +38,5 @@ public static class StationKinds
 
     // Hierhin muss das Band kommen, mit dem Topf oder um eine Dose zu holen.
     public static bool NeedsBelt(this StationKind kind) =>
-        kind == StationKind.Serving || kind.IsDevice() && kind != StationKind.Transporter;
+        kind == StationKind.Serving || kind.IsDevice() && kind is not (StationKind.Transporter or StationKind.Controller);
 }

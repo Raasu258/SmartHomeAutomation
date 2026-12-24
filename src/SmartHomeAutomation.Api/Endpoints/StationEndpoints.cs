@@ -23,6 +23,9 @@ internal static class StationEndpoints
         stations.MapPost("/default", CreateDefault);
         stations.MapPost("/{id:guid}/dock", Dock);
 
+        stations.MapPut("/{id:guid}/controller", Connect);
+        stations.MapPut("/{id:guid}/wires/{signal}", ChangePin);
+
         stations.MapPut("/{id:guid}/contents/{productId:guid}", ChangeContent);
         stations.MapPost("/{id:guid}/contents/copy", CopyStock);
 
@@ -79,6 +82,14 @@ internal static class StationEndpoints
 
     private static async Task<Results<Ok<StationDto>, NotFound>> Dock(Guid id, IStationService service, CancellationToken ct) =>
         await service.DockAsync(id, ct) is { } station ? TypedResults.Ok(station) : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> Connect(
+        Guid id, ConnectStationRequest request, IWiringService service, CancellationToken ct) =>
+        await service.ConnectAsync(id, request.ControllerId, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> ChangePin(
+        Guid id, Signal signal, ChangePinRequest request, IWiringService service, CancellationToken ct) =>
+        await service.ChangePinAsync(id, signal, request.Pin, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     private static Task<Results<NoContent, NotFound>> Refill(Guid id, IStationService service, CancellationToken ct) =>
         SendAsync(id, StationAction.Refill, service, ct);

@@ -93,3 +93,9 @@ ol.steps li.now::before { content: "▸"; position: absolute; left: 8px; }
 .belt { display: flex; align-items: center; justify-content: space-between; font-size: .88rem; }
 .belt.ok { color: var(--green); }
 .belt.bad > span { color: var(--red); }
+
+/* Leitungen: Name | Pin | was gerade darauf liegt */
+.wire { border-bottom: 1px solid var(--line); font-size: .88rem; }
+.wire .signal { width: 72px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wire .signal.on { color: var(--green); font-weight: 600; }
+.content.wire > select { flex: none; }

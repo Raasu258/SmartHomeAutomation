@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { el } from './dom.js';
 import { KINDS, isStorage } from './kinds.js';
 import { ContentsEditor } from './contentsEditor.js';
+import { WiringEditor } from './wiringEditor.js';
 import { culture, t } from '../../lang/language.js';
 
 const MOTORS = [
@@ -17,6 +18,8 @@ export class BuildPanel {
 
     #act; #scene; #form; #empty; #clear;
     #contents = null;      // nur, wenn ein Schrank ausgewählt ist
+    #wiring = null;        // nur, wenn ein Gerät ausgewählt ist
+    #live = null;
     #foods = [];           // alles Essbare
     #dosable = [];         // davon das, was ein Dosierer abmessen kann
     #locations = [];
@@ -54,11 +57,13 @@ export class BuildPanel {
     }
 
     show(live) {
+        this.#live = live;
         this.#stations = new Map(live.stations.map(s => [s.station.id, s.station]));
         this.#empty.hidden = live.stations.length > 0;
         this.#clear.hidden = live.stations.length === 0;
         if (this.#stations.has(this.#selectedId))
             this.#contents?.show(this.#stations.get(this.#selectedId));
+        this.#wiring?.show(live);
         if (this.#selectedId && !this.#stations.has(this.#selectedId))
             this.onSelect(null);   // auf einem anderen Gerät gelöscht
     }
@@ -68,6 +73,9 @@ export class BuildPanel {
         this.#selectedId = id;
         const station = this.#stations.get(id);
         this.#contents = station && isStorage(station.kind) ? new ContentsEditor(station, this.#foods, this.#locations, this.#act) : null;
+        this.#wiring = station && KINDS[station.kind]?.device
+            ? new WiringEditor(id, this.#act, () => this.#selectedId === id && this.select(id)) : null;
+        this.#wiring?.show(this.#live);
         this.#form.replaceChildren(...station ? this.#createForm(station) : [
             el('p', { className: 'muted' },
                 t('Etwas im Modell antippen, um es zu ändern. Ausgewähltes lässt sich mit der Maus verschieben.'))]);
@@ -132,11 +140,12 @@ export class BuildPanel {
                 place(t('Drehung (°)'), 'rotation', 15),
                 this.#createBeltInfo(station),
                 ...station.drive ? this.#createDriveFields(station, number, save) : [],
-                isDevice ? el('label', { className: 'wide' },
+                isDevice && !station.controllerId ? el('label', { className: 'wide' },
                     el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
                     t('Simuliert (aus, wenn ein echtes Gerät dahintersteckt)')) : null),
             this.#contents?.element ?? '',
-            isDevice ? el('p', { className: 'muted' }, t`Id für ein echtes Gerät: ${station.id}`) : '',
+            this.#wiring?.element ?? '',
+            isDevice && !station.controllerId ? el('p', { className: 'muted' }, t`Id für ein echtes Gerät: ${station.id}`) : '',
             el('div', { className: 'buttons' },
                 isDevice && station.isSimulated ? action(t('Störung auslösen'), 'break') : null,
                 station.kind === 'Water' && station.isSimulated ? action(t('Wasser abdrehen'), 'cut-water') : null,

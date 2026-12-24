@@ -13,6 +13,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
 
     public LayoutStation Layout { get; set; } = layout;
     public bool IsWorking => Current is not null;
+    public bool IsBroken => _error is not null;
 
     protected SimulatedKitchen Kitchen => kitchen;
     protected StationCommand? Current { get; private set; }
@@ -62,7 +63,15 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             Idle(time);
     }
 
-    public virtual StationState GetState() => new(CommandId: Current?.Id, Error: _error);
+    // Strom weg oder Steuerung abgestürzt: Der Befehl ist einfach vergessen, niemand meldet noch ein Ergebnis.
+    public void PowerOff()
+    {
+        Current = null;
+        Idle(TimeSpan.Zero);
+    }
+
+    public virtual StationState GetState() => new(
+        CommandId: Current?.Id, Error: _error, Signals: Layout.Pins?.Keys.ToDictionary(s => s, s => Math.Round(Read(s), 1)));
 
     protected abstract bool CanDo(StationCommand command);
     protected virtual string? Missing(StationCommand command) => null;   // kann es, aber gerade fehlt etwas
@@ -72,6 +81,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     protected virtual void Disturb(StationAction fault) { }                // Störung, die nur dieses Gerät kennt
     protected virtual void Repair() { }
     protected virtual void Refill() { }
+    protected virtual double Read(Signal signal) => 0;                     // was jetzt auf der Leitung liegt, an/aus als 1/0
     protected virtual decimal? DosedSoFar => null;
     protected virtual bool NeedsPot => true;
 

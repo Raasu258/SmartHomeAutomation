@@ -14,6 +14,7 @@ export const KINDS = {
     Fridge:      { label: t('Kühlschrank'),   device: true,  y: 0,       size: [0.6, 1.9, 0.65] },
     Freezer:     { label: t('Gefrierschrank'), device: true, y: 0,       size: [0.6, COUNTER, 0.65] },
     FridgeFreezer: { label: t('Kühl-Gefrier-Kombi'), device: true, y: 0,  size: [0.6, 1.9, 0.65] },
+    Controller:  { label: t('Steuerung (ESP32)'), device: true, y: 1.75,  size: [0.16, 0.22, 0.05] },
     Serving:     { label: t('Ausgabe'),       device: false, y: COUNTER, size: [0.32, 0.03, 0.4] },
     Counter:     { label: t('Arbeitsplatte'), device: false, y: 0,       size: [1.2, COUNTER, 0.65] },
     Sink:        { label: t('Spüle'),         device: false, y: 0,       size: [0.8, COUNTER, 0.65] },

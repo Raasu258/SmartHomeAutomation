@@ -10,6 +10,7 @@ namespace SmartHomeAutomation.Simulator.Model;
 // Wo etwas steht, bleibt bei Not-Aus und Störung gemerkt. Eine Wiederholung macht deshalb dort weiter, wo es stehen blieb.
 internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
+    private const double StepsPerTurn = 200;                                      // üblicher Schrittmotor, 1,8° pro Schritt
     private const double PusherSpeed = 0.2;                                       // m/s, eigener kleiner Antrieb
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(50);        // so fein rechnet der Motor
     private static readonly TimeSpan TippingTime = TimeSpan.FromSeconds(4);
@@ -17,6 +18,8 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
     private readonly BeltMotor _motor = new();
     private (double X, double Z)? _pot;
     private TimeSpan _tipped;
+    private bool _isPushing;
+    private bool _isForward;
 
     protected override bool NeedsPot => false;
 
@@ -34,7 +37,22 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         Motor = new MotorState(Math.Round(_motor.Speed, 3), Math.Round(_motor.LoadKg, 2), Math.Round(_motor.Effort))
     };
 
-    protected override void Idle(TimeSpan time) => _motor.Stop();
+    protected override double Read(Signal signal) => signal switch
+    {
+        Signal.MotorStep => _motor.Speed / (2 * Math.PI * BeltDrive.RollerRadius) * StepsPerTurn,
+        Signal.MotorDirection => _isForward ? 1 : 0,
+        Signal.MotorEnable => _motor.Speed > 0 ? 1 : 0,
+        Signal.Pusher => _isPushing ? 1 : 0,
+        Signal.Tipper => Kitchen.Box is { IsTipping: true } ? 1 : 0,
+        Signal.EndStop => Kitchen.PotAt is not null ? 1 : 0,
+        _ => 0
+    };
+
+    protected override void Idle(TimeSpan time)
+    {
+        _motor.Stop();
+        _isPushing = false;
+    }
 
     protected override bool CanDo(StationCommand command) => command switch
     {
@@ -115,17 +133,21 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
     private (double X, double Z) Move((double X, double Z) from, (double X, double Z) to, double loadKg, TimeSpan time)
     {
         var exit = Track.ClosestTo(to.X, to.Z);
+        _isPushing = false;
         for (; time > TimeSpan.Zero && from != to; time -= Tick)
         {
             var seconds = Math.Min(Tick.TotalSeconds, time.TotalSeconds);
             var entry = Track.ClosestTo(from.X, from.Z);
             if (Distance(from, entry) >= 0.001 || Distance(entry, exit) < 0.001)
             {
+                _isPushing = true;
                 var next = Distance(entry, exit) < 0.001 ? to : entry;
                 from = Towards(from, next, PusherSpeed * seconds);
                 continue;
             }
 
+            _isPushing = false;
+            _isForward = Distance(Track.Start, exit) > Distance(Track.Start, from);
             if (BeltMotor.IsOverloaded(Drive, loadKg, Layout.Width))
             {
                 _motor.Stop();

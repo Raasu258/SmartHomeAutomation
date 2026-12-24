@@ -33,7 +33,7 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
             return new Plan(job.Name, [], outdated);
 
         // Gibt es zwei Herde, nimmt der Planer den ersten. Sortiert, damit es immer derselbe ist.
-        var stations = await db.Stations.AsNoTracking().Include(s => s.Contents).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
+        var stations = await db.Stations.AsNoTracking().WithParts().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
         var products = await catalog.GetByIdsAsync(job.Items.SelectMany(i => i.Recipe.Ingredients).Select(i => i.ProductId), ct);
 
         var steps = KitchenPlanner.Plan(job, stations, products);

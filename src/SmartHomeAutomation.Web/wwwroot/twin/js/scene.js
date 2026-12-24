@@ -10,7 +10,7 @@ const SNAP = 0.05;          // Raster beim Verschieben, Meter
 const CLICK_TOLERANCE = 5;  // Pixel: darunter ist es ein Klick, darüber ein Ziehen
 
 // Bekommen nur ein Schild, wenn sie ausgewählt sind oder etwas nicht stimmt. Sonst sieht man vor Schildern die Küche nicht.
-const isQuiet = kind => kind === 'Transporter' || isStorage(kind);
+const isQuiet = kind => ['Transporter', 'Controller'].includes(kind) || isStorage(kind);
 
 export class KitchenScene {
     onSelect = () => {};

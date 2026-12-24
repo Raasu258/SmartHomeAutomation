@@ -9,6 +9,8 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //   Spüle | Wasser  Salz  Öl  Herd  Rührer  Ausgabe | Kühl-Gefrier-Kombi
 //           ═══════════════ Band ═══════════════════
 //
+// Zwei Steuerungen (ESP32) an der Wand: Einer allein hat zu wenige Ausgänge.
+//
 // Dosierer lohnen sich für das, was fast jedes Rezept braucht. Alles andere kommt in Dosen aus den Schränken.
 internal static class DefaultKitchen
 {
@@ -17,7 +19,7 @@ internal static class DefaultKitchen
 
     public static IReadOnlyList<Station> Build(IReadOnlyDictionary<string, Guid> productIds)
     {
-        return
+        List<Station> stations =
         [
             new Station("Wasser", StationKind.Water, OnCounter(-1.3, 0.6), productId: productIds["water"]),
             Doser(-0.9, "Salz", "salt", 500),
@@ -37,6 +39,18 @@ internal static class DefaultKitchen
             new Station("Arbeitsplatte", StationKind.Counter, new Placement(-0.3, 0, 0, 0, 2.4, CounterHeight, 0.65)),
             new Station("Rückwand", StationKind.Wall, new Placement(-0.35, 0, -0.4, 0, 4.2, 2.5, 0.1)),
         ];
+        stations.Add(Controller("ESP32 Band & Lager", 0.35, s => s.Kind == StationKind.Transporter || s.Kind.IsStorage()));
+        stations.Add(Controller("ESP32 Kochen", 0.65, s => s.Kind.Doses() || s.Kind is StationKind.Hob or StationKind.Mixer));
+        return stations;
+
+        Station Controller(string name, double x, Func<Station, bool> isMine)
+        {
+            var controller = new Station(name, StationKind.Controller, new Placement(x, 1.75, -0.325, 0, 0.16, 0.22, 0.05));
+            var attached = stations.Where(isMine).ToList();
+            foreach (var station in attached)
+                station.Connect(controller, attached.SelectMany(s => s.Wires).Select(w => w.Pin));
+            return controller;
+        }
 
         Station Doser(double x, string name, string productKey, decimal capacity) =>
             new(name, StationKind.Doser, OnCounter(x, 0.75), productId: productIds[productKey], capacity: capacity);

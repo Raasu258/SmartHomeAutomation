@@ -1,5 +1,5 @@
-// Verbindungen zwischen den Stationen: Wasserleitung und Rutschen vom Schrank aufs Band.
-// Sie stehen nicht im Bauplan, sondern ergeben sich daraus, wo die Stationen stehen.
+// Verbindungen zwischen den Stationen: Wasserleitung, Rutschen vom Schrank aufs Band und Kabel zu den Steuerungen.
+// Ihr Weg steht nicht im Bauplan, sondern ergibt sich daraus, wo die Stationen stehen.
 import * as THREE from 'three';
 import { material, box, STEEL } from './shapes.js';
 import { isStorage } from './kinds.js';
@@ -13,7 +13,7 @@ export class Links {
 
     show(live) {
         // Neu bauen nur, wenn etwas verschoben, dazugekommen oder weg ist.
-        const key = JSON.stringify(live.stations.map(({ station: s }) => [s.id, s.placement, s.isAtBelt]));
+        const key = JSON.stringify(live.stations.map(({ station: s }) => [s.id, s.placement, s.isAtBelt, s.controllerId]));
         if (key !== this.#key) {
             this.#key = key;
             this.#clear();
@@ -26,6 +26,11 @@ export class Links {
     #build(stations) {
         const sinks = stations.filter(s => s.kind === 'Sink').map(s => s.placement);
         const belt = stations.find(s => s.kind === 'Transporter')?.placement;
+        const controllers = stations.filter(s => s.kind === 'Controller');
+        stations.filter(s => s.controllerId).forEach((device, lane) => {
+            const index = controllers.findIndex(c => c.id === device.controllerId);
+            this.#add(device.id, createCable(routeToDevice(controllers[index].placement, device.placement, lane), CABLES[index % CABLES.length]));
+        });
         for (const station of stations) {
             if (station.kind === 'Water' && sinks.length > 0)
                 this.#add(station.id, createPipe(routeFromSink(station.placement, sinks)));
@@ -135,6 +140,38 @@ function routeToBelt(storage, belt) {
     return [
         new THREE.Vector3(storage.x + dx / distance * inside, y, storage.z + dz / distance * inside),
         new THREE.Vector3(end.x, top + 0.01, end.z),
+    ];
+}
+
+// ---- Kabel von der Steuerung zum Gerät ----
+
+const CABLES = [0xff8f00, 0x8e24aa, 0x00897b, 0x3949ab];   // jede Steuerung hat ihre Farbe
+
+// Leuchtet, wenn das Gerät arbeitet, und wird grau, wenn es sich nicht meldet.
+function createCable(points, color) {
+    const mat = material(color, { emissive: color, emissiveIntensity: 0 });
+    return {
+        group: createTube(points, 0.004, mat),
+        update(state) {
+            mat.color.setHex(state ? color : 0x757575);
+            mat.emissiveIntensity = state?.commandId ? 0.9 : 0;
+        },
+    };
+}
+
+// Unter der Steuerung heraus, an der Wand entlang bis über das Gerät, hinunter, dann von hinten hinein.
+// lane: Jedes Kabel liegt ein Stück tiefer, damit man sie auseinanderhalten kann.
+function routeToDevice(controller, device, lane) {
+    const y = controller.y - 0.03 - lane * 0.014;
+    const x = controller.x + ((lane % 7) - 3) * 0.016;
+    const end = backOf(device);
+    const endY = Math.min(Math.max(y, device.y + 0.03), device.y + device.height - 0.03);
+    return [
+        new THREE.Vector3(x, controller.y, controller.z),
+        new THREE.Vector3(x, y, controller.z),
+        new THREE.Vector3(end.x, y, controller.z),
+        new THREE.Vector3(end.x, endY, controller.z),
+        new THREE.Vector3(end.x, endY, end.z),
     ];
 }
 

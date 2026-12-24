@@ -52,7 +52,7 @@ internal sealed class SimulatedKitchen
     // Für unbekannte Ids passiert nichts: Der Befehl ist für ein echtes Gerät.
     public void Receive(Guid stationId, StationCommand command)
     {
-        if (_stations.TryGetValue(stationId, out var station))
+        if (_stations.TryGetValue(stationId, out var station) && IsPowered(station))
             station.Receive(command);
     }
 
@@ -68,7 +68,12 @@ internal sealed class SimulatedKitchen
         {
             var step = time < MaxStep ? time : MaxStep;
             foreach (var station in _stations.Values)
-                station.Advance(step);
+            {
+                if (IsPowered(station))
+                    station.Advance(step);
+                else
+                    station.PowerOff();
+            }
 
             // Heizt gerade ein Herd, rechnet er den Topf selbst weiter. Sonst kühlt er ab.
             if (!_stations.Values.Any(s => s is VirtualHob { IsWorking: true }))
@@ -77,7 +82,12 @@ internal sealed class SimulatedKitchen
         }
     }
 
-    public IReadOnlyDictionary<Guid, StationState> GetStates() => _stations.ToDictionary(s => s.Key, s => s.Value.GetState());
+    public IReadOnlyDictionary<Guid, StationState> GetStates() =>
+        _stations.Where(s => IsPowered(s.Value)).ToDictionary(s => s.Key, s => s.Value.GetState());
+
+    // Ein Gerät ohne Steuerung hat seine eigene. An einer kaputten hört es keine Befehle und meldet nichts.
+    private bool IsPowered(VirtualStation station) => station.Layout.ControllerId is not { } id
+        || _stations.TryGetValue(id, out var controller) && !controller.IsBroken;
 
     // Holt die Ergebnisse ab, die seit dem letzten Mal fertig geworden sind.
     public IReadOnlyList<(Guid StationId, StationResult Result)> TakeResults()
@@ -96,6 +106,7 @@ internal sealed class SimulatedKitchen
         StationKind.Hob => new VirtualHob(layout, this),
         StationKind.Mixer => new VirtualMixer(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),
+        StationKind.Controller => new VirtualController(layout, this),
         StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer => new VirtualStorage(layout, this),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout.Kind, "Kein Gerät.")
     };

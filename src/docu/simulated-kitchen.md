@@ -120,10 +120,39 @@ Nach "Störung beheben" und "Wiederholen" kommt nur noch der Rest in den Topf.
 > In echt: ein Magnetventil, das **ohne Strom zu** ist, und zusätzlich ein eigenes Absperrventil mit Lecksensor. Den Anschluss an die
 > Trinkwasserleitung macht ein Installateur.
 
+## Steuerungen (ESP32)
+
+Ein Gerät ohne Steuerung verhält sich, als hätte es seine eigene. Wer es genauer will, stellt eine **Steuerung (ESP32)** auf und
+schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steuerung).
+
+- **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
+  welche Pins wofür taugen, in `Esp32.cs`.
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Die Standardküche braucht deshalb zwei Steuerungen: eine für Band und
+  Schränke, eine zum Kochen.
+- **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
+  Durchflussmesser zählt trotzdem.
+- **"Störung auslösen" lässt die Steuerung abstürzen.** Alles an ihr verstummt, der Herd geht aus, und ein laufender Befehl ist
+  vergessen. Die Küche merkt das nach 8 Sekunden und fragt. "Störung beheben" startet sie neu.
+
+| Pins | Warum (nicht) |
+|---|---|
+| 4, 13, 14, 16–19, 21–23, 25–27 | für alles Digitale |
+| 32, 33 | auch analog, deshalb als Ausgang zuletzt |
+| 34, 35, 36, 39 | nur Eingang. Brauchen für Schalter und Durchflussmesser einen eigenen Pull-up-Widerstand |
+| 0, 2, 5, 12, 15 | nicht benutzt: entscheiden beim Einschalten, wie der Chip startet |
+| 1, 3, 6–11 | nicht benutzt: USB und Flash-Speicher |
+
+> Ein Pin liefert nur ein schwaches Signal mit 3,3 V. Motoren, Ventile und Heizung hängen in echt an einem Treiber oder Relais mit
+> eigenem Netzteil, der ESP32 schaltet nur diesen.
+
 ## Eine echte Station bauen
 
-In der 3D-Ansicht die Station auswählen, "Simuliert" ausschalten und die angezeigte Id ins Gerät übernehmen. Ab dann hält sich
-der Simulator heraus. Mit einem echten Gerät ist auch der Zeitraffer aus.
+In der 3D-Ansicht die Station (oder ihre Steuerung) auswählen und "Simuliert" ausschalten. Ab dann hält sich der Simulator heraus.
+
+- **Ohne Steuerung:** die angezeigte Id ins Gerät übernehmen.
+- **Mit Steuerung:** nur die Id der Steuerung übernehmen. Im `layout` stehen alle Geräte mit `controllerId` und `pins`, daraus kann sich
+  der ESP32 selbst einrichten. Er hört dann auf die Befehle **aller** Geräte an ihm und meldet für jedes einzeln `state` und `result`.
+ Mit einem echten Gerät ist auch der Zeitraffer aus.
 
 Alle Nachrichten sind JSON. Der vollständige Aufbau steht in `Kitchen.Contracts/Stations/StationMessages.cs`.
 
@@ -132,7 +161,7 @@ Alle Nachrichten sind JSON. Der vollständige Aufbau steht in `Kitchen.Contracts
 | `smarthome/kitchen/<id>/command` | an die Station | bei Bedarf | `{"id":"01a2…","action":"Dose","amount":200}` |
 | `smarthome/kitchen/<id>/state` | von der Station | mindestens alle 2 s | `{"commandId":"01a2…","level":1800}` |
 | `smarthome/kitchen/<id>/result` | von der Station | einmal pro Befehl, am Ende | `{"commandId":"01a2…","succeeded":true,"dosed":200}` |
-| `smarthome/kitchen/layout` | an alle | alle 2 s, retained | `{"speed":1,"stations":[…]}` |
+| `smarthome/kitchen/layout` | an alle | alle 2 s, retained | `{"speed":1,"stations":[{"id":"…","kind":"Hob","controllerId":"…","pins":{"Heater":25,"TemperatureSensor":32},…}]}` |
 | `smarthome/status` | an alle | bei Änderung, retained | `online` / `offline` |
 
 Befehle je Gerät:
@@ -154,6 +183,8 @@ Regeln, die jedes Gerät einhalten muss:
 3. **Erst `result`, dann den neuen `state` schicken.** Ein `state` ohne `commandId` heißt sonst "Befehl vergessen".
 4. **Beim Dosieren immer `dosed` melden**, auch bei einem Fehler.
 
+`signals` im `state` ist freiwillig und nur zum Anzeigen: `{"signals":{"Heater":100,"TemperatureSensor":87.5}}`.
+
 `Simulator/Model/VirtualStation.cs` macht genau das und ist als Vorlage gedacht.
 
 > **Sicherheit.** Software ersetzt keinen Schutz. Ein echtes Heizgerät braucht zusätzlich einen Temperaturbegrenzer und einen
@@ -170,12 +201,13 @@ Regeln, die jedes Gerät einhalten muss:
 5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
    `BeltMotor.cs` sein Antrieb.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
-   `models.js` (Formen), `cookPanel.js`, `buildPanel.js`, `contentsEditor.js` (Bedienung).
+   `models.js` (Formen), `cookPanel.js`, `buildPanel.js`, `contentsEditor.js`,
+   `wiringEditor.js` (Bedienung), `links.js` (Rohre, Rutschen, Kabel).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.
 
 **Neues Möbelstück:** Wert in `StationKind`, Zeile in `twin/js/kinds.js`, Form in `models.js`.
-**Neues Gerät** zusätzlich: `StationKinds.IsDevice`, Unterklasse von `VirtualStation`, neue `StationAction`, Fall in `KitchenPlanner.Add`.
+**Neues Gerät** zusätzlich: `StationKinds.IsDevice`, Leitungen in `Wiring.SignalsOf`, Unterklasse von `VirtualStation`, neue `StationAction`, Fall in `KitchenPlanner.Add`.
 
 ## Entscheidungen
 
@@ -193,6 +225,8 @@ Regeln, die jedes Gerät einhalten muss:
 - Der Stand eines laufenden Jobs liegt nur im Speicher. Startet die Api mitten im Kochen neu, schalten die Geräte ab, und der Job
   muss von Hand beendet werden.
 - Das Band ist eine gerade Strecke. Eine Küche über Eck bräuchte ein zweites und eine Übergabe dazwischen.
+- Der Simulator spielt das Verhalten eines ESP32 nach, nicht sein Programm. Eigene Firmware testet man damit von außen: Sie muss auf
+  dieselben Nachrichten genauso antworten.
 - Dosen sind immer sauber und immer da, und es gibt keine Größe, ab der eine zu klein wäre.
 - Der Simulator weiß nicht, was jemand von Hand in den Topf gibt. Fast alles zählt für ihn als Wasser, verdampft wird nichts.
 - Füllstand im Dosierer, Inhalt der Schränke und Bestand im Lager sind verschiedene Zahlen. Auffüllen bucht nichts um.
