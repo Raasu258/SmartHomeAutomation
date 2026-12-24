@@ -1,8 +1,10 @@
-# Von außen erreichbar ist nur "web" (Port 8081). nginx reicht /api an die Api weiter, die Api fragt die Datenbank:
+# Drei Netze, nach Aufgabe getrennt. Ein Container erreicht nur, wer mit ihm in einem Netz ist:
 #
-#   Heimnetz ──8081──► web ──► api ──► postgres
-#                      └─ default ─┘└─ database ─┘
+#   frontend   web, api                 Heimnetz ──8081──► web ──► api
+#   devices    api, simulator, mqtt     Küchengeräte und ihr Broker
+#   database   api, postgres, backup
 #
+# Nur die Api ist in allen dreien, denn sie prüft das Passwort. Von außen offen ist nur "web".
 # Zum Entwickeln öffnet docker-compose.dev.yml Datenbank und Api für den eigenen Rechner.
 services:
   postgres:
@@ -39,7 +41,7 @@ services:
     volumes:
       # Schlüssel, mit denen ASP.NET die Login-Cookies verschlüsselt. Ohne Volume müssten sich nach jedem Neubau alle neu anmelden.
       - apikeys:/home/app/.aspnet/DataProtection-Keys
-    networks: [default, database]   # default: nginx, MQTT-Broker und Internet (Open Food Facts)
+    networks: [frontend, devices, database]
     depends_on:
       postgres:
         condition: service_healthy   # erst starten, wenn Postgres wirklich Verbindungen annimmt
@@ -67,6 +69,7 @@ services:
   # Mit Home Assistant reicht "simulation", dann läuft alles über dessen Broker (MQTT_HOST).
   simulator:
     profiles: ["simulation"]
+    networks: [devices]
     build:
       context: .
       dockerfile: src/SmartHomeAutomation.Simulator/Dockerfile
@@ -77,6 +80,7 @@ services:
 
   mqtt:
     profiles: ["broker"]
+    networks: [devices]
     image: docker.io/library/eclipse-mosquitto:2
     volumes:
       - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
@@ -85,18 +89,18 @@ services:
     build:
       context: .
       dockerfile: src/SmartHomeAutomation.Web/Dockerfile
+    networks: [frontend]
     ports:
       - "8081:8080"   # Browser: http://localhost:8081. Der einzige offene Port.
     depends_on:
       - api
 
+# Bewusst ohne "internal: true". Das würde der Datenbank auch das Internet sperren, aber Podman trennt ein internes Netz nicht
+# zuverlässig von normalen: Je nach Startreihenfolge käme "web" per IP-Adresse an die Datenbank. Normale Netze trennt es immer.
 networks:
-  # Services ohne "networks" landen im Netz "default", das Compose selbst anlegt.
-  # "internal" heißt: keine Verbindung ins Internet und keine offenen Ports, also auch kein Zugriff aus dem Heimnetz.
-  # Gegen die anderen Container schützt es unter Podman nicht sicher. Je nachdem, welches Netz zuerst startet, erreichen sie
-  # die Datenbank per IP-Adresse. Sie brauchen dann aber immer noch das Passwort.
+  frontend:
+  devices:
   database:
-    internal: true
 
 volumes:
   pgdata:

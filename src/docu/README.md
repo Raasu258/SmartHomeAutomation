@@ -60,7 +60,6 @@ curl -X POST http://localhost:8081/api/dev/seed
 
 ```
 Browser ──8081──► web (nginx) ──/api──► api ──────────► postgres ◄── backup (täglich → ./backups)
-                                         │              └── Netz "database", von außen zu ──┘
                                          │
                                          └── MQTT ──► Broker ◄──► simulator oder echte Geräte
                                                         ▲
@@ -68,6 +67,17 @@ Browser ──8081──► web (nginx) ──/api──► api ─────�
 ```
 
 **Port 8081 ist der einzige offene.** Alles, was von außen kommt, geht durch nginx und dort nur an die Oberfläche oder die Api.
+
+Auch untereinander sehen sich die Container nur, wenn sie zusammenarbeiten. Dafür gibt es drei Netze:
+
+| Netz | Wer | Wozu |
+|---|---|---|
+| `frontend` | `web`, `api` | Oberfläche fragt Api |
+| `devices` | `api`, `simulator`, `mqtt` | Api steuert Küchengeräte |
+| `database` | `api`, `postgres`, `backup` | Daten lesen, schreiben, sichern |
+
+Ein neuer Container kommt nur in die Netze, die er braucht. Ohne die Zeile `networks:` landet er im Netz `default`
+und erreicht keinen der anderen.
 
 | Container | Aufgabe | Läuft |
 |---|---|---|
@@ -106,8 +116,8 @@ Nach einer Änderung noch einmal `podman compose up -d`.
 
 - **`AUTH_PASSWORD` setzen.** Aus dem Heimnetz kommt man nur über nginx und die Api an die Daten, und die Api prüft das Passwort.
   Ohne `AUTH_PASSWORD` lässt sie jeden durch.
-- **Die Datenbank hat keinen offenen Port** und hängt in einem eigenen Netz ohne Internet. Auch mit der Entwicklungsdatei ist sie
-  nur vom selben Rechner erreichbar.
+- **Die Datenbank hat keinen offenen Port**, und nur `api` und `backup` sind mit ihr in einem Netz. Auch mit der
+  Entwicklungsdatei ist sie nur vom selben Rechner erreichbar.
 - **Kein HTTPS.** Im Heimnetz in Ordnung, für Zugriff von außen nicht.
 - **Die Api läuft im Container als `Development`.** Deshalb gibt es dort `/api/dev`, und die Datenbank wird beim
   Start angepasst. Bequem für ein Projekt zu Hause, nichts für das offene Internet.

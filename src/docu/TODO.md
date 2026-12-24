@@ -60,7 +60,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 ## Erledigt (Dezember 2026)
 
 - ✅ Umstieg auf .NET 11.
-- ✅ Nur noch nginx ist von außen erreichbar, die Datenbank hängt in einem internen Netz → [`README.md`](README.md), "Sicherheit".
+- ✅ Nur noch nginx ist von außen erreichbar, drei getrennte Netze für Oberfläche, Geräte und Datenbank → [`README.md`](README.md), "Sicherheit".
 - ✅ Dokumentation: Einstieg in [`README.md`](README.md), dazu [`architecture.md`](architecture.md) und [`development.md`](development.md).
 - ✅ Deutsch und Englisch, umschaltbar in den Einstellungen → [`languages.md`](languages.md).
 - ✅ Simulierte Küche mit 3D-Ansicht zum Nachbauen, Steuerung über MQTT → [`simulated-kitchen.md`](simulated-kitchen.md).

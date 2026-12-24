@@ -3,7 +3,6 @@
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml
 services:
   postgres:
-    networks: [default, database]   # Ein internes Netz kann keine Ports öffnen, deshalb zusätzlich "default".
     ports:
       - "127.0.0.1:5432:5432"
 
