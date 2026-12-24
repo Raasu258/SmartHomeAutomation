@@ -6,21 +6,14 @@ public sealed class BarcodesApi(IHttpClientFactory factory) : ApiClientBase(fact
 {
     private const string Base = "api/inventory/barcodes";
 
-    // Leere Liste = Code unbekannt, kein Fehler. Ohne storeId: GTIN-Treffer + Codes aller Läden.
-    public Task<IReadOnlyList<BarcodeMatchDto>> LookupAsync(string code, Guid? storeId = null, CancellationToken ct = default)
-    {
-        var url = $"{Base}/lookup/{Uri.EscapeDataString(code)}";
-        if (storeId is { } id)
-            url += $"?storeId={id}";
-        return GetAsync<IReadOnlyList<BarcodeMatchDto>>(url, ct);
-    }
+    // Foto rein, erkannte Codes zurück. Leer = kein Barcode gefunden.
+    public Task<BarcodePhotoDto> ReadPhotoAsync(byte[] data, string contentType, CancellationToken ct = default) =>
+        PostFileAsync<BarcodePhotoDto>($"{Base}/read-photo", data, contentType, "barcode", ct);
 
-    // Null = kein Vorschlag (kein GTIN, nicht bei Open Food Facts bekannt, oder nicht erreichbar).
-    public Task<ExternalProductSuggestionDto?> LookupExternalAsync(string code, CancellationToken ct = default) =>
-        FindAsync<ExternalProductSuggestionDto>($"{Base}/external/{Uri.EscapeDataString(code)}", ct);
+    // Bekannter Artikel oder Vorschlag. Ein unbekannter Code ist kein Fehler (Matches ist dann leer).
+    public Task<BarcodeScanDto> ScanAsync(string code, CancellationToken ct = default) =>
+        GetAsync<BarcodeScanDto>($"{Base}/scan/{Uri.EscapeDataString(code)}", ct);
 
-    public Task<ProductBarcodeDto> AddAsync(Guid variantId, CreateProductBarcodeRequest request, CancellationToken ct = default) =>
-        PostAsync<ProductBarcodeDto>($"api/inventory/variants/{variantId}/barcodes", request, ct);
-
-    public Task DeleteAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
+    public Task<BarcodeMatchDto> AssignAsync(AssignBarcodeRequest request, CancellationToken ct = default) =>
+        PostAsync<BarcodeMatchDto>(Base, request, ct);
 }

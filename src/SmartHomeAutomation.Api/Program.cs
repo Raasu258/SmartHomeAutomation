@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
+using SmartHomeAutomation.Api.Barcodes;
 using SmartHomeAutomation.Api.Endpoints;
 using SmartHomeAutomation.Api.Images;
 using SmartHomeAutomation.Api.Infrastructure;
@@ -24,8 +25,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // Zustandslos und threadsicher, eine Instanz reicht.
 builder.Services.AddSingleton<ImageProcessor>();
 
-// Lädt beim ersten Zugriff die ONNX-Modelle (teuer) -- eine Instanz für die ganze Laufzeit.
-builder.Services.AddSingleton<ReceiptExtractor>();
+builder.Services.AddSingleton<BarcodePhotoReader>();
+
+// Hält die Modelle der Texterkennung im Speicher, deshalb eine Instanz für die ganze Laufzeit.
+builder.Services.AddSingleton<ReceiptTextReader>();
 
 // Löscht zum Löschen vorgemerkte Produkte, sobald sie frei sind (stündlich).
 builder.Services.AddHostedService<ProductPurgeWorker>();

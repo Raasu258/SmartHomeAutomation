@@ -1,0 +1,166 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@inject ReceiptsApi ReceiptsApi
+@inject ProductsApi ProductsApi
+@inject StorageLocationsApi LocationsApi
+@inject StoresApi StoresApi
+@inject ISnackbar Snackbar
+
+@* Kassenzettel hochladen, Zeilen prüfen, alles auf einmal einlagern. *@
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            @if (_rows is null)
+            {
+                <MudText Typo="Typo.body2">
+                    Foto oder PDF (z. B. aus der Supermarkt-App) wählen. Gespeichert wird erst, wenn du unten auf "Einlagern" tippst.
+                </MudText>
+                <InputFile id="receipt-file" hidden accept="image/*,application/pdf" OnChange="OnFileAsync" disabled="@_busy" />
+                <MudButton HtmlTag="label" for="receipt-file" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Receipt"
+                           Disabled="_busy">@(_busy ? "Lese Kassenzettel…" : "Foto oder PDF wählen")</MudButton>
+            }
+            else
+            {
+                <MudSelect T="Guid?" Value="_storeId" ValueChanged="OnStoreChangedAsync" Label="Laden" Clearable="true" ToStringFunc="StoreName"
+                           HelperText="Mit Laden merkt sich die App die Zuordnungen für den nächsten Bon.">
+                    @foreach (var store in _stores)
+                    {
+                        <MudSelectItem T="Guid?" Value="store.Id">@store.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                @if (_missingStore is not null)
+                {
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Storefront"
+                               OnClick="CreateStoreAsync" Disabled="_busy">'@_missingStore' erkannt – als Laden anlegen</MudButton>
+                }
+
+                @if (_locations.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                        Noch kein Lagerort vorhanden. Lege zuerst einen unter <MudLink Href="storage">Lagerorte</MudLink> an.
+                    </MudAlert>
+                }
+                @if (_rows.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                        Keine Artikel erkannt. Bitte schärfer und möglichst gerade fotografieren.
+                    </MudAlert>
+                }
+
+                @foreach (var row in _rows)
+                {
+                    <ReceiptRowEditor @key="row" Row="row" Products="_products" Locations="_locations"
+                                      DefaultLocationId="@DefaultLocationId" Changed="StateHasChanged" />
+                }
+            }
+
+            @if (_busy)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        @if (_rows is not null)
+        {
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="BookAsync" Disabled="@(!CanBook)">
+                @Included.Count() Zeilen einlagern
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const int PhotoSize = 3000;   // höher als beim Barcode: Die Schrift muss lesbar bleiben
+    private const long MaxBytes = 15 * 1024 * 1024;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private bool _busy;
+    private List<ReceiptRow>? _rows;
+    private IReadOnlyList<ProductDto> _products = [];
+    private IReadOnlyList<StorageLocationDto> _locations = [];
+    private IReadOnlyList<StoreDto> _stores = [];
+    private Guid? _storeId;
+
+    // Kette auf dem Bon erkannt, aber noch kein Laden mit diesem Namen angelegt.
+    private string? _missingStore;
+
+    private Guid? DefaultLocationId => _locations.FirstOrDefault()?.Id;
+    private IEnumerable<ReceiptRow> Included => _rows?.Where(r => r.Include) ?? [];
+    private bool CanBook => !_busy && Included.Any() && Included.All(r => r.IsComplete);
+
+    private Task OnFileAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        var file = e.File.ContentType == "application/pdf"
+            ? e.File
+            : await e.File.RequestImageFileAsync("image/jpeg", PhotoSize, PhotoSize);
+        await using var stream = file.OpenReadStream(MaxBytes);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+
+        var products = ProductsApi.GetAllAsync();
+        var locations = LocationsApi.GetAllAsync();
+        var stores = StoresApi.GetAllAsync();
+        var receipt = await ReceiptsApi.ReadAsync(buffer.ToArray(), file.ContentType, e.File.Name);
+        _products = await products;
+        _locations = await locations;
+        _stores = await stores;
+
+        _storeId = receipt.StoreId;
+        _missingStore = receipt.StoreId is null ? receipt.StoreName : null;
+        _rows = receipt.Lines.Select(line => new ReceiptRow(line, ProductOf(line.Match), DefaultLocationId)).ToList();
+    });
+
+    private Task CreateStoreAsync() => RunAsync(async () =>
+    {
+        var store = await StoresApi.CreateAsync(new CreateStoreRequest(_missingStore!));
+        _stores = [.. _stores, store];
+        _storeId = store.Id;
+        _missingStore = null;
+    });
+
+    // Der richtige Laden kennt vielleicht mehr Texte. Was der Nutzer selbst gewählt hat, bleibt stehen.
+    private Task OnStoreChangedAsync(Guid? storeId) => RunAsync(async () =>
+    {
+        _storeId = storeId;
+        var open = _rows!.Where(r => r.Product is null || r.AutoMatched).ToList();
+        var matches = await ReceiptsApi.MatchAsync(new MatchReceiptRequest(storeId, open.Select(r => r.Line.Text).ToList()));
+        foreach (var (row, match) in open.Zip(matches))
+        {
+            row.SetProduct(ProductOf(match), match?.PackageSize, DefaultLocationId);
+            row.AutoMatched = row.Product is not null;
+        }
+    });
+
+    private Task BookAsync() => RunAsync(async () =>
+    {
+        var lines = Included.Select(r => r.ToRequest()).ToList();
+        await ReceiptsApi.BookAsync(new BookReceiptRequest(_storeId, lines));
+        Snackbar.Add($"{lines.Count} Zeilen eingelagert.", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(true));
+    });
+
+    private ProductDto? ProductOf(ReceiptMatchDto? match) => _products.FirstOrDefault(p => p.Id == match?.ProductId);
+
+    private string StoreName(Guid? id) => _stores.FirstOrDefault(s => s.Id == id)?.Name ?? "";
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is ApiException or IOException or JSException)
+        {
+            // Der Dialog bleibt offen, nichts geht verloren.
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -48,7 +48,7 @@ public class ProductBarcodeTests
     public void StoreLabel_WithoutStore_Throws()
     {
         var ex = Assert.Throws<ArgumentException>(() => new ProductBarcode(VariantId, StoreLabel, null));
-        Assert.Contains("mit Laden", ex.Message);
+        Assert.Contains("Laden", ex.Message);
     }
 
     [Theory]

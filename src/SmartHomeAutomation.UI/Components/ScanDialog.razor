@@ -1,211 +1,216 @@
+@using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.JSInterop
 @inject BarcodesApi BarcodesApi
+@inject ProductsApi ProductsApi
 @inject StoresApi StoresApi
 @inject ImageUrls ImageUrls
-@inject IJSRuntime JS
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@implements IAsyncDisposable
 
+@* Code tippen, mit Handscanner einlesen oder fotografieren. Ergebnis: BarcodeMatchDto des gefundenen Artikels.
+   Ist der Code unbekannt, wird er hier gleich einem Produkt zugeordnet. *@
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3">
-            <MudSelect T="Guid?" @bind-Value="_storeId" Label="Laden" Clearable="true" ToStringFunc="StoreName"
-                       HelperText="Nur nötig für laden-interne Codes, nicht für normale GTIN-Barcodes.">
-                @foreach (var store in _stores)
-                {
-                    <MudSelectItem T="Guid?" Value="store.Id">@store.Name</MudSelectItem>
-                }
-            </MudSelect>
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                <MudTextField @bind-Value="_code" Label="Barcode" AutoFocus="true" Immediate="true" Disabled="_busy"
+                              OnKeyDown="OnKeyDownAsync" HelperText="Tippen oder Handscanner, dann Enter" Style="flex: 1;" />
+                <MudButton Variant="Variant.Outlined" OnClick="ScanAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_code))">Suchen</MudButton>
+            </MudStack>
 
-            <MudTabs Rounded="true" Color="Color.Primary">
-                <MudTabPanel Text="Tippen/Scanner" Icon="@Icons.Material.Filled.Keyboard">
-                    <MudTextField T="string" @bind-Value="_code" Label="Code" AutoFocus="true" Immediate="true"
-                                  OnKeyDown="HandleKeyDownAsync" Disabled="_busy"
-                                  HelperText="Mit einem Handscanner tippen oder von Hand eingeben, dann Enter." />
-                </MudTabPanel>
-                <MudTabPanel Text="Kamera" Icon="@Icons.Material.Filled.CameraAlt">
-                    @if (_cameraUnsupported)
-                    {
-                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                            Dieser Browser unterstützt keine Kamera-Erkennung (Chrome/Edge/Android-Chrome schon). Bitte Tippen/Scanner verwenden.
-                        </MudAlert>
-                    }
-                    else
-                    {
-                        @if (_cameraError is not null)
-                        {
-                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-2">@_cameraError</MudAlert>
-                        }
-                        @if (!_cameraStarted)
-                        {
-                            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CameraAlt" OnClick="StartCameraAsync">
-                                Kamera starten
-                            </MudButton>
-                        }
-                        <video @ref="_video" style="width: 100%; border-radius: 8px; @(_cameraStarted ? "" : "display:none;")" muted playsinline></video>
-                    }
-                </MudTabPanel>
-            </MudTabs>
-
-            @if (_choices is { Count: > 0 })
-            {
-                <MudText Typo="Typo.body2">Mehrere Treffer für '@_lookedUpCode' — welches Produkt?</MudText>
-                @foreach (var match in _choices)
-                {
-                    <MudButton FullWidth="true" Variant="Variant.Outlined" Class="justify-start" OnClick="() => Resolve(match)">
-                        <NameWithImage Name="@match.Product.Name" Src="@ImageUrls.Product(match.Product.ImageId)"
-                                       Icon="@Icons.Material.Outlined.Restaurant" />
-                    </MudButton>
-                }
-            }
+            @* capture="environment" öffnet auf dem Handy direkt die Rückkamera. Anders als eine Live-Kamera geht das auch ohne HTTPS. *@
+            <InputFile id="barcode-photo" hidden accept="image/*" capture="environment" OnChange="OnPhotoAsync" disabled="@_busy" />
+            <MudButton HtmlTag="label" for="barcode-photo" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PhotoCamera"
+                       Disabled="_busy">Barcode fotografieren</MudButton>
 
             @if (_busy)
             {
                 <MudProgressLinear Indeterminate="true" />
             }
+
+            @if (_scan is { Matches.Count: > 1 })
+            {
+                <MudText Typo="Typo.body2">Mehrere Läden verwenden diesen Code. Welcher Artikel ist es?</MudText>
+                @foreach (var match in _scan.Matches)
+                {
+                    <MudButton FullWidth="true" Variant="Variant.Outlined" OnClick="() => Finish(match)">
+                        <NameWithImage Name="@($"{match.Product.Name} ({match.Variant.Name})")" Src="@ImageUrls.Product(match.Product.ImageId)"
+                                       Icon="@Icons.Material.Outlined.Restaurant" />
+                    </MudButton>
+                }
+            }
+            else if (_scan is { Matches.Count: 0 })
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">@UnknownCodeText(_scan)</MudAlert>
+
+                @if (_scan.Kind == BarcodeKind.StoreCode)
+                {
+                    <MudSelect T="Guid?" @bind-Value="_storeId" Label="Laden" ToStringFunc="StoreName"
+                               HelperText="@(_stores.Count == 0 ? "Noch kein Laden angelegt (Bestand → Lagerorte → Läden)." : null)">
+                        @foreach (var store in _stores)
+                        {
+                            <MudSelectItem T="Guid?" Value="store.Id">@store.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudAutocomplete T="ProductDto" @bind-Value="_product" Label="Gehört zu Produkt" SearchFunc="SearchProducts"
+                                     ToStringFunc="p => p?.Name ?? string.Empty" MaxItems="50" ResetValueOnEmptyText="true"
+                                     CoerceText="true" Style="flex: 1;" />
+                    <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="CreateProductAsync">Neu</MudButton>
+                </MudStack>
+                <MudTextField @bind-Value="_variantName" Label="Bezeichnung des Artikels" Immediate="true" MaxLength="100"
+                              Placeholder="z. B. Mutti Passata 500 g" />
+                <MudStack Row="true" Spacing="2">
+                    <MudNumericField T="decimal?" @bind-Value="_packageAmount" Label="Packungsgröße" Format="0.###" Min="0" HideSpinButtons="true" Style="flex: 1;" />
+                    <MudSelect T="MeasuringUnit" @bind-Value="_packageUnit" Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1;">
+                        @foreach (var unit in Enum.GetValues<MeasuringUnit>().Where(u => !u.IsEstimate()))
+                        {
+                            <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="_brand" Label="Marke" MaxLength="100" Style="flex: 1;" />
+                </MudStack>
+                @if (_scan.Suggestion is not null)
+                {
+                    <MudText Typo="Typo.caption">
+                        Vorschlag von <MudLink Href="https://world.openfoodfacts.org" Target="_blank" Typo="Typo.caption">Open Food Facts</MudLink> (ODbL)
+                    </MudText>
+                }
+            }
         </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        @if (_scan is { Matches.Count: 0 })
+        {
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="AssignAsync" Disabled="@(!CanAssign)">Zuordnen und einlagern</MudButton>
+        }
     </DialogActions>
 </MudDialog>
 
 @code {
+    private const int PhotoSize = 1600;
+    private const long MaxPhotoBytes = 10 * 1024 * 1024;
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
-    private IJSObjectReference? _module;
-    private DotNetObjectReference<ScanDialog>? _dotNetRef;
-    private ElementReference _video;
-
-    private IReadOnlyList<StoreDto> _stores = [];
-    private Guid? _storeId;
-    private string _code = "";
+    private string? _code;
     private bool _busy;
-    private bool _cameraStarted;
-    private bool _cameraUnsupported;
-    private string? _cameraError;
-    private string? _lookedUpCode;
-    private IReadOnlyList<BarcodeMatchDto>? _choices;
+    private BarcodeScanDto? _scan;
 
-    protected override async Task OnInitializedAsync()
+    // Formular für unbekannte Codes
+    private IReadOnlyList<ProductDto> _products = [];
+    private IReadOnlyList<StoreDto> _stores = [];
+    private ProductDto? _product;
+    private Guid? _storeId;
+    private string? _variantName;
+    private string? _brand;
+    private decimal? _packageAmount;
+    private MeasuringUnit _packageUnit = MeasuringUnit.Gram;
+
+    private bool CanAssign => !_busy && _product is not null && !string.IsNullOrWhiteSpace(_variantName)
+        && (_scan?.Kind == BarcodeKind.Gtin || _storeId is not null);
+
+    private static string UnknownCodeText(BarcodeScanDto scan) => (scan.Kind, scan.Lookup) switch
     {
-        try
+        (BarcodeKind.StoreCode, _) => $"'{scan.Code}' ist ein interner Code eines Ladens (oder vertippt). Welches Produkt ist das?",
+        (_, ExternalLookupStatus.Found) => $"'{scan.Code}' ist neu. Vorschlag prüfen und einem Produkt zuordnen.",
+        (_, ExternalLookupStatus.Unavailable) => $"'{scan.Code}' ist neu. Open Food Facts ist gerade nicht erreichbar, bitte selbst ausfüllen.",
+        _ => $"'{scan.Code}' ist neu und auch bei Open Food Facts unbekannt. Bitte selbst ausfüllen.",
+    };
+
+    private Task OnKeyDownAsync(KeyboardEventArgs e) =>
+        e.Key == "Enter" && !_busy && !string.IsNullOrWhiteSpace(_code) ? ScanAsync() : Task.CompletedTask;
+
+    private Task OnPhotoAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        // Vor dem Upload verkleinern, das spart bei Handyfotos mehrere MB.
+        var photo = await e.File.RequestImageFileAsync("image/jpeg", PhotoSize, PhotoSize);
+        await using var stream = photo.OpenReadStream(MaxPhotoBytes);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+
+        var codes = (await BarcodesApi.ReadPhotoAsync(buffer.ToArray(), "image/jpeg")).Codes;
+        if (codes.Count == 0)
         {
-            _stores = await StoresApi.GetAllAsync();
+            Snackbar.Add("Kein Barcode gefunden. Näher heran, scharf stellen und Spiegelungen vermeiden.", Severity.Warning);
+            return;
         }
-        catch (ApiException ex)
+        _code = codes[0];
+        await LookUpAsync();
+    });
+
+    private Task ScanAsync() => RunAsync(LookUpAsync);
+
+    private async Task LookUpAsync()
+    {
+        _scan = null;
+        var scan = await BarcodesApi.ScanAsync(_code!.Trim());
+        if (scan.Matches.Count == 1)
         {
-            Snackbar.Add($"Läden nicht geladen: {ex.Message}", Severity.Warning);
+            Finish(scan.Matches[0]);
+            return;
+        }
+
+        if (scan.Matches.Count == 0)
+        {
+            var products = ProductsApi.GetAllAsync();
+            var stores = StoresApi.GetAllAsync();
+            _products = await products;
+            _stores = await stores;
+
+            _product = null;
+            _storeId = _stores.Count == 1 ? _stores[0].Id : null;
+            _variantName = scan.Suggestion?.Name;
+            _brand = scan.Suggestion?.Brand;
+            _packageAmount = scan.Suggestion?.PackageAmount;
+            _packageUnit = scan.Suggestion?.PackageUnit ?? MeasuringUnit.Gram;
+        }
+        _scan = scan;
+    }
+
+    private async Task CreateProductAsync()
+    {
+        var parameters = new DialogParameters<ProductDialog> { { d => d.PrefilledName, _variantName } };
+        var dialog = await DialogService.ShowAsync<ProductDialog>("Neues Produkt", parameters, Dialogs.Options);
+        if (await dialog.Result is { Canceled: false, Data: ProductDto product })
+        {
+            _products = [.. _products, product];
+            _product = product;
+            _variantName ??= product.Name;
         }
     }
 
-    private async Task StartCameraAsync()
-    {
-        if (_cameraStarted)
-            return;
-        _cameraStarted = true;
+    private Task AssignAsync() => RunAsync(async () => Finish(await BarcodesApi.AssignAsync(new AssignBarcodeRequest(
+        _scan!.Code, _storeId, _product!.Id, _variantName!, _brand, _packageAmount, _packageAmount is null ? null : _packageUnit))));
 
-        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SmartHomeAutomation.UI/scan.js");
-        _dotNetRef ??= DotNetObjectReference.Create(this);
-        await _module.InvokeVoidAsync("start", _video, _dotNetRef);
-    }
+    private void Finish(BarcodeMatchDto match) => MudDialog.Close(DialogResult.Ok(match));
 
-    [JSInvokable]
-    public void OnUnsupported()
-    {
-        _cameraUnsupported = true;
-        StateHasChanged();
-    }
-
-    [JSInvokable]
-    public void OnError(string message)
-    {
-        _cameraError = message;
-        StateHasChanged();
-    }
-
-    [JSInvokable]
-    public async Task OnDetected(string code)
-    {
-        if (_module is not null)
-            await _module.InvokeVoidAsync("stop");
-        await LookupAsync(code);
-    }
-
-    private async Task HandleKeyDownAsync(KeyboardEventArgs e)
-    {
-        if (e.Key != "Enter" || string.IsNullOrWhiteSpace(_code))
-            return;
-        await LookupAsync(_code);
-    }
-
-    private async Task LookupAsync(string code)
+    // Gemeinsamer Rahmen für alles, was den Server fragt: Balken an, Fehler anzeigen, Balken aus.
+    private async Task RunAsync(Func<Task> action)
     {
         _busy = true;
-        _choices = null;
-        StateHasChanged();
         try
         {
-            var matches = await BarcodesApi.LookupAsync(code, _storeId);
-            switch (matches.Count)
-            {
-                case 1:
-                    Resolve(matches[0]);
-                    break;
-                case > 1:
-                    _lookedUpCode = code;
-                    _choices = matches;
-                    break;
-                default:
-                    // Kein lokaler Treffer ist kein Fehler, nur die externe Nachfrage läuft hier mit "rein".
-                    var suggestion = await TryLookupExternalAsync(code);
-                    MudDialog.Close(DialogResult.Ok(new ScanResult(code, _storeId, null, suggestion)));
-                    break;
-            }
+            await action();
         }
-        catch (ApiException ex)
+        catch (Exception ex) when (ex is ApiException or IOException or JSException)
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
         finally
         {
             _busy = false;
-            StateHasChanged();
         }
     }
 
-    // Best effort: kein gültiger GTIN, nicht bei Open Food Facts bekannt, oder nicht erreichbar → einfach kein Vorschlag.
-    private async Task<ExternalProductSuggestionDto?> TryLookupExternalAsync(string code)
-    {
-        try
-        {
-            return await BarcodesApi.LookupExternalAsync(code);
-        }
-        catch (ApiException)
-        {
-            return null;
-        }
-    }
+    // Suche lokal wie auf der Katalog-Seite.
+    private Task<IEnumerable<ProductDto>> SearchProducts(string? text, CancellationToken ct) =>
+        Task.FromResult(string.IsNullOrWhiteSpace(text)
+            ? _products
+            : _products.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
 
-    private void Resolve(BarcodeMatchDto match) =>
-        MudDialog.Close(DialogResult.Ok(new ScanResult(match.Barcode.Code, _storeId, match, null)));
-
-    private string StoreName(Guid? id) => id is null ? "" : _stores.FirstOrDefault(s => s.Id == id)?.Name ?? "…";
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_module is not null)
-        {
-            try
-            {
-                await _module.InvokeVoidAsync("stop");
-            }
-            catch (JSDisconnectedException)
-            {
-                // Verbindung ist schon weg, z. B. Tab geschlossen -- nichts mehr zu tun.
-            }
-            await _module.DisposeAsync();
-        }
-        _dotNetRef?.Dispose();
-    }
+    private string StoreName(Guid? id) => _stores.FirstOrDefault(s => s.Id == id)?.Name ?? "";
 }

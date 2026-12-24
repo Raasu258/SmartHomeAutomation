@@ -214,58 +214,60 @@ GET {{host}}/api/inventory/stores
 
 ### ---------- Inventory: Barcodes ----------
 
-### GTIN anlegen (Normalfall, ohne Laden). packageSize in der DefaultUnit des Produkts
-POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+### Scannen. Unbekannter Code ist kein Fehler: matches ist leer, suggestion kommt von Open Food Facts
+GET {{host}}/api/inventory/barcodes/scan/4008400402222
+
+### GTIN einem Produkt zuordnen (Normalfall, ohne Laden). Die Variante wird gefunden oder angelegt
+POST {{host}}/api/inventory/barcodes
 Content-Type: application/json
 
-{ "code": "4001234567891", "packageSize": 200, "brand": "Gran Moravia" }
+{ "code": "4001234567891", "productId": "{{cheeseId}}", "variantName": "Gran Moravia 200 g", "brand": "Gran Moravia", "packageAmount": 200, "packageUnit": "Gram" }
 
-> {% client.global.set("barcodeId", response.body.id); %}
+> {% client.global.set("barcodeId", response.body.barcode.id); %}
 
-### Laden-Code anlegen (Präfix 20–29, nur mit Laden gültig)
-POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+### Laden-Code zuordnen (Präfix 20–29, nur mit Laden gültig)
+POST {{host}}/api/inventory/barcodes
 Content-Type: application/json
 
-{ "code": "2112345000004", "storeId": "{{storeId}}", "brand": "Käsetheke" }
-
-### Fehlerfall: falsche Prüfziffer → 400
-POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
-Content-Type: application/json
-
-{ "code": "4001234567890" }
+{ "code": "2112345000004", "storeId": "{{storeId}}", "productId": "{{cheeseId}}", "variantName": "Käsetheke" }
 
 ### Fehlerfall: Laden-Code ohne Laden → 400
-POST {{host}}/api/inventory/products/{{cheeseId}}/barcodes
+POST {{host}}/api/inventory/barcodes
 Content-Type: application/json
 
-{ "code": "2112345000004" }
+{ "code": "2112345000004", "productId": "{{cheeseId}}", "variantName": "Käsetheke" }
 
 ### Fehlerfall: GTIN doppelt → 409
-POST {{host}}/api/inventory/products/{{pastaId}}/barcodes
+POST {{host}}/api/inventory/barcodes
 Content-Type: application/json
 
-{ "code": "4001234567891" }
+{ "code": "4001234567891", "productId": "{{pastaId}}", "variantName": "Nudeln" }
 
-### Alle Barcodes eines Produkts
-GET {{host}}/api/inventory/products/{{cheeseId}}/barcodes
-
-### Scan: GTIN finden (leere Liste = unbekannt)
-GET {{host}}/api/inventory/barcodes/lookup/4001234567891
-
-### Scan: Laden-Code, eingeschränkt auf einen Laden
-GET {{host}}/api/inventory/barcodes/lookup/2112345000004?storeId={{storeId}}
-
-### Packungsgröße/Marke ändern (Code und Laden sind fest)
-PUT {{host}}/api/inventory/barcodes/{{barcodeId}}
-Content-Type: application/json
-
-{ "packageSize": 250, "brand": "Gran Moravia" }
+### Barcode löschen
+DELETE {{host}}/api/inventory/barcodes/{{barcodeId}}
 
 ### Fehlerfall: Laden löschen, an dem noch Codes hängen → 409
 DELETE {{host}}/api/inventory/stores/{{storeId}}
 
-### Barcode löschen
-DELETE {{host}}/api/inventory/barcodes/{{barcodeId}}
+### ---------- Inventory: Kassenzettel ----------
+
+### Zu welchen Produkten gehören diese Bon-Texte? (Das Lesen eines Fotos geht am einfachsten über die App.)
+POST {{host}}/api/inventory/receipts/match
+Content-Type: application/json
+
+{ "storeId": null, "texts": ["PARMESAN 200G", "GIBT ES NICHT"] }
+
+### Bon buchen: ein bekanntes und ein neues Produkt. Alles oder nichts
+POST {{host}}/api/inventory/receipts/book
+Content-Type: application/json
+
+{
+  "storeId": null,
+  "lines": [
+    { "text": "PARMESAN 200G", "productId": "{{cheeseId}}", "amount": 200, "unit": "Gram", "storageLocationId": "{{locationId}}", "pieces": 1 },
+    { "text": "SPRITE 2L", "newProduct": { "name": "Sprite", "unit": "Liter", "isFood": true }, "amount": 4, "unit": "Liter", "storageLocationId": "{{locationId}}", "pieces": 2 }
+  ]
+}
 
 ### ---------- Inventory: Bilder ----------
 ### Bild-Dateien: Ein beliebiges JPG/PNG/WebP/GIF als "bild.jpg" neben diese Datei legen (ist nicht eingecheckt).

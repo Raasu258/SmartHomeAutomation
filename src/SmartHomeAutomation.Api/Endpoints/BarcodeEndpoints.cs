@@ -1,55 +1,50 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using SmartHomeAutomation.Api.Barcodes;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Barcodes;
 
 namespace SmartHomeAutomation.Api.Endpoints;
 
+// Ablauf beim Scannen:
+//   1. (nur mit Foto) POST /read-photo   Foto → Code
+//   2. GET /scan/{code}                  Code → bekannter Artikel oder Vorschlag
+//   3. (nur unbekannt) POST /            Code einem Produkt zuordnen
+// Eingelagert wird danach über POST /api/inventory/stock.
 internal static class BarcodeEndpoints
 {
-    private const string GetBarcodeById = nameof(GetBarcodeById);
-
     public static IEndpointRouteBuilder MapBarcodeEndpoints(this IEndpointRouteBuilder app)
     {
-        // Anlegen und Auflisten hängen an der Variante, weil ein Barcode ohne Variante nicht existiert.
-        // Geändert wird nichts: Code und Laden sind die Identität, Packungsgröße und Marke stehen an der Variante.
-        var perVariant = app.MapGroup("/api/inventory/variants/{variantId:guid}/barcodes").WithTags("Inventory: Barcodes");
-        perVariant.MapGet("/", GetForVariant);
-        perVariant.MapPost("/", Add);
-
         var group = app.MapGroup("/api/inventory/barcodes").WithTags("Inventory: Barcodes");
-        group.MapGet("/lookup/{code}", Lookup);
-        group.MapGet("/external/{code}", LookupExternal);
-        group.MapGet("/{id:guid}", GetById).WithName(GetBarcodeById);
+        group.MapPost("/read-photo", ReadPhoto)
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(BarcodePhotoReader.MaxUploadBytes + 64 * 1024));
+        group.MapGet("/scan/{code}", Scan);
+        group.MapPost("/", Assign);
         group.MapDelete("/{id:guid}", Delete);
+
+        app.MapGet("/api/inventory/variants/{variantId:guid}/barcodes", GetForVariant).WithTags("Inventory: Barcodes");
 
         return app;
     }
 
-    private static async Task<Results<Ok<IReadOnlyList<ProductBarcodeDto>>, NotFound>> GetForVariant(
-        Guid variantId, IProductBarcodeService barcodes, CancellationToken ct) =>
-        await barcodes.GetForVariantAsync(variantId, ct) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
+    private static async Task<Ok<BarcodePhotoDto>> ReadPhoto(IFormFile file, BarcodePhotoReader reader, CancellationToken ct) =>
+        TypedResults.Ok(new BarcodePhotoDto(reader.Read(await file.ReadBytesAsync(BarcodePhotoReader.MaxUploadBytes, ct))));
 
-    private static async Task<Results<CreatedAtRoute<ProductBarcodeDto>, NotFound>> Add(
-        Guid variantId, CreateProductBarcodeRequest request, IProductBarcodeService barcodes, CancellationToken ct) =>
-        await barcodes.AddAsync(variantId, request, ct) is { } barcode
-            ? TypedResults.CreatedAtRoute(barcode, GetBarcodeById, new { id = barcode.Id })
-            : TypedResults.NotFound();
-
-    // Leere Liste statt 404: "Code unbekannt" ist beim Scannen ein normales Ergebnis, kein Fehler.
-    private static async Task<Ok<IReadOnlyList<BarcodeMatchDto>>> Lookup(
+    // "Unbekannt" ist beim Scannen ein normales Ergebnis und kein 404.
+    private static async Task<Ok<BarcodeScanDto>> Scan(
         string code, IProductBarcodeService barcodes, CancellationToken ct, Guid? storeId = null) =>
-        TypedResults.Ok(await barcodes.LookupAsync(code, storeId, ct));
+        TypedResults.Ok(await barcodes.ScanAsync(code, storeId, ct));
 
-    // Nur sinnvoll für GTINs. Wird vom Client nur aufgerufen, wenn der lokale Scan nichts findet.
-    private static async Task<Results<Ok<ExternalProductSuggestionDto>, NotFound>> LookupExternal(
-        string code, IExternalProductLookupService external, CancellationToken ct) =>
-        await external.LookupAsync(code, ct) is { } suggestion ? TypedResults.Ok(suggestion) : TypedResults.NotFound();
-
-    private static async Task<Results<Ok<ProductBarcodeDto>, NotFound>> GetById(
-        Guid id, IProductBarcodeService barcodes, CancellationToken ct) =>
-        await barcodes.GetByIdAsync(id, ct) is { } barcode ? TypedResults.Ok(barcode) : TypedResults.NotFound();
+    private static async Task<Ok<BarcodeMatchDto>> Assign(
+        AssignBarcodeRequest request, IProductBarcodeService barcodes, CancellationToken ct) =>
+        TypedResults.Ok(await barcodes.AssignAsync(request, ct));
 
     private static async Task<Results<NoContent, NotFound>> Delete(
         Guid id, IProductBarcodeService barcodes, CancellationToken ct) =>
         await barcodes.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<IReadOnlyList<ProductBarcodeDto>>, NotFound>> GetForVariant(
+        Guid variantId, IProductBarcodeService barcodes, CancellationToken ct) =>
+        await barcodes.GetForVariantAsync(variantId, ct) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
 }

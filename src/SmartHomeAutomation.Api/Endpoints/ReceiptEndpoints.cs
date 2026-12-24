@@ -6,57 +6,45 @@ using SmartHomeAutomation.Inventory.Contracts.Receipts;
 
 namespace SmartHomeAutomation.Api.Endpoints;
 
-// Foto oder PDF hochladen, Zeilen samt erkanntem Laden und Produkt-Vorschlägen zurückbekommen. Die Datei wird nicht
-// gespeichert, gebucht wird über die normalen Bestand-Endpunkte. Gespeichert wird nur, was der Nutzer beim Buchen
-// zugeordnet hat (/aliases), damit derselbe Bon-Text im selben Laden beim nächsten Mal gleich erkannt wird,
-// und was er per "Fehlende anlegen" ausdrücklich anlegen lässt (/products).
+// Ablauf:
+//   1. POST /read    Foto/PDF → Laden und Artikelzeilen mit Produkt-Vorschlägen. Speichert nichts.
+//   2. POST /match   (nur wenn der Nutzer den Laden ändert) Vorschläge für den neuen Laden
+//   3. POST /book    vom Nutzer geprüfte Zeilen einlagern
 internal static class ReceiptEndpoints
 {
     public static IEndpointRouteBuilder MapReceiptEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/inventory/receipts").WithTags("Inventory: Receipts");
-
-        group.MapPost("/extract", Extract)
+        var group = app.MapGroup("/api/inventory/receipts").WithTags("Inventory: Kassenzettel");
+        group.MapPost("/read", Read)
             .DisableAntiforgery()
-            .WithMetadata(new RequestSizeLimitAttribute(ReceiptExtractor.MaxUploadBytes + 64 * 1024));
+            .WithMetadata(new RequestSizeLimitAttribute(ReceiptTextReader.MaxUploadBytes + 64 * 1024));
         group.MapPost("/match", Match);
-        group.MapPost("/aliases", RememberAliases);
-        group.MapPost("/products", CreateProducts);
+        group.MapPost("/book", Book);
 
         return app;
     }
 
-    private static async Task<Ok<ReceiptExtractResultDto>> Extract(
-        IFormFile file, ReceiptExtractor extractor, IStoreService stores, IReceiptAliasService aliases, CancellationToken ct)
+    private sealed record BookResult(int Booked);
+
+    private static async Task<Ok<ReceiptDto>> Read(
+        IFormFile file, ReceiptTextReader reader, IStoreService stores, IReceiptService receipts, CancellationToken ct)
     {
-        if (file.Length > ReceiptExtractor.MaxUploadBytes)
-            throw new ArgumentException($"Die Datei ist zu groß (höchstens {ReceiptExtractor.MaxUploadBytes / 1024 / 1024} MB).");
+        var bytes = await file.ReadBytesAsync(ReceiptTextReader.MaxUploadBytes, ct);
+        var rows = reader.ReadRows(bytes, file.ContentType);
+        var items = ReceiptParser.Parse(rows);
+        var store = ReceiptStoreDetector.Detect(rows, await stores.GetAllAsync(ct));
+        var matches = await receipts.MatchAsync(store?.Id, items.Select(i => i.Text).ToList(), ct);
 
-        using var buffer = new MemoryStream((int)file.Length);
-        await file.CopyToAsync(buffer, ct);
-
-        var (receipt, source) = extractor.Extract(buffer.ToArray(), file.ContentType);
-        var storeId = ReceiptStoreDetector.Detect(receipt.Header, await stores.GetAllAsync(ct));
-        var matches = await aliases.MatchAsync(storeId, receipt.Lines.Select(l => l.Description).ToList(), ct);
-
-        var lines = receipt.Lines
-            .Select((l, i) => new ReceiptLineSuggestionDto(l.RawText, l.Description, l.Price, l.Quantity, l.Unit, l.UnitPrice, matches[i]))
-            .ToList();
-        return TypedResults.Ok(new ReceiptExtractResultDto(lines, source, storeId));
+        var lines = items.Zip(matches, (item, match) =>
+            new ReceiptLineDto(item.Text, item.Price, item.Quantity, item.Unit, match)).ToList();
+        return TypedResults.Ok(new ReceiptDto(store?.Id, store?.Name, lines));
     }
 
-    private static async Task<Ok<IReadOnlyList<ReceiptLineMatchDto?>>> Match(
-        MatchReceiptLinesRequest request, IReceiptAliasService aliases, CancellationToken ct) =>
-        TypedResults.Ok(await aliases.MatchAsync(request.StoreId, request.Texts, ct));
+    private static async Task<Ok<IReadOnlyList<ReceiptMatchDto?>>> Match(
+        MatchReceiptRequest request, IReceiptService receipts, CancellationToken ct) =>
+        TypedResults.Ok(await receipts.MatchAsync(request.StoreId, request.Texts, ct));
 
-    private static async Task<NoContent> RememberAliases(
-        RememberReceiptAliasesRequest request, IReceiptAliasService aliases, CancellationToken ct)
-    {
-        await aliases.RememberAsync(request, ct);
-        return TypedResults.NoContent();
-    }
-
-    private static async Task<Ok<IReadOnlyList<ReceiptProductResultDto>>> CreateProducts(
-        CreateReceiptProductsRequest request, IReceiptAliasService aliases, CancellationToken ct) =>
-        TypedResults.Ok(await aliases.CreateProductsAsync(request, ct));
+    private static async Task<Ok<BookResult>> Book(
+        BookReceiptRequest request, IReceiptService receipts, CancellationToken ct) =>
+        TypedResults.Ok(new BookResult(await receipts.BookAsync(request, ct)));
 }

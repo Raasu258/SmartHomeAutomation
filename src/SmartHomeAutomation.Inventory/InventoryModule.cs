@@ -21,13 +21,13 @@ public static class InventoryModule
         services.AddScoped<IStoreService, StoreService>();
         services.AddScoped<IProductVariantService, ProductVariantService>();
         services.AddScoped<IProductBarcodeService, ProductBarcodeService>();
-        services.AddScoped<IReceiptAliasService, ReceiptAliasService>();
+        services.AddScoped<IReceiptService, ReceiptService>();
         services.AddScoped<IInventorySettingsService, InventorySettingsService>();
         services.AddScoped<IProductImageService, ProductImageService>();
         services.AddScoped<IProductSeeder, ProductSeeder>();
 
         // Timeout kurz halten: Ein unbekannter Scan soll nie lange auf eine externe Quelle warten müssen.
-        services.AddHttpClient<IExternalProductLookupService, OpenFoodFactsLookupService>(http =>
+        services.AddHttpClient<IProductLookup, OpenFoodFactsLookup>(http =>
         {
             http.BaseAddress = new Uri("https://world.openfoodfacts.org/");
             http.Timeout = TimeSpan.FromSeconds(5);

@@ -10,6 +10,7 @@
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="NetVips" />
     <PackageReference Include="NetVips.Native" />
+    <PackageReference Include="ZXing.Net" />
     <PackageReference Include="PdfPig" />
     <PackageReference Include="RapidOcrNet" />
     <PackageReference Include="SkiaSharp" />
