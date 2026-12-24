@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
+using SmartHomeAutomation.Api.Auth;
 using SmartHomeAutomation.Api.Barcodes;
 using SmartHomeAutomation.Api.Endpoints;
 using SmartHomeAutomation.Api.Images;
@@ -33,6 +34,7 @@ builder.Services.AddSingleton<ReceiptTextReader>();
 // Löscht zum Löschen vorgemerkte Produkte, sobald sie frei sind (stündlich).
 builder.Services.AddHostedService<ProductPurgeWorker>();
 
+builder.Services.AddHouseholdAuth(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddOpenApi();
@@ -48,6 +50,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseCors();
+app.UseHouseholdAuth();   // nach CORS: Die Vorab-Anfrage (OPTIONS) des Browsers bringt nie ein Cookie mit
 
 if (app.Environment.IsDevelopment())
 {
@@ -64,7 +67,8 @@ if (app.Environment.IsDevelopment())
 app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
 
 // Für "Verbindung testen" in der App und für Docker-Healthchecks.
-app.MapGet("/api/health", () => TypedResults.Ok(new { status = "ok" })).WithTags("System");
+app.MapGet("/api/health", () => TypedResults.Ok(new { status = "ok" })).WithTags("System").AllowAnonymous();
+app.MapAuthEndpoints();
 
 app.MapProductEndpoints();
 app.MapStorageLocationEndpoints();

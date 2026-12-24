@@ -1,6 +1,8 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject AppFeatures Features
+@inject AuthState Auth
+@inject AuthApi AuthApi
 
 <MudThemeProvider Theme="_theme" @bind-IsDarkMode="_darkMode" />
 <MudPopoverProvider />
@@ -30,7 +32,19 @@
 
     <MudMainContent Class="main-content">
         <MudContainer MaxWidth="MaxWidth.Large" Class="py-4 px-3 px-sm-6">
-            @Body
+            @switch (Auth.Current)
+            {
+                @* Erst fragen, dann Seiten bauen: Sonst laden sie Daten, die der Server ohne Login ablehnt. *@
+                case AuthState.Status.Unknown:
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                    break;
+                case AuthState.Status.SignedOut:
+                    <LoginForm />
+                    break;
+                default:
+                    @Body
+                    break;
+            }
         </MudContainer>
     </MudMainContent>
 
@@ -49,19 +63,41 @@
 @code {
     private bool _darkMode;
 
-    private IEnumerable<NavItem> VisibleNavItems =>
-        NavItems.All.Where(item => !item.RequiresStorage || Features.StorageEnabled);
+    private IEnumerable<NavItem> VisibleNavItems => Auth.Current is AuthState.Status.SignedOut
+        ? []
+        : NavItems.All.Where(item => !item.RequiresStorage || Features.StorageEnabled);
 
     protected override async Task OnInitializedAsync()
     {
         Features.Changed += OnFeaturesChanged;
-        await Features.EnsureLoadedAsync();
+        Auth.Changed += OnAuthChanged;
+        try
+        {
+            await AuthApi.LoadAsync();
+        }
+        catch (ApiException)
+        {
+            // Server nicht erreichbar: Seite trotzdem zeigen, sie hat eine Fehlermeldung mit "Erneut versuchen".
+            Auth.Set(AuthState.Status.NotRequired);
+        }
     }
+
+    // Die Einstellungen lassen sich erst nach der Anmeldung laden.
+    private void OnAuthChanged() => InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        if (Auth.Current is AuthState.Status.NotRequired or AuthState.Status.SignedIn)
+            await Features.EnsureLoadedAsync();
+    });
 
     // Changed kann außerhalb des Render-Zyklus kommen (aus der Einstellungsseite), deshalb InvokeAsync.
     private void OnFeaturesChanged() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Features.Changed -= OnFeaturesChanged;
+    public void Dispose()
+    {
+        Features.Changed -= OnFeaturesChanged;
+        Auth.Changed -= OnAuthChanged;
+    }
 
     private readonly MudTheme _theme = new()
     {

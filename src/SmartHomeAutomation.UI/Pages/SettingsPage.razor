@@ -2,6 +2,8 @@
 @inject IServerSettings ServerSettings
 @inject ServerApi ServerApi
 @inject AppFeatures Features
+@inject AuthState Auth
+@inject AuthApi AuthApi
 @inject ISnackbar Snackbar
 
 <PageTitle>Einstellungen</PageTitle>
@@ -43,6 +45,14 @@
     </MudText>
 </MudPaper>
 
+@if (Auth.Current is AuthState.Status.SignedIn)
+{
+    <MudPaper Outlined="true" Class="pa-4 mt-4">
+        <MudText Typo="Typo.h6" Class="mb-2">Anmeldung</MudText>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Logout" OnClick="LogoutAsync">Abmelden</MudButton>
+    </MudPaper>
+}
+
 @code {
     private string? _address;
     private bool _testing;
@@ -69,6 +79,18 @@
         finally
         {
             _savingFeatures = false;
+        }
+    }
+
+    private async Task LogoutAsync()
+    {
+        try
+        {
+            await AuthApi.LogoutAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
         }
     }
 

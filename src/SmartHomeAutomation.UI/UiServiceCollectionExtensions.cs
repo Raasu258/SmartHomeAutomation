@@ -15,7 +15,11 @@ public static class UiServiceCollectionExtensions
 
         // Der Delegate läuft bei jedem CreateClient: Eine geänderte Server-Adresse gilt sofort, ohne App-Neustart.
         services.AddHttpClient(ApiClientBase.HttpClientName, (sp, http) =>
-            http.BaseAddress = sp.GetRequiredService<IServerSettings>().BaseAddress);
+            http.BaseAddress = sp.GetRequiredService<IServerSettings>().BaseAddress)
+            .AddHttpMessageHandler<UnauthorizedHandler>();
+        services.AddTransient<UnauthorizedHandler>();
+        services.AddSingleton<AuthState>();
+        services.AddScoped<AuthApi>();
 
         services.AddScoped<ProductsApi>();
         services.AddScoped<RecipesApi>();

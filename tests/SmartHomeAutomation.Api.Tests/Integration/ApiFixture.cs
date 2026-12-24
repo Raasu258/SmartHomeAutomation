@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
 namespace SmartHomeAutomation.Api.Tests.Integration;
@@ -11,6 +13,9 @@ public sealed class ApiFixture : IAsyncLifetime
 {
     private PostgreSqlContainer _postgres = null!;
     private WebApplicationFactory<Program> _factory = null!;
+
+    // Damit der Login-Test keine Schlüssel im Home-Verzeichnis ablegt.
+    private readonly DirectoryInfo _keys = Directory.CreateTempSubdirectory("smarthome-test-keys");
 
     public HttpClient Http { get; private set; } = null!;
     public IServiceProvider Services => _factory.Services;
@@ -27,6 +32,7 @@ public sealed class ApiFixture : IAsyncLifetime
         {
             web.UseEnvironment("Development");   // migriert beim Start selbst
             web.UseSetting("ConnectionStrings:SmartHome", _postgres.GetConnectionString());
+            web.ConfigureServices(services => services.AddDataProtection().PersistKeysToFileSystem(_keys));
         });
         Http = _factory.CreateClient();
     }
@@ -35,7 +41,16 @@ public sealed class ApiFixture : IAsyncLifetime
     {
         await _factory.DisposeAsync();
         await _postgres.DisposeAsync();
+        _keys.Delete(recursive: true);
     }
+
+    // Dieselbe Api mit derselben Datenbank, aber anderer Konfiguration. Der Aufrufer muss sie wieder schließen.
+    public WebApplicationFactory<Program> With(params (string Key, string Value)[] settings) =>
+        _factory.WithWebHostBuilder(web =>
+        {
+            foreach (var (key, value) in settings)
+                web.UseSetting(key, value);
+        });
 
     // Testcontainers sucht nur nach Docker. Podman spricht dieselbe Sprache, hat aber einen anderen Socket.
     // Fehlt er: systemctl --user enable --now podman.socket
