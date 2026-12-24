@@ -5,6 +5,7 @@ using SmartHomeAutomation.Api.Barcodes;
 using SmartHomeAutomation.Api.Endpoints;
 using SmartHomeAutomation.Api.Images;
 using SmartHomeAutomation.Api.Infrastructure;
+using SmartHomeAutomation.Api.Mqtt;
 using SmartHomeAutomation.Api.Receipts;
 using SmartHomeAutomation.Inventory;
 using SmartHomeAutomation.Kitchen;
@@ -33,6 +34,9 @@ builder.Services.AddSingleton<ReceiptTextReader>();
 
 // Löscht zum Löschen vorgemerkte Produkte, sobald sie frei sind (stündlich).
 builder.Services.AddHostedService<ProductPurgeWorker>();
+
+// Meldet Einkaufsliste, Ablaufendes und Jobs an Home Assistant. Nur aktiv, wenn Mqtt:Host gesetzt ist.
+builder.Services.AddMqtt(builder.Configuration);
 
 builder.Services.AddHouseholdAuth(builder.Configuration);
 builder.Services.AddProblemDetails();

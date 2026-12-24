@@ -11,6 +11,7 @@
     <!-- Kopiert die OCR-Modelle auch in den bin-Ordner der Tests. Über den Projektverweis kommt nur die DLL mit. -->
     <PackageReference Include="RapidOcrNet" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="MQTTnet.Server" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>

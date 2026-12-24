@@ -14,6 +14,7 @@
     <PackageReference Include="PdfPig" />
     <PackageReference Include="RapidOcrNet" />
     <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="MQTTnet" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

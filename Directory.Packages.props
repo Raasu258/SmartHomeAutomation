@@ -25,6 +25,9 @@
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="RapidOcrNet" Version="4.2.0" />
     <PackageVersion Include="SkiaSharp" Version="3.119.1" />
+    <!-- MQTT: Verbindung zu Home Assistant. Der Server (Broker) nur für Tests, damit sie keinen echten brauchen. -->
+    <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
     <!-- Integrationstests: startet die echte Api im Testprozess und ein echtes Postgres im Container. -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />

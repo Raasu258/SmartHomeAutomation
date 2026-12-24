@@ -5,21 +5,9 @@ using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 namespace SmartHomeAutomation.UI;
 
 // Deutsche Anzeigetexte. Die API bleibt bei den englischen Enum-Namen.
+// Die Kürzel der Einheiten (g, ml) stehen in Inventory.Contracts, weil auch die Api sie für Benachrichtigungen braucht.
 public static class Labels
 {
-    public static string ToLabel(this MeasuringUnit unit) => unit switch
-    {
-        MeasuringUnit.Gram => "g",
-        MeasuringUnit.Kilogram => "kg",
-        MeasuringUnit.Milliliter => "ml",
-        MeasuringUnit.Liter => "l",
-        MeasuringUnit.Piece => "Stück",
-        MeasuringUnit.Tablespoon => "EL",
-        MeasuringUnit.Teaspoon => "TL",
-        MeasuringUnit.Pinch => "Prise",
-        _ => unit.ToString()
-    };
-
     public static string ToLabel(this FoodCategory category) => category switch
     {
         FoodCategory.Other => "Sonstiges",
