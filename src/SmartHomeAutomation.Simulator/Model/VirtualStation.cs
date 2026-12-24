@@ -70,8 +70,20 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
         Idle(TimeSpan.Zero);
     }
 
-    public virtual StationState GetState() => new(
-        CommandId: Current?.Id, Error: _error, Signals: Layout.Pins?.Keys.ToDictionary(s => s, s => Math.Round(Read(s), 1)));
+    // Topf und Dose meldet das Gerät, bei dem sie gerade sind.
+    public virtual StationState GetState()
+    {
+        var pot = kitchen.Pot.HolderId == Layout.Id ? kitchen.Pot : null;
+        var box = kitchen.Box?.HolderId == Layout.Id ? kitchen.Box : null;
+        return new StationState(
+            CommandId: Current?.Id, Error: _error,
+            PotX: Round(pot?.Position.X), PotY: Round(pot?.Position.Y), PotZ: Round(pot?.Position.Z),
+            Box: box is null ? null : new BoxState(
+                Round(box.Position.X)!.Value, Round(box.Position.Y)!.Value, Round(box.Position.Z)!.Value, box.Grams > 0, box.IsTipping),
+            Signals: Layout.Pins?.Keys.ToDictionary(s => s, s => Math.Round(Read(s), 1)));
+
+        static double? Round(double? meters) => meters is { } value ? Math.Round(value, 3) : null;
+    }
 
     protected abstract bool CanDo(StationCommand command);
     protected virtual string? Missing(StationCommand command) => null;   // kann es, aber gerade fehlt etwas
@@ -102,6 +114,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
         if (Current is not { } command)
             return;
         Current = null;
+        Idle(TimeSpan.Zero);   // Motor und Heizung sofort aus, nicht erst beim nächsten Takt
         kitchen.Report(Layout.Id, new StationResult(command.Id, succeeded, error, DosedSoFar));
     }
 

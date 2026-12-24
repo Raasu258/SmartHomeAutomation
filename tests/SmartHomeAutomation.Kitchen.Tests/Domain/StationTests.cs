@@ -54,13 +54,13 @@ public class StationTests
     public void OnlyTheBeltHasAMotor_AndKeepsItWhenNobodyChangesIt()
     {
         var belt = new Station("Band", StationKind.Transporter, Somewhere);
-        Assert.Equal(BeltDrive.Default, belt.Drive);
+        Assert.Equal(MotorDrive.Default, belt.Drive);
 
-        belt.Change("Band", Somewhere, true, null, null, new BeltDrive(5, 0.15));
+        belt.Change("Band", Somewhere, true, null, null, new MotorDrive(5, 0.15));
         belt.Change("Förderband", Somewhere, true, null, null);
 
-        Assert.Equal(new BeltDrive(5, 0.15), belt.Drive);
-        Assert.Throws<ArgumentException>(() => new Station("Herd", StationKind.Hob, Somewhere, drive: BeltDrive.Default));
+        Assert.Equal(new MotorDrive(5, 0.15), belt.Drive);
+        Assert.Throws<ArgumentException>(() => new Station("Herd", StationKind.Hob, Somewhere, drive: MotorDrive.Default));
     }
 
     [Theory]
@@ -68,7 +68,7 @@ public class StationTests
     [InlineData(double.NaN, 0.2)]
     [InlineData(1, 5)]
     public void ImpossibleMotor_IsRejected(double torque, double maxSpeed) =>
-        Assert.Throws<ArgumentException>(() => new Station("Band", StationKind.Transporter, Somewhere, drive: new BeltDrive(torque, maxSpeed)));
+        Assert.Throws<ArgumentException>(() => new Station("Band", StationKind.Transporter, Somewhere, drive: new MotorDrive(torque, maxSpeed)));
 
     // Eine Arbeitsplatte hat keine Steuerung, die jemand simulieren könnte.
     [Fact]

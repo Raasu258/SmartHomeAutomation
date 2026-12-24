@@ -24,7 +24,10 @@ internal sealed class Station
     public Guid? ProductId { get; private set; }
     public decimal? Capacity { get; private set; }   // nur Dosierer, in der Einheit des Produkts
 
-    public BeltDrive? Drive { get; private set; }    // nur Band
+    public MotorDrive? Drive { get; private set; }    // nur Band und Aufzug
+
+    // Was der Motor höchstens bewegt, in kg
+    public double? MaxLoadKg => Kind == StationKind.Lift ? Drive?.MaxLoad(MotorLoad.InLift) : Drive?.MaxLoad(kg => MotorLoad.OnBelt(kg, Placement.Width));
 
     // Nur Schränke. Reicht zum Ausprobieren, mit dem echten Bestand hat das nichts zu tun.
     private readonly List<StoredItem> _contents = [];
@@ -38,7 +41,7 @@ internal sealed class Station
     private Station() { }  // für EF Core
 
     public Station(string name, StationKind kind, Placement placement, bool isSimulated = true, Guid? productId = null, decimal? capacity = null,
-        BeltDrive? drive = null)
+        MotorDrive? drive = null)
     {
         EnumGuard.ThrowIfUndefined(kind);
         Id = Guid.CreateVersion7();
@@ -46,7 +49,7 @@ internal sealed class Station
         Change(name, placement, isSimulated, productId, capacity, drive);
     }
 
-    public void Change(string name, Placement placement, bool isSimulated, Guid? productId, decimal? capacity, BeltDrive? drive = null)
+    public void Change(string name, Placement placement, bool isSimulated, Guid? productId, decimal? capacity, MotorDrive? drive = null)
     {
         // Erst alles prüfen, dann ändern.
         if (ControllerId is not null && isSimulated != IsSimulated)
@@ -66,8 +69,8 @@ internal sealed class Station
             throw new ArgumentException(T("Ein Fassungsvermögen hat nur der Dosierer."), nameof(capacity));
         if (capacity is { } value)
             Quantity.ThrowIfInvalid(value, nameof(capacity));
-        if (Kind != StationKind.Transporter && drive is not null)
-            throw new ArgumentException(T("Einen Bandmotor hat nur das Band."), nameof(drive));
+        if (!Kind.HasDrive() && drive is not null)
+            throw new ArgumentException(T("Einen Motor zum Einstellen haben nur Band und Aufzug."), nameof(drive));
         if (drive is not null && !(drive is { Torque: >= 0.05 and <= 100, MaxSpeed: >= 0.02 and <= 1 }))
             throw new ArgumentException(T("Der Motor braucht 0,05 bis 100 Nm und 0,02 bis 1 m/s."), nameof(drive));
 
@@ -76,7 +79,7 @@ internal sealed class Station
         IsSimulated = Kind.IsDevice() && isSimulated;
         ProductId = productId;
         Capacity = capacity;
-        Drive = Kind == StationKind.Transporter ? drive ?? Drive ?? BeltDrive.Default : null;
+        Drive = Kind.HasDrive() ? drive ?? Drive ?? MotorDrive.Default : null;
     }
 
     public decimal AmountOf(Guid productId) => _contents.FirstOrDefault(i => i.ProductId == productId)?.Amount ?? 0;

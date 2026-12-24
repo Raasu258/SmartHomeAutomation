@@ -210,7 +210,7 @@ public class SimulatedKitchenTests
         Do(_transporter, StationAction.TakePot);
         MovePotTo(_hob);
         FetchPeas(300);
-        Assert.Equal(new BoxState(3, 0.3, IsFull: true, IsTipping: false), State(_transporter).Box);   // auf dem Band, vor dem Schrank
+        Assert.Equal(new BoxState(3, 1.5, 0.3, IsFull: true, IsTipping: false), State(_transporter).Box);   // auf dem Band, vor dem Schrank
 
         var duration = Run(_transporter, EmptyBox()).Duration;
 
@@ -248,6 +248,67 @@ public class SimulatedKitchenTests
     [InlineData(9.5, 1, 10, 1.5)]
     public void Carousel_KnowsTheShortestWay(double position, int place, int places, double expected) =>
         Assert.Equal(expected, Carousel.Distance(position, place, places), 6);
+
+    // Oben hängt der Schrank, unten läuft das Band. Dazwischen trägt der Aufzug die volle Dose hinunter und die leere hinauf.
+    [Fact]
+    public void Lift_BringsTheBoxDown_AndTheEmptyOneBackUp()
+    {
+        var (lift, cupboard) = ApplyLiftKitchen(MotorDrive.Default);
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        Assert.Contains("nichts bereit", Run(lift, Carry(cupboard, _transporter)).Result.Error);
+
+        Assert.True(Run(cupboard, StationCommand.New(StationAction.Fetch, 300, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: 1)).Result.Succeeded);
+        Assert.Equal(2.05, State(cupboard).Box!.Y);   // wartet oben an der Luke
+        Assert.True(Run(lift, Carry(cupboard, _transporter)).Result.Succeeded);
+        Assert.Equal(1.5, State(_transporter).Box!.Y);
+        Assert.Equal(1.5, State(lift).Height);
+
+        Assert.True(Run(_transporter, StationCommand.New(StationAction.EmptyBox, targetStationId: _hob.Id, fromStationId: lift.Id)).Result.Succeeded);
+        Assert.Equal(300, _kitchen.Pot.Grams, 3);
+        Assert.False(State(_transporter).Box!.IsFull);
+        Assert.True(Run(lift, Carry(_transporter, cupboard)).Result.Succeeded);
+
+        Assert.Null(_kitchen.Box);
+        Assert.Equal(2.05, State(lift).Height);
+    }
+
+    // Not-Aus zwischen den Stockwerken: Die Dose hängt in der Kabine, und die Wiederholung fährt von dort weiter.
+    [Fact]
+    public void StoppedLift_KeepsTheBox_AndContinues()
+    {
+        var (lift, cupboard) = ApplyLiftKitchen(MotorDrive.Default);
+        Assert.True(Run(cupboard, StationCommand.New(StationAction.Fetch, 300, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: 1)).Result.Succeeded);
+        _kitchen.Receive(lift.Id, Carry(cupboard, _transporter));
+        while (State(lift).Box is null || State(lift).Height > 1.9)
+            _kitchen.Advance(TimeSpan.FromSeconds(0.2));
+        _kitchen.StopAll();
+        _kitchen.TakeResults();
+
+        Assert.InRange(State(lift).Box!.Y, 1.6, 1.9);
+        Assert.Equal(0, State(lift).Motor!.Speed);
+        Assert.True(Run(lift, Carry(cupboard, _transporter)).Result.Succeeded);
+        Assert.NotNull(State(_transporter).Box);
+    }
+
+    [Fact]
+    public void WeakLift_StandsStill_WithAHeavyBox()
+    {
+        var (lift, cupboard) = ApplyLiftKitchen(new MotorDrive(Torque: 0.4, MaxSpeed: 0.2));
+        Assert.True(Run(cupboard, StationCommand.New(StationAction.Fetch, 3000, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: 1)).Result.Succeeded);
+
+        Assert.False(Run(lift, Carry(cupboard, _transporter)).Result.Succeeded);
+        Assert.Contains("Aufzug steht", State(lift).Error);
+    }
+
+    [Fact]
+    public void HighCupboard_WithoutALift_RefusesToFetch()
+    {
+        var cupboard = _freezer with { Placement = _freezer.Placement with { Y = 2 } };
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, cupboard]));
+
+        Assert.Contains("kein Weg", Run(cupboard, StationCommand.New(StationAction.Fetch, 300, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: 1)).Result.Error);
+    }
 
     // Not-Aus oder Störung unterwegs: Die Wiederholung macht dort weiter und kippt nichts doppelt hinein.
     [Fact]
@@ -363,11 +424,11 @@ public class SimulatedKitchenTests
     [Fact]
     public void Belt_AcceleratesGently_AndBrakesInTime()
     {
-        var motor = new BeltMotor();
+        var motor = new Motor();
         var (position, speeds) = (0.0, new List<double>());
         while (position < 1 && speeds.Count < 1000)
         {
-            position += motor.Move(BeltDrive.Default, loadKg: 2, length: 3, distance: 1 - position, seconds: 0.05);
+            position += motor.Move(MotorDrive.Default, MotorLoad.OnBelt(2, length: 3), loadKg: 2, distance: 1 - position, seconds: 0.05);
             speeds.Add(motor.Speed);
         }
 
@@ -382,7 +443,7 @@ public class SimulatedKitchenTests
     [Fact]
     public void WeakMotor_StallsWithAFullPot_ButMovesAnEmptyOne()
     {
-        var weak = _transporter with { Drive = new BeltDrive(Torque: 0.4, MaxSpeed: 0.2) };
+        var weak = _transporter with { Drive = new MotorDrive(Torque: 0.4, MaxSpeed: 0.2) };
         _kitchen.Apply(new KitchenLayout(1, [_water, _pasta, _hob, weak, _freezer]));
         Do(_transporter, StationAction.TakePot);
         MovePotTo(_water);
@@ -402,12 +463,15 @@ public class SimulatedKitchenTests
     [InlineData(5, 6)]
     public void MaxLoad_IsExactlyWhereTheMotorStalls(double torque, double length)
     {
-        var drive = new BeltDrive(torque, MaxSpeed: 0.2);
-        var limit = drive.MaxLoad(length);
+        var drive = new MotorDrive(torque, MaxSpeed: 0.2);
+        foreach (var loadOf in new Func<double, MotorLoad>[] { kg => MotorLoad.OnBelt(kg, length), MotorLoad.InLift })
+        {
+            var limit = drive.MaxLoad(loadOf);
 
-        Assert.True(limit > 1);
-        Assert.False(BeltMotor.IsOverloaded(drive, limit - 0.01, length));
-        Assert.True(BeltMotor.IsOverloaded(drive, limit + 0.01, length));
+            Assert.True(limit > 1);
+            Assert.False(drive.IsOverloaded(loadOf(limit - 0.01)));
+            Assert.True(drive.IsOverloaded(loadOf(limit + 0.01)));
+        }
     }
 
     [Theory]
@@ -422,6 +486,18 @@ public class SimulatedKitchenTests
     }
 
     // ---- Hilfen ----
+
+    // Aufzug am rechten Ende des Bands, daneben hängt ein Schrank in 2 m Höhe.
+    private (LayoutStation Lift, LayoutStation Cupboard) ApplyLiftKitchen(MotorDrive drive)
+    {
+        var lift = Device("Aufzug", StationKind.Lift, x: 3.2) with { Placement = new Placement(3.2, 0, 0.3, 0, 0.4, 2.8, 0.4), Drive = drive };
+        var cupboard = Device("Schrank", StationKind.Cupboard, x: 3.8) with { Placement = new Placement(3.8, 2, 0.3, 0, 0.8, 0.6, 0.4) };
+        _kitchen.Apply(new KitchenLayout(1, [_water, _hob, _transporter, lift, cupboard]));
+        return (lift, cupboard);
+    }
+
+    private static StationCommand Carry(LayoutStation from, LayoutStation to) =>
+        StationCommand.New(StationAction.Carry, fromStationId: from.Id, targetStationId: to.Id);
 
     private static Pot BoilingPot()
     {

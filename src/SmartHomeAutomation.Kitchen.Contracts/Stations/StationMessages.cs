@@ -42,7 +42,8 @@ public enum StationAction
     TakePot,    // leeren Topf holen
     MovePot,    // Topf zu TargetStationId bringen
     Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen. Slot: welches Fach, IsFrozen: aus dem Gefrierfach
-    EmptyBox,   // Band: die Dose von FromStationId in den Topf bei TargetStationId kippen, dann leer zurückbringen
+    EmptyBox,   // Band: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank oder Aufzug) bringen
+    Carry,      // Aufzug: was bei FromStationId bereitsteht, zu TargetStationId bringen. Eins davon ist das Band
 
     // Wirkt sofort, ohne StationResult.
     Stop,       // sofort alles aus. Ein laufender Befehl endet mit Succeeded = false.
@@ -83,8 +84,9 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 
 // CommandId: woran die Station gerade arbeitet. Null = frei. Daran merkt die Steuerung, wenn ein Gerät neu gestartet ist
 // und seinen Befehl vergessen hat.
-// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotZ und Box (Band: wo Topf und Dose gerade sind),
+// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotY/PotZ und Box (wo Topf und Dose sind, meldet das Gerät, bei dem sie gerade sind),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
+// Height (Aufzug): Boden der Kabine über dem Fußboden.
 // Rail (Schränke): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(
@@ -101,19 +103,21 @@ public sealed record StationState(
     MotorState? Motor = null,
     IReadOnlyDictionary<Signal, double>? Signals = null,
     double? Rail = null,
-    double? FreezerRail = null);
+    double? FreezerRail = null,
+    double? PotY = null,
+    double? Height = null);
 
-public sealed record BoxState(double X, double Z, bool IsFull, bool IsTipping);
+public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool IsTipping);
 
-// Antrieb des Bands. Speed in m/s, Effort: wie viel Prozent seiner Kraft der Motor gerade braucht.
+// Antrieb von Band oder Aufzug. Speed in m/s, Effort: wie viel Prozent seiner Kraft der Motor gerade braucht.
 public sealed record MotorState(double Speed, double LoadKg, double Effort);
 
-// Aus Placement und Drive rechnen die Geräte ihre Wege und wie schnell es geht (BeltTrack, BeltDrive, Carousel).
+// Aus Placement und Drive rechnen die Geräte ihre Wege und wie schnell es geht (BeltTrack, BeltAccess, MotorDrive, Carousel).
 // ControllerId und Pins: an welcher Steuerung das Gerät hängt. Ein ESP32 sucht sich hier heraus, was an ihm angeschlossen ist.
 // Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
 public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);
 
 public sealed record LayoutStation(
     Guid Id, string Name, StationKind Kind, bool IsSimulated, Placement Placement,
-    MeasuringUnit? Unit, decimal? Capacity, BeltDrive? Drive = null,
+    MeasuringUnit? Unit, decimal? Capacity, MotorDrive? Drive = null,
     Guid? ControllerId = null, IReadOnlyDictionary<Signal, int>? Pins = null);

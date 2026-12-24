@@ -4,7 +4,7 @@ namespace SmartHomeAutomation.Simulator.Model;
 
 // Schrank, Kühlschrank, Gefrierschrank oder Kombi:
 //
-//   Fach zur Luke fahren → Menge in eine Dose füllen → Dose hinausschieben
+//   Fach zur Luke fahren → Menge in eine Dose füllen → Dose hinausschieben, aufs Band oder zum Aufzug
 //
 // Wie viel noch da ist und in welchem Fach, weiß die Steuerung (Station.Contents). Hier zählt, wie kalt es ist und wie
 // lange es dauert.
@@ -35,6 +35,9 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
     protected override bool CanDo(StationCommand command) =>
         command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null, Slot: > 0 };
 
+    protected override string? Missing(StationCommand command) =>
+        Kitchen.FindAccess(Layout) is { IsConnected: false } ? Mark("Von hier führt kein Weg zum Band.") : null;
+
     protected override void Start(StationCommand command) => (_filled, _pushed) = (0, TimeSpan.Zero);
 
     protected override void Work(StationCommand command, TimeSpan time)
@@ -54,8 +57,8 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
         _pushed += time;
         if (_pushed < PushingTime)
             return;
-        var position = Kitchen.Belt?.ClosestTo(Layout.Placement.X, Layout.Placement.Z) ?? (Layout.Placement.X, Layout.Placement.Z);
-        Kitchen.Box = new Box(Layout.Id, grams, (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature, position);
+        Kitchen.Box = new Box(grams, (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature);
+        Kitchen.HandOver(Kitchen.Box, Layout);
         Finish();
     }
 

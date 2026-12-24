@@ -18,12 +18,45 @@ internal sealed class SimulatedKitchen
     // Wo der Topf steht. null = unterwegs oder noch keiner geholt.
     public Guid? PotAt { get; set; }
 
-    // Die Dose, die gerade auf dem Band steht.
+    // Die Dose, die gerade unterwegs ist.
     public Box? Box { get; set; }
 
-    public BeltTrack? Belt => _layout.FirstOrDefault(s => s.Kind == StationKind.Transporter) is { } belt
-        ? BeltTrack.Of(belt.Placement)
-        : null;
+    private LayoutStation? Belt => _layout.FirstOrDefault(s => s.Kind == StationKind.Transporter);
+    public Placement? BeltPlacement => Belt?.Placement;
+
+    // Was gerade bei diesem Gerät steht. Hat das Band beides, dann die Dose: Der Topf bleibt an seiner Station.
+    public Cargo? CargoAt(Guid stationId) => Box?.HolderId == stationId ? Box : Pot.HolderId == stationId ? Pot : null;
+
+    public BeltAccess? FindAccess(LayoutStation station) => BeltPlacement is not { } belt ? null
+        : BeltAccess.Find(station.Kind, station.Placement, belt, _layout.Where(s => s.Kind == StationKind.Lift).Select(s => (s.Id, s.Placement)));
+
+    // Ein Schrank ist fertig: Steht er am Band, schiebt er es gleich darauf. Sonst wartet es an der Luke auf den Aufzug.
+    public void HandOver(Cargo cargo, LayoutStation from)
+    {
+        if (FindAccess(from) is { LiftId: { } liftId } && FindInLayout(liftId) is { } lift)
+            (cargo.HolderId, cargo.Position) = (from.Id, HandoverPoint(from, lift));
+        else if (Belt is { } belt)
+            (cargo.HolderId, cargo.Position) = (belt.Id, HandoverPoint(belt, from));
+        else
+            cargo.HolderId = from.Id;
+    }
+
+    // Wo station etwas an neighbour übergibt oder von dort bekommt. Nur mit einem Band im Bauplan.
+    public Point HandoverPoint(LayoutStation station, LayoutStation neighbour)
+    {
+        var (belt, place, target) = (BeltPlacement!, station.Placement, neighbour.Placement);
+        if (station.Kind == StationKind.Transporter)
+        {
+            var (x, z) = BeltTrack.Of(place).ClosestTo(target.X, target.Z);
+            return new Point(x, BeltAccess.SurfaceOf(place), z);
+        }
+
+        const double wall = 0.08;   // Luke: innen im Schrank, so nah am Nachbarn wie möglich
+        var (along, side) = Footprint.ToLocal(target.X, target.Z, place);
+        var (maxAlong, maxSide) = (Math.Max(0, place.Width / 2 - wall), Math.Max(0, place.Depth / 2 - wall));
+        var hatch = Footprint.ToRoom(Math.Clamp(along, -maxAlong, maxAlong), Math.Clamp(side, -maxSide, maxSide), place);
+        return new Point(hatch.X, BeltAccess.HatchHeight(place, belt), hatch.Z);
+    }
 
     // Fährt ein Mensch oder ein echtes Gerät den Topf, weiß der Simulator nicht, wo er ist, und glaubt der Steuerung.
     public bool KnowsPotPosition => _stations.Values.Any(s => s is VirtualTransporter);
@@ -106,6 +139,7 @@ internal sealed class SimulatedKitchen
         StationKind.Hob => new VirtualHob(layout, this),
         StationKind.Mixer => new VirtualMixer(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),
+        StationKind.Lift => new VirtualLift(layout, this),
         StationKind.Controller => new VirtualController(layout, this),
         StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer => new VirtualStorage(layout, this),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout.Kind, "Kein Gerät.")

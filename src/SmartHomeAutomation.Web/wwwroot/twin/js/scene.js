@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { createModel, createPot, createBox, createLabel } from './models.js';
-import { Links, closestOnBelt } from './links.js';
-import { KINDS, describeState, isStorage } from './kinds.js';
+import { Links, hatchOf } from './links.js';
+import { KINDS, describeState, handsOver } from './kinds.js';
 
 const SNAP = 0.05;          // Raster beim Verschieben, Meter
 const CLICK_TOLERANCE = 5;  // Pixel: darunter ist es ein Klick, darüber ein Ziehen
 
 // Bekommen nur ein Schild, wenn sie ausgewählt sind oder etwas nicht stimmt. Sonst sieht man vor Schildern die Küche nicht.
-const isQuiet = kind => ['Transporter', 'Controller'].includes(kind) || isStorage(kind);
+const isQuiet = kind => ['Transporter', 'Controller', 'Lift'].includes(kind) || handsOver(kind);
 
 export class KitchenScene {
     onSelect = () => {};
@@ -83,7 +83,7 @@ export class KitchenScene {
             // Neu bauen nur, wenn sich die Form ändert. Verschieben und Zustand gehen ohne.
             const { station } = entry;
             const { width, height, depth } = station.placement;
-            const exit = isStorage(station.kind) ? findExit(station, live.stations.map(s => s.station)) : undefined;
+            const exit = handsOver(station.kind) ? findExit(station, live.stations.map(s => s.station)) : undefined;
             const key = [station.kind, width, height, depth, station.unit, station.capacity, station.places, station.freezerPlaces, JSON.stringify(exit)].join('|');
             if (this.#items.get(station.id)?.key !== key) {
                 this.#remove(station.id);
@@ -189,7 +189,9 @@ export class KitchenScene {
 
         const moving = live.stations.find(s => s.state?.potX != null);
         if (moving) {
-            const { potX: x, potZ: z } = moving.state;
+            const { potX: x, potY: y, potZ: z } = moving.state;
+            if (moving.station.kind !== 'Transporter')
+                return new THREE.Vector3(x, y, z);   // im Aufzug oder im Schrank
             const distance = s => Math.hypot(s.placement.x - x, s.placement.z - z);
             const at = places.find(s => distance(s) < 0.02);
             return new THREE.Vector3(x, at ? surface(at) : beltSurface(moving.station), z);
@@ -203,12 +205,12 @@ export class KitchenScene {
     }
 
     #findBox(live) {
-        const belt = live.stations.find(s => s.state?.box);
-        if (!belt)
+        const holder = live.stations.find(s => s.state?.box);
+        if (!holder)
             return null;
-        const { x, z, isFull, isTipping } = belt.state.box;
+        const { x, y, z, isFull, isTipping } = holder.state.box;
         this.#box.setFull(isFull);
-        const position = new THREE.Vector3(x, beltSurface(belt.station), z);
+        const position = new THREE.Vector3(x, y, z);
         const pot = this.#potTarget;
         if (!isTipping || !pot)
             return { position, tilt: 0, turn: 0 };
@@ -333,15 +335,15 @@ export class KitchenScene {
     }
 }
 
-// Wo es aus einem Schrank zum Band hinausgeht, aus Sicht des Schranks.
-function findExit({ placement }, stations) {
-    const belt = stations.find(s => s.kind === 'Transporter')?.placement;
-    if (!belt)
+// Wo es aus einem Schrank hinausgeht, aus Sicht des Schranks.
+function findExit(station, stations) {
+    const { placement } = station;
+    const hatch = hatchOf(station, stations);
+    if (!hatch)
         return { x: 0, y: 0 };
-    const target = closestOnBelt(belt, placement);
     const angle = THREE.MathUtils.degToRad(placement.rotation);
-    const x = (target.x - placement.x) * Math.cos(angle) - (target.z - placement.z) * Math.sin(angle);
-    return { x: Number(x.toFixed(2)), y: belt.y + belt.height - placement.y };
+    const x = (hatch.x - placement.x) * Math.cos(angle) - (hatch.z - placement.z) * Math.sin(angle);
+    return { x: Number(x.toFixed(2)), y: Number((hatch.y - placement.y).toFixed(2)) };
 }
 
 const beltSurface = belt => belt.placement.y + belt.placement.height;

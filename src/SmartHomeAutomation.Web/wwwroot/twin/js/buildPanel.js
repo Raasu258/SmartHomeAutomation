@@ -158,17 +158,24 @@ export class BuildPanel {
         ];
     }
 
-    // isAtBelt null = braucht kein Band, oder es gibt keins
+    // access null = braucht kein Band, oder es gibt keins
     #createBeltInfo(station) {
-        if (station.isAtBelt === null)
+        const { access } = station;
+        if (!access)
             return null;
+        const text = {
+            Direct: () => t('✓ Mit dem Band verbunden'),
+            ViaLift: () => t`✓ Mit dem Band verbunden über '${this.#stations.get(access.liftId)?.name ?? ''}'`,
+            TooFar: () => t('Zu weit weg vom Band'),
+            NeedsLift: () => t('Nicht auf Höhe des Bands, braucht einen Aufzug daneben'),
+        }[access.kind];
         const dock = async () => {
             await this.#act(api.dock(station.id));
             this.select(station.id);
         };
-        return el('div', { className: `wide belt ${station.isAtBelt ? 'ok' : 'bad'}` },
-            el('span', {}, station.isAtBelt ? t('✓ Mit dem Band verbunden') : t('Zu weit weg vom Band')),
-            station.isAtBelt ? null : el('button', { className: 'small', textContent: t('Ans Band stellen'), onclick: dock }));
+        return el('div', { className: `wide belt ${access.isConnected ? 'ok' : 'bad'}` },
+            el('span', {}, text()),
+            access.isConnected ? null : el('button', { className: 'small', textContent: access.kind === 'NeedsLift' ? t('Neben den Aufzug') : t('Ans Band stellen'), onclick: dock }));
     }
 
     // Vorlagen mit typischen Werten. Drehmoment an der Rolle, bei Getriebemotoren also hinter dem Getriebe.
@@ -182,7 +189,7 @@ export class BuildPanel {
                 ...MOTORS.map((m, i) => el('option', { value: i, textContent: m.name, selected: m === known })))),
             number(t('Moment (Nm)'), torque, 0.1, value => change({ torque: value ?? 0 })),
             number(t('Tempo (m/s)'), maxSpeed, 0.05, value => change({ maxSpeed: value ?? 0 })),
-            el('p', { className: 'wide muted' }, t`Bewegt bis zu ${station.maxLoadKg.toLocaleString(culture, { maximumFractionDigits: 1 })} kg. Ein leerer Topf wiegt 1 kg.`),
+            el('p', { className: 'wide muted' }, station.kind === 'Lift' ? t`Hebt bis zu ${station.maxLoadKg.toLocaleString(culture, { maximumFractionDigits: 1 })} kg.` : t`Bewegt bis zu ${station.maxLoadKg.toLocaleString(culture, { maximumFractionDigits: 1 })} kg. Ein leerer Topf wiegt 1 kg.`),
         ];
     }
 

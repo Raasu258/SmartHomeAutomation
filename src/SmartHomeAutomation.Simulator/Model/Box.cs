@@ -1,11 +1,12 @@
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
+
 namespace SmartHomeAutomation.Simulator.Model;
 
 // Die Dose, in der eine Zutat vom Schrank zum Topf fährt.
-internal sealed class Box(Guid storageId, double grams, double temperature, (double X, double Z) position)
+internal sealed class Box(double grams, double temperature) : Cargo
 {
-    public Guid StorageId => storageId;
     public double Temperature => temperature;
-    public double Grams { get; set; } = grams;
-    public (double X, double Z) Position { get; set; } = position;
+    public double Grams { get; set; } = grams;   // Inhalt
     public bool IsTipping { get; set; }
+    public override double Kilograms => (Weight.Box + Grams) / 1000;
 }

@@ -58,10 +58,9 @@ internal static class KitchenPlanner
                 problems.Add(T($"'{station.Name}' reicht nicht: {state.Level:0.###} von {needed:0.###} da. Auffüllen."));
 
             problems.AddRange(FindMissingContents(station, work, products));
-            problems.AddRange(FindOutOfReach(station, work, stations));
         }
-        if (FindTooHeavy(plan, stations, products) is { } tooHeavy)
-            problems.Add(tooHeavy);
+        problems.AddRange(FindUnconnected(plan, stations));
+        problems.AddRange(FindTooHeavy(plan, stations, products));
         return problems;
     }
 
@@ -76,25 +75,26 @@ internal static class KitchenPlanner
         where there < needed
         select T($"In '{storage.Name}' fehlt {RecipeMappings.NameOf(fetched.Key, products)}: {there:0.###} von {needed:0.###} da.");
 
-    private static IEnumerable<string> FindOutOfReach(Station belt, IEnumerable<UseStation> work, IReadOnlyList<Station> stations)
+    // Zu weit weg vom Band, oder zu hoch und kein Aufzug daneben.
+    private static IEnumerable<string> FindUnconnected(IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations)
     {
-        if (belt.Kind != StationKind.Transporter)
-            return [];
-        var targets = work.SelectMany(s => new[] { s.Command.TargetStationId, s.Command.FromStationId }).ToHashSet();
-        var track = BeltTrack.Of(belt.Placement);
-        return stations
-            .Where(s => targets.Contains(s.Id) && !track.Reaches(s.Placement.X, s.Placement.Z))
-            .Select(s => T($"'{belt.Name}' kommt nicht bis '{s.Name}'. Höchstens {BeltTrack.Reach} m neben das Band stellen."));
+        var used = plan.OfType<UseStation>().SelectMany(s => new[] { s.StationId, s.Command.TargetStationId }).ToHashSet();
+        var belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter);
+        foreach (var station in stations.Where(s => used.Contains(s.Id)))
+        {
+            if (stations.FindAccess(station)?.Kind == BeltAccessKind.TooFar)
+                yield return T($"'{belt!.Name}' kommt nicht bis '{station.Name}'. Höchstens {BeltTrack.Reach} m neben das Band stellen.");
+            else if (stations.FindAccess(station)?.Kind == BeltAccessKind.NeedsLift)
+                yield return T($"'{station.Name}' ist nicht auf Höhe von '{belt!.Name}'. Einen Aufzug ans Band stellen, direkt neben '{station.Name}'.");
+        }
     }
 
     // Rechnet mit, wie der Topf immer schwerer wird. Was ein Mensch von Hand zugibt, ist nicht dabei.
-    private static string? FindTooHeavy(
+    private static IEnumerable<string> FindTooHeavy(
         IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products)
     {
-        if (stations.FirstOrDefault(s => s.Kind == StationKind.Transporter) is not { Drive: { } drive } belt)
-            return null;
-
-        var (pot, box, heaviest) = (Weight.Pot, 0.0, 0.0);
+        var heaviest = new Dictionary<Guid, double>();   // Station mit Motor → Gramm
+        var (pot, box) = (Weight.Pot, Weight.Box);
         foreach (var (stationId, command) in plan.OfType<UseStation>().Select(s => (s.StationId, s.Command)))
         {
             switch (command.Action)
@@ -106,21 +106,28 @@ internal static class KitchenPlanner
                     pot += GramsOf(command, stations.First(s => s.Id == stationId).ProductId);
                     break;
                 case StationAction.Fetch:
-                    box = GramsOf(command, command.ProductId);
-                    heaviest = Math.Max(heaviest, Weight.Box + box);
+                    box = Weight.Box + GramsOf(command, command.ProductId);
+                    break;
+                case StationAction.Carry:
+                    Lifts(stationId, box);
                     break;
                 case StationAction.EmptyBox:
-                    pot += box;
+                    Lifts(stationId, box);
+                    pot += box - Weight.Box;
+                    box = Weight.Box;
                     break;
                 case StationAction.MovePot:
-                    heaviest = Math.Max(heaviest, pot);
+                    Lifts(stationId, pot);
                     break;
             }
         }
 
-        var limit = drive.MaxLoad(belt.Placement.Width);
-        return heaviest / 1000 <= limit ? null
-            : T($"Der Motor von '{belt.Name}' ist zu schwach: Er bewegt höchstens {limit:0.0} kg, hier werden es {heaviest / 1000:0.0} kg.");
+        return
+            from station in stations
+            where heaviest.ContainsKey(station.Id) && heaviest[station.Id] / 1000 > station.MaxLoadKg
+            select T($"Der Motor von '{station.Name}' ist zu schwach: Er bewegt höchstens {station.MaxLoadKg:0.0} kg, hier werden es {heaviest[station.Id] / 1000:0.0} kg.");
+
+        void Lifts(Guid id, double grams) => heaviest[id] = Math.Max(heaviest.GetValueOrDefault(id), grams);
 
         double GramsOf(StationCommand command, Guid? productId) =>
             (double)command.Amount!.Value * Weight.GramsPer(products.GetValueOrDefault(productId!.Value)?.DefaultUnit);
@@ -277,10 +284,23 @@ internal static class KitchenPlanner
             Use(storage, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
                 StationCommand.New(StationAction.Fetch, amount: amount, productId: product.Id, unit: product.DefaultUnit,
                     isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)));
+
+            // Hängt der Schrank höher als das Band, fährt die Dose mit dem Aufzug, voll hinunter und leer wieder hinauf.
+            var lift = FindLift(storage);
+            if (lift is not null)
+                Carry(lift, () => T($"Dose mit {product.Name}: '{lift.Name}' bringt sie zum Band"), from: storage, to: _transporter);
             Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
-                StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: storage.Id));
+                StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: (lift ?? storage).Id));
+            if (lift is not null)
+                Carry(lift, () => T($"Leere Dose zurück in '{storage.Name}'"), from: _transporter, to: storage);
             return true;
         }
+
+        private Station? FindLift(Station storage) =>
+            stations.FindAccess(storage)?.LiftId is { } id ? stations.First(s => s.Id == id) : null;
+
+        private void Carry(Station lift, Func<string> text, Station from, Station to) =>
+            Use(lift, text, StationCommand.New(StationAction.Carry, fromStationId: from.Id, targetStationId: to.Id));
 
         private void UseOrAsk(StationKind kind, Func<string> text, StationCommand command)
         {

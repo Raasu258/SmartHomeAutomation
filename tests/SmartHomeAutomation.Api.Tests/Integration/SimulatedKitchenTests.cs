@@ -125,12 +125,13 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
 
         var stations = (await GetLiveAsync()).Stations.Select(s => s.Station).ToList();
         Assert.DoesNotContain(stations, s => s.Id == hob.Id);
-        Assert.All(stations, s => Assert.NotEqual(false, s.IsAtBelt));
+        Assert.All(stations, s => Assert.True(s.Access?.IsConnected ?? true, s.Name));
 
         var shelf = new StationRequest("Regal", StationKind.Cupboard, new Placement(5, 1.7, 5, 0, 0.6, 0.6, 0.35));
         var far = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, shelf));
-        Assert.False(far.IsAtBelt);
-        Assert.True((await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, $"{Stations}/{far.Id}/dock", null))).IsAtBelt);
+        Assert.Equal(BeltAccessKind.NeedsLift, far.Access!.Kind);
+        var docked = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, $"{Stations}/{far.Id}/dock", null));
+        Assert.Equal(BeltAccessKind.ViaLift, docked.Access!.Kind);
         await AssertStatusAsync(await _http.PostAsync($"{Stations}/{Guid.NewGuid()}/dock", null), HttpStatusCode.NotFound);
     }
 
@@ -252,7 +253,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
     {
         var job = await PrepareDefaultKitchenAsync(r => r.Name == "Couscous mit Erbsen");
         var stations = (await GetLiveAsync()).Stations;
-        var controller = stations.Single(s => s.Station.Name == "ESP32 Band").Station;
+        var controller = stations.Single(s => s.Station.Name == "ESP32 Band & Aufzug").Station;
         var belt = stations.Single(s => s.Station.Kind == StationKind.Transporter);
         Assert.Equal(controller.Id, belt.Station.ControllerId);
         Assert.Equal(belt.Station.Wires.Select(w => w.Signal).Order(), belt.State!.Signals!.Keys.Order());
@@ -261,7 +262,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.Single(s => s.Station.Id == belt.Station.Id).State is null);
 
         var problems = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.Problems;
-        Assert.Contains("'Band' meldet sich nicht. Läuft die Steuerung 'ESP32 Band'?", problems);
+        Assert.Contains("'Band' meldet sich nicht. Läuft die Steuerung 'ESP32 Band & Aufzug'?", problems);
 
         await SendAsync(HttpMethod.Post, $"{Stations}/{controller.Id}/reset", null);
         await WaitUntilAsync(async () =>

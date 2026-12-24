@@ -16,7 +16,7 @@ internal sealed class StationConfiguration : IEntityTypeConfiguration<Station>
 
         // Kein eigenes Ding mit Id, nur ein Wert aus sieben Zahlen: Spalten Placement_X, Placement_Y … in derselben Tabelle.
         builder.ComplexProperty(s => s.Placement);
-        builder.ComplexProperty(s => s.Drive);   // ebenso, beide Spalten leer = kein Band
+        builder.ComplexProperty(s => s.Drive);   // ebenso, beide Spalten leer = kein Motor
 
         builder.HasMany(s => s.Contents).WithOne().HasForeignKey(i => i.StationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(s => s.Wires).WithOne().HasForeignKey(w => w.StationId).OnDelete(DeleteBehavior.Cascade);

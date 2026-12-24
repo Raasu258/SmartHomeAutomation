@@ -1,8 +1,8 @@
-// Verbindungen zwischen den Stationen: Wasserleitung, Rutschen vom Schrank aufs Band und Kabel zu den Steuerungen.
+// Verbindungen zwischen den Stationen: Wasserleitung, kleine Bänder von der Luke zum Band oder Aufzug und Kabel zu den Steuerungen.
 // Ihr Weg steht nicht im Bauplan, sondern ergibt sich daraus, wo die Stationen stehen.
 import * as THREE from 'three';
 import { material, box, STEEL } from './shapes.js';
-import { isStorage } from './kinds.js';
+import { handsOver } from './kinds.js';
 
 export class Links {
     #scene; #key = ''; #links = [];   // { id, group, update? }
@@ -13,7 +13,7 @@ export class Links {
 
     show(live) {
         // Neu bauen nur, wenn etwas verschoben, dazugekommen oder weg ist.
-        const key = JSON.stringify(live.stations.map(({ station: s }) => [s.id, s.placement, s.isAtBelt, s.controllerId]));
+        const key = JSON.stringify(live.stations.map(({ station: s }) => [s.id, s.placement, s.access, s.controllerId]));
         if (key !== this.#key) {
             this.#key = key;
             this.#clear();
@@ -25,7 +25,6 @@ export class Links {
 
     #build(stations) {
         const sinks = stations.filter(s => s.kind === 'Sink').map(s => s.placement);
-        const belt = stations.find(s => s.kind === 'Transporter')?.placement;
         const controllers = stations.filter(s => s.kind === 'Controller');
         stations.filter(s => s.controllerId).forEach((device, lane) => {
             const index = controllers.findIndex(c => c.id === device.controllerId);
@@ -34,8 +33,8 @@ export class Links {
         for (const station of stations) {
             if (station.kind === 'Water' && sinks.length > 0)
                 this.#add(station.id, createPipe(routeFromSink(station.placement, sinks)));
-            if (isStorage(station.kind) && station.isAtBelt)
-                this.#add(station.id, createChute(...routeToBelt(station.placement, belt)));
+            if (handsOver(station.kind) && station.access?.isConnected)
+                this.#add(station.id, createFeeder(hatchOf(station, stations), exitOf(station, stations)));
         }
     }
 
@@ -114,33 +113,47 @@ function backOf(place) {
     return { x: place.x - Math.sin(angle) * back, z: place.z - Math.cos(angle) * back };
 }
 
-// ---- Rutsche: Hier kommt die Dose aus dem Schrank aufs Band ----
+// ---- Kleines Band: bringt eine Dose von der Luke eines Schranks aufs große Band oder in den Aufzug ----
 
-function createChute(from, to) {
+function createFeeder(from, to) {
     const group = new THREE.Group();
-    const acrylic = material(0x90caf9, { transparent: true, opacity: 0.35, depthWrite: false });
     const length = from.distanceTo(to);
     const width = 0.15;
-    group.add(box(width, 0.006, length, acrylic));
+    group.add(box(width, 0.012, length, material(0x2f3438), 0, -0.014));
     for (const side of [-1, 1])
-        group.add(box(0.006, 0.04, length, acrylic, side * width / 2));
+        group.add(box(0.008, 0.03, length, material(0x7d878f, STEEL), side * width / 2, -0.018));
     group.position.copy(from).lerp(to, 0.5);
     group.lookAt(to);
     return { group };
 }
 
-function routeToBelt(storage, belt) {
-    const end = closestOnBelt(belt, storage);
-    const [dx, dz] = [end.x - storage.x, end.z - storage.z];
-    const distance = Math.hypot(dx, dz) || 1;
-    // Bis dorthin reicht der Schrank selbst (als Kreis gerechnet, das genügt fürs Bild).
-    const inside = Math.min(distance * 0.9, Math.min(storage.width, storage.depth) / 2);
-    const top = belt.y + belt.height;
-    const y = Math.min(Math.max(top + 0.25, storage.y + 0.02), storage.y + storage.height - 0.05);
-    return [
-        new THREE.Vector3(storage.x + dx / distance * inside, y, storage.z + dz / distance * inside),
-        new THREE.Vector3(end.x, top + 0.01, end.z),
-    ];
+// Wohin ein Schrank etwas hinausschiebt: in den Aufzug oder aufs Band. null = ohne Band
+function exitOf({ placement, access }, stations) {
+    const belt = stations.find(s => s.kind === 'Transporter')?.placement;
+    if (!belt)
+        return null;
+    const surface = belt.y + belt.height;
+    const lift = stations.find(s => s.id === access?.liftId)?.placement;
+    const { x, z } = lift ?? closestOnBelt(belt, placement);
+    // Dieselbe Rechnung wie BeltAccess.HatchHeight auf dem Server.
+    const lowest = placement.y + 0.05;
+    const y = Math.min(Math.max(surface, lowest), Math.max(lowest, placement.y + placement.height - 0.25));
+    return new THREE.Vector3(x, y, z);
+}
+
+// Die Luke: der Punkt im Schrank, der dem Ausgang am nächsten ist. Wie SimulatedKitchen.HandoverPoint.
+export function hatchOf(station, stations) {
+    const exit = exitOf(station, stations);
+    if (!exit)
+        return null;
+    const { x, z, width, depth, rotation } = station.placement;
+    const angle = THREE.MathUtils.degToRad(rotation);
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    const [dx, dz] = [exit.x - x, exit.z - z];
+    const [maxAlong, maxSide] = [Math.max(0, width / 2 - 0.08), Math.max(0, depth / 2 - 0.08)];
+    const along = THREE.MathUtils.clamp(dx * cos - dz * sin, -maxAlong, maxAlong);
+    const side = THREE.MathUtils.clamp(dx * sin + dz * cos, -maxSide, maxSide);
+    return new THREE.Vector3(x + along * cos + side * sin, exit.y, z - along * sin + side * cos);
 }
 
 // ---- Kabel von der Steuerung zum Gerät ----
@@ -176,7 +189,7 @@ function routeToDevice(controller, device, lane) {
 }
 
 // Dieselbe Rechnung wie BeltTrack.ClosestTo auf dem Server.
-export function closestOnBelt(belt, { x, z }) {
+function closestOnBelt(belt, { x, z }) {
     const angle = THREE.MathUtils.degToRad(belt.rotation);
     const [ax, az] = [Math.cos(angle), -Math.sin(angle)];
     const along = THREE.MathUtils.clamp((x - belt.x) * ax + (z - belt.z) * az, -belt.width / 2, belt.width / 2);

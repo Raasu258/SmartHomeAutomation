@@ -187,6 +187,37 @@ const SHAPES = {
         };
     },
 
+    // Offener Schacht: vier Pfosten, Kabine an zwei Schienen, oben der Motor.
+    Lift(group, w, h, d) {
+        const steel = material(0x7d878f, STEEL);
+        for (const x of [-1, 1])
+            for (const z of [-1, 1])
+                group.add(box(0.02, h, 0.02, steel, x * (w / 2 - 0.01), 0, z * (d / 2 - 0.01)));
+        for (const y of [0, h - 0.02])
+            group.add(box(w, 0.02, d, steel, 0, y));
+        for (const x of [-1, 1])
+            group.add(box(0.012, h, 0.012, material(0xb0b8be, STEEL), x * w * 0.3, 0, -d / 2 + 0.02));   // Führung hinten
+        const motor = cylinder(0.04, 0.04, 0.09, material(0x263238), 0, h - 0.13, -d * 0.3);
+        group.add(motor);
+        group.add(box(w - 0.01, h - 0.04, 0.004, material(0x90caf9, { transparent: true, opacity: 0.1, depthWrite: false }), 0, 0.02, d / 2));
+
+        const cabin = new THREE.Group();
+        const orange = material(0xff8f00);
+        cabin.add(box(w - 0.06, 0.012, d - 0.08, orange, 0, -0.014));
+        cabin.add(box(w - 0.06, 0.25, 0.012, orange, 0, 0, -d / 2 + 0.05));
+        const rope = box(0.006, 1, 0.006, material(0x111111));   // Höhe 1, wird unten skaliert
+        group.add(cabin, rope);
+
+        let height = null;
+        return ({ station, state }, seconds) => {
+            const target = (state?.height ?? station.placement.y + 0.95) - station.placement.y;
+            height = height === null ? target : height + (target - height) * Math.min(1, seconds * 4);
+            cabin.position.y = height;
+            rope.scale.y = Math.max(0.01, h - 0.1 - height - 0.25);
+            rope.position.set(0, height + 0.25 + rope.scale.y / 2, -d / 2 + 0.05);
+        };
+    },
+
     // Platine im offenen Gehäuse. Blau blinkend = läuft, rot = abgestürzt, dunkel = meldet sich nicht.
     Controller(group, w, h, d) {
         const led = material(0x37474f, { emissive: 0x000000 });

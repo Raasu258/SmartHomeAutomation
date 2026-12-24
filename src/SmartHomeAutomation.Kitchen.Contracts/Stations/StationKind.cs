@@ -9,6 +9,8 @@ public enum StationKind
     Mixer,         // rührt
     Transporter,   // Band: bringt den Topf zu den Stationen und Dosen mit Zutaten zum Topf
 
+    Lift,          // Aufzug: überbrückt die Höhe zwischen Band und Schränken, die darüber oder darunter sind
+
     // Lager mit Ausgabe: füllen eine Menge in eine Dose und stellen sie aufs Band (IsStorage)
     Cupboard,      // Trockenes, Raumtemperatur
     Fridge,
@@ -27,7 +29,7 @@ public static class StationKinds
 {
     // Hat eine Steuerung, bekommt Befehle und meldet ihren Zustand.
     public static bool IsDevice(this StationKind kind) =>
-        kind.Doses() || kind.IsStorage() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter or StationKind.Controller;
+        kind.Doses() || kind.IsStorage() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter or StationKind.Lift or StationKind.Controller;
 
     // Gibt genau ein bestimmtes Produkt in den Topf.
     public static bool Doses(this StationKind kind) => kind is StationKind.Doser or StationKind.Water;
@@ -35,6 +37,12 @@ public static class StationKinds
     // Enthält verschiedene Produkte (Station.Contents).
     public static bool IsStorage(this StationKind kind) => 
         kind is StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer;
+
+    // Stellt etwas aufs Band und muss dafür auf seiner Höhe sein oder einen Aufzug neben sich haben (BeltAccess).
+    public static bool HandsOver(this StationKind kind) => kind.IsStorage();
+
+    // Bewegt den Topf oder Dosen. Sein Motor lässt sich einstellen (MotorDrive).
+    public static bool HasDrive(this StationKind kind) => kind is StationKind.Transporter or StationKind.Lift;
 
     // Hierhin muss das Band kommen, mit dem Topf oder um eine Dose zu holen.
     public static bool NeedsBelt(this StationKind kind) =>

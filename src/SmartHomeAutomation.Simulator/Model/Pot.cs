@@ -1,8 +1,10 @@
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
+
 namespace SmartHomeAutomation.Simulator.Model;
 
 // Der Topf und sein Inhalt. Vereinfacht: Alles darin verhält sich beim Erwärmen wie Wasser. Bei Suppe, Nudeln und Reis
 // stimmt das ungefähr, weil das meiste darin wirklich Wasser ist.
-internal sealed class Pot
+internal sealed class Pot : Cargo
 {
     public const double RoomTemperature = 20;
     private const double BoilingPoint = 100;
@@ -17,6 +19,7 @@ internal sealed class Pot
     private double _heat = RoomTemperature;
 
     public double Grams { get; private set; }
+    public override double Kilograms => (Weight.Pot + Grams) / 1000;
     public double Temperature => Math.Max(0, _heat);   // Eis im Wasser hält es bei 0 °C
 
     // Kaltes in Heißes: Die Temperatur mischt sich nach Wärmemenge. Deshalb hört Nudelwasser kurz auf zu kochen.

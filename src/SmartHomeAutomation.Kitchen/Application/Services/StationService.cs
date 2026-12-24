@@ -86,8 +86,21 @@ internal sealed class StationService(
         if (stations.FirstOrDefault(s => s.Kind == StationKind.Transporter) is not { } belt)
             throw new ConflictException(T("In der Küche gibt es noch kein Band."));
 
-        var place = BeltDock.Find(station.Placement, belt.Placement, stations.Where(s => s != station))
-                    ?? throw new ConflictException(T($"Am Band ist kein Platz mehr frei für '{station.Name}'."));
+        var others = stations.Where(s => s != station).ToList();
+        Placement? place;
+        if (!station.Kind.HandsOver() || BeltAccess.IsLevel(station.Placement, belt.Placement))
+        {
+            place = BeltDock.Find(station.Placement, belt.Placement, others);
+        }
+        else
+        {
+            var lifts = others.Where(s => s.Kind == StationKind.Lift && stations.FindAccess(s)!.IsConnected).ToList();
+            if (lifts.Count == 0)
+                throw new ConflictException(T($"'{station.Name}' ist nicht auf Höhe des Bands. Erst einen Aufzug ans Band stellen."));
+            place = lifts.Select(l => BeltDock.FindBeside(station.Placement, l.Placement, others)).FirstOrDefault(p => p is not null);
+        }
+        if (place is null)
+            throw new ConflictException(T($"Am Band ist kein Platz mehr frei für '{station.Name}'."));
         station.MoveTo(place);
         await db.SaveChangesAsync(ct);
         return await ToDtoAsync(station.Id, ct);
@@ -169,9 +182,8 @@ internal sealed class StationService(
     {
         var stations = await db.Stations.AsNoTracking().WithParts().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
         var products = await catalog.GetByIdsAsync(stations.SelectMany(ProductsIn), ct);
-        var belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter) is { } transporter ? BeltTrack.Of(transporter.Placement) : null;
         var usedPins = stations.SelectMany(s => s.Wires).ToLookup(w => w.ControllerId, w => w.Pin);
-        return stations.Select(s => ToDto(s, products, belt, usedPins)).ToList();
+        return stations.Select(s => ToDto(s, products, stations.FindAccess(s), usedPins)).ToList();
     }
 
     // Alle laden, weil im Dto auch steht, wie die Station zu den anderen steht. Es sind nur ein paar Dutzend.
@@ -180,7 +192,7 @@ internal sealed class StationService(
     private static IEnumerable<Guid> ProductsIn(Station station) =>
         station.Contents.Select(i => i.ProductId).Concat(station.ProductId is { } id ? [id] : []);
 
-    private static StationDto ToDto(Station station, IReadOnlyDictionary<Guid, ProductDto> products, BeltTrack? belt,
+    private static StationDto ToDto(Station station, IReadOnlyDictionary<Guid, ProductDto> products, BeltAccess? access,
         ILookup<Guid, int> usedPins)
     {
         var product = station.ProductId is { } id ? products.GetValueOrDefault(id) : null;
@@ -197,8 +209,7 @@ internal sealed class StationService(
             .ToList();
         return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
             station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents,
-            station.Kind.NeedsBelt() ? belt?.Reaches(station.Placement.X, station.Placement.Z) : null,
-            station.Drive, station.Drive?.MaxLoad(station.Placement.Width), station.ControllerId, wires,
+            access, station.Drive, station.MaxLoadKg, station.ControllerId, wires,
             station.CountPlaces(isFrozen: false), station.Kind == StationKind.FridgeFreezer ? station.CountPlaces(isFrozen: true) : null);
     }
 }

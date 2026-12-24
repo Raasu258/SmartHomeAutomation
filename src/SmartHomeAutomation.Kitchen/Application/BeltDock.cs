@@ -3,30 +3,18 @@ using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Application;
 
-// Sucht für eine Station den nächsten freien Platz am Band: daneben oder an einem Ende. Dort dreht sie sich mit der
-// Vorderseite zum Band.
-//
-// Gerechnet wird aus Sicht des Bands: "Along" ist die Strecke entlang, "Side" der Abstand quer dazu. So ist egal, wie
-// das Band im Raum steht.
+// Sucht für eine Station den nächsten freien Platz, an dem sie mit dem Band verbunden ist. Gerechnet wird aus Sicht des
+// Bands oder des Aufzugs (siehe Footprint), so ist egal, wie sie im Raum stehen.
 internal static class BeltDock
 {
     private const double Gap = 0.01;
     private const double Step = 0.05;
     private const double MaxSideAtEnd = 0.4;   // an den Enden darf eine Station so weit versetzt stehen bleiben
 
-    private readonly record struct Footprint(double Along, double Side, double Length, double Depth, double Bottom, double Top)
-    {
-        public bool Overlaps(Footprint other) =>
-            Math.Abs(Along - other.Along) < (Length + other.Length) / 2 - Gap / 2
-            && Math.Abs(Side - other.Side) < (Depth + other.Depth) / 2 - Gap / 2
-            && Bottom < other.Top - Gap / 2 && other.Bottom < Top - Gap / 2;
-    }
-
-    // null = kein Platz mehr frei
+    // Neben dem Band oder an einem Ende, Vorderseite zum Band. null = kein Platz mehr frei
     public static Placement? Find(Placement station, Placement belt, IEnumerable<Station> others)
     {
-        var obstacles = others.Where(o => o.Kind is not (StationKind.Wall or StationKind.Transporter)).Select(o => ToFootprint(o.Placement, belt)).ToList();
-        var (along, side) = ToBelt(station, belt);
+        var (along, side) = Footprint.ToLocal(station.X, station.Z, belt);
         var direction = side > 0 ? 1 : -1;
         var beside = direction * ((belt.Depth + station.Depth) / 2 + Gap);
         var end = (belt.Width + station.Width) / 2 + Gap;
@@ -39,42 +27,37 @@ internal static class BeltDock
             places.Add((x, beside));
 
         var track = BeltTrack.Of(belt);
-        return places
-            .OrderBy(p => Math.Pow(p.Along - along, 2) + Math.Pow(p.Side - side, 2))
-            .Where(p => !obstacles.Any(new Footprint(p.Along, p.Side, station.Width, station.Depth, station.Y, station.Y + station.Height).Overlaps))
-            .Select(p => ToRoom(p.Along, p.Side, station, belt, turned: direction > 0))
+        return FreePlaces(places, station, belt, others.Where(o => o.Kind != StationKind.Transporter), turn: direction > 0 ? 180 : 0)
             .FirstOrDefault(p => track.Reaches(p.X, p.Z));
     }
 
-    private static Footprint ToFootprint(Placement other, Placement belt)
+    // Links oder rechts neben den Aufzug, in der Höhe, in der die Station jetzt ist.
+    public static Placement? FindBeside(Placement station, Placement lift, IEnumerable<Station> others)
     {
-        var (along, side) = ToBelt(other, belt);
-        // Schräg gestellt: großzügig rechnen, lieber etwas Luft als ineinander.
-        var turn = ((other.Rotation - belt.Rotation) % 180 + 180) % 180;
-        var (length, depth) = turn switch
-        {
-            0 => (other.Width, other.Depth),
-            90 => (other.Depth, other.Width),
-            _ => (Math.Max(other.Width, other.Depth), Math.Max(other.Width, other.Depth))
-        };
-        return new Footprint(along, side, length, depth, other.Y, other.Y + other.Height);
+        if (!Footprint.Of(station, lift).OverlapsInHeight(Footprint.Of(lift, lift)))
+            return null;   // so weit reicht der Schacht nicht
+        var (_, side) = Footprint.ToLocal(station.X, station.Z, lift);
+        var beside = (lift.Width + station.Width) / 2 + Gap;
+        var backToBack = (station.Depth - lift.Depth) / 2;   // beide mit dem Rücken an derselben Wand
+        var maxShift = (lift.Depth + station.Depth) / 2 - Step;
+        double[] sides = [Math.Clamp(side, -maxShift, maxShift), backToBack, 0];
+
+        return FreePlaces(sides.SelectMany(s => new[] { (-beside, s), (beside, s) }), station, lift, others, turn: 0).FirstOrDefault();
     }
 
-    private static (double Along, double Side) ToBelt(Placement place, Placement belt)
+    // Die nächsten zuerst.
+    private static IEnumerable<Placement> FreePlaces(
+        IEnumerable<(double Along, double Side)> places, Placement station, Placement reference, IEnumerable<Station> others, int turn)
     {
-        var (sin, cos) = Math.SinCos(belt.Rotation * Math.PI / 180);
-        var (dx, dz) = (place.X - belt.X, place.Z - belt.Z);
-        return (dx * cos - dz * sin, dx * sin + dz * cos);
-    }
-
-    private static Placement ToRoom(double along, double side, Placement station, Placement belt, bool turned)
-    {
-        var (sin, cos) = Math.SinCos(belt.Rotation * Math.PI / 180);
-        return station with
-        {
-            X = Math.Round(belt.X + along * cos + side * sin, 3),
-            Z = Math.Round(belt.Z - along * sin + side * cos, 3),
-            Rotation = (belt.Rotation + (turned ? 180 : 0)) % 360
-        };
+        var (along, side) = Footprint.ToLocal(station.X, station.Z, reference);
+        var obstacles = others.Where(o => o.Kind != StationKind.Wall).Select(o => Footprint.Of(o.Placement, reference)).ToList();
+        return places
+            .OrderBy(p => Math.Pow(p.Along - along, 2) + Math.Pow(p.Side - side, 2))
+            .Where(p => !obstacles.Any(new Footprint(p.Along, p.Side, station.Width, station.Depth, station.Y, station.Y + station.Height).Overlaps))
+            .Select(p => (Place: Footprint.ToRoom(p.Along, p.Side, reference), Turn: turn))
+            .Select(p => station with
+            {
+                X = Math.Round(p.Place.X, 3), Z = Math.Round(p.Place.Z, 3), Rotation = (reference.Rotation + p.Turn) % 360
+            });
     }
 }

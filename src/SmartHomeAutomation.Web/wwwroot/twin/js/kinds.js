@@ -10,6 +10,7 @@ export const KINDS = {
     Hob:         { label: t('Herd'),          device: true,  y: COUNTER, size: [0.32, 0.06, 0.4] },
     Mixer:       { label: t('Rührer'),        device: true,  y: COUNTER, size: [0.32, 0.6, 0.4] },
     Transporter: { label: t('Band'),          device: true,  y: COUNTER, size: [2, 0.05, 0.2] },
+    Lift:        { label: t('Aufzug'),        device: true,  y: 0,       size: [0.32, 2.35, 0.5] },
     Cupboard:    { label: t('Schrank'),       device: true,  y: 1.7,     size: [0.6, 0.65, 0.35] },
     Fridge:      { label: t('Kühlschrank'),   device: true,  y: 0,       size: [0.6, 1.9, 0.65] },
     Freezer:     { label: t('Gefrierschrank'), device: true, y: 0,       size: [0.6, COUNTER, 0.65] },
@@ -22,6 +23,9 @@ export const KINDS = {
 };
 
 const metric = new Intl.NumberFormat(culture, { maximumFractionDigits: 2 });
+
+// Stellt etwas aufs Band, direkt oder über einen Aufzug.
+export const handsOver = kind => isStorage(kind);
 
 export const isStorage = kind => ['Cupboard', 'Fridge', 'Freezer', 'FridgeFreezer'].includes(kind);
 

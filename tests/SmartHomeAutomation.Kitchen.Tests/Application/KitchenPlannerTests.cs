@@ -206,6 +206,36 @@ public class KitchenPlannerTests
         Assert.Equal("100 g Käse aus 'Kühlschrank' holen", commands[0].Text);
     }
 
+    // Voll hinunter, leer wieder hinauf.
+    [Fact]
+    public void HighCupboard_SendsItsBoxThroughTheLift()
+    {
+        var rice = AddIngredient("Reis", 200, MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Heat(80, 60), Dose(rice, 200)]);
+        var belt = Add("Band", StationKind.Transporter, placement: new Placement(0, 0.9, 0, 0, 2, 0.05, 0.2));
+        var hob = Add("Herd", StationKind.Hob);
+        var cupboard = Add("Schrank", StationKind.Cupboard, placement: new Placement(-0.6, 1.7, 0, 0, 0.8, 0.6, 0.35));
+        cupboard.Store(rice.ProductId, 1000);
+
+        Assert.Contains(KitchenPlanner.FindProblems(Plan(), _stations, _products, _ => new StationState()), p => p.Contains("Einen Aufzug ans Band stellen"));
+
+        var lift = Add("Aufzug", StationKind.Lift, placement: new Placement(-1.17, 0, 0, 0, 0.32, 2.3, 0.4));
+        var plan = Plan();
+
+        Assert.Equal(
+            [
+                (cupboard.Id, StationAction.Fetch, null, null),
+                (lift.Id, StationAction.Carry, cupboard.Id, belt.Id),
+                (belt.Id, StationAction.EmptyBox, lift.Id, hob.Id),
+                (lift.Id, StationAction.Carry, belt.Id, cupboard.Id),
+            ],
+            plan.OfType<UseStation>().TakeLast(4).Select(s => (s.StationId, s.Command.Action, s.Command.FromStationId, s.Command.TargetStationId)));
+        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState()));
+
+        lift.Change(lift.Name, lift.Placement, true, null, null, new MotorDrive(0.1, 0.2));
+        Assert.Contains("'Aufzug' ist zu schwach", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState())));
+    }
+
     [Theory]
     [InlineData(true, DosingKind.NotDosable)]   // eine ganze Zwiebel gehört nicht in den Topf
     [InlineData(false, DosingKind.Granular)]    // ohne Band bringt niemand die Dose
@@ -249,7 +279,7 @@ public class KitchenPlannerTests
         AddDoser(pasta);
         Add("Herd", StationKind.Hob);
         var belt = Add("Band", StationKind.Transporter);
-        belt.Change(belt.Name, belt.Placement, true, null, null, new BeltDrive(torque, 0.2));
+        belt.Change(belt.Name, belt.Placement, true, null, null, new MotorDrive(torque, 0.2));
 
         var problems = KitchenPlanner.FindProblems(Plan(), _stations, _products, _ => new StationState(Level: 5000));
 

@@ -8,8 +8,10 @@ public enum Signal
     MotorEnable,       // Motor bestromt
     MotorSpeed,        // Drehzahl (PWM)
     Pusher,            // schiebt den Topf vom Band auf die Station und zurück, oder die Dose aus dem Schrank
+    Brake,             // hält den Aufzug fest. Strom an = offen, damit er ohne Strom nicht fällt
+    LoadSensor,        // Lichtschranke: Es steht etwas in der Kabine
     Tipper,            // kippt die Dose aus
-    HomeSwitch,        // Schalter an der Schiene: Fach 1 ist an der Luke. Danach zählt der ESP32 nur noch Schritte
+    HomeSwitch,        // Schalter am Nullpunkt (Fach 1 an der Luke, Kabine unten). Danach zählt der ESP32 nur noch Schritte
     FreezerMotorStep,  // zweite Schiene der Kombi. Richtung und Freigabe teilt sie sich mit der ersten
     EndStop,           // Schalter: Topf steht an der Station
     Gripper,           // füllt im Schrank die Dose
@@ -38,6 +40,11 @@ public static class Wiring
     {
         StationKind.Transporter =>
             [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Pusher, Signal.Tipper, Signal.EndStop],
+        StationKind.Lift =>
+        [
+            Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Brake, Signal.Pusher,
+            Signal.LoadSensor, Signal.HomeSwitch
+        ],
         StationKind.Doser => [Signal.MotorSpeed, Signal.ScaleClock, Signal.ScaleData],
         StationKind.Water => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor],
         StationKind.Hob => [Signal.Heater, Signal.TemperatureSensor],
@@ -51,7 +58,7 @@ public static class Wiring
 
     public static PinMode ModeOf(Signal signal) => signal switch
     {
-        Signal.HomeSwitch or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
+        Signal.HomeSwitch or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
         Signal.PressureSensor or Signal.TemperatureSensor or Signal.FreezerSensor => PinMode.Analog,
         _ => PinMode.Output
     };
