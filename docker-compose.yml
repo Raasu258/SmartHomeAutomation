@@ -58,6 +58,24 @@ services:
       postgres:
         condition: service_healthy
 
+  # Simulierte Küche. Startet nur, wenn das Profil in .env eingeschaltet ist: COMPOSE_PROFILES=broker,simulation
+  # Mit Home Assistant reicht "simulation", dann läuft alles über dessen Broker (MQTT_HOST).
+  simulator:
+    profiles: ["simulation"]
+    build:
+      context: .
+      dockerfile: src/SmartHomeAutomation.Simulator/Dockerfile
+    environment:
+      Mqtt__Host: "${MQTT_HOST:-}"
+      Mqtt__Username: "${MQTT_USERNAME:-}"
+      Mqtt__Password: "${MQTT_PASSWORD:-}"
+
+  mqtt:
+    profiles: ["broker"]
+    image: docker.io/library/eclipse-mosquitto:2
+    volumes:
+      - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
   web:
     build:
       context: .

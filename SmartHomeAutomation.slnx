@@ -17,6 +17,8 @@
   </Folder>
   <Folder Name="/src/docu/">
     <File Path="src/docu/TODO.md" />
+    <File Path="src/docu/home-assistant.md" />
+    <File Path="src/docu/simulated-kitchen.md" />
     <Folder Name="/src/docu/plan/">
       <File Path="src/docu/plan/inventory_stock_guide.md" />
       <File Path="src/docu/plan/seed_data_guide.md" />

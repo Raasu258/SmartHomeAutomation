@@ -29,3 +29,5 @@ Gerichte, die nur aus diesen vier Dingen bestehen, sind einfach. Alles, was Wahr
   Zieltemperatur. Zutaten kommen nur in Dose-Schritten in den Topf.
 - `Kitchen/Application/RecipeAutomation.cs` prüft beides und nennt, was an einem Rezept noch Handarbeit ist.
 - Nur Rezepte aufnehmen, die der Roboter auch herstellen kann.
+- `KitchenPlanner` verteilt die Schritte auf die Stationen, die es gibt. Den Rest macht ein Mensch. Ausprobieren ohne Hardware:
+  [`docu/simulated-kitchen.md`](../docu/simulated-kitchen.md).

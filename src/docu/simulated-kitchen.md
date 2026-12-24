@@ -1,0 +1,116 @@
+# Simulierte Küche und 3D-Ansicht
+
+**Idee.** Die automatische Küchenzeile gibt es noch nicht, ihre Steuerung schon. Statt echter Geräte antwortet ein
+Simulator, und eine 3D-Ansicht zeigt, was passiert. Später ersetzt man die virtuellen Geräte **eins nach dem anderen**
+durch echte (ESP32). Die Steuerung merkt davon nichts, weil beide dieselben Nachrichten schicken.
+
+```
+Browser (3D-Ansicht) ── HTTP ──► Api ── MQTT ──► Broker ──► Simulator (virtuelle Geräte)
+   zeigt an, schickt               │                   └──► echte Geräte (später)
+   Änderungen am Bauplan           ├─ Bauplan (Datenbank)
+                                   ├─ KitchenPlanner:  Rezept → Arbeitsschritte
+                                   └─ KitchenRunner:   Schritte nacheinander ausführen
+```
+
+## Ausprobieren
+
+1. In `.env` (Vorlage `.env.example`):
+   ```
+   COMPOSE_PROFILES=broker,simulation
+   MQTT_HOST=mqtt
+   ```
+   Läuft schon ein Broker in Home Assistant: nur `simulation`, und `MQTT_HOST` bleibt dessen Adresse.
+2. `podman compose up -d --build`, dann `http://localhost:8081` → Jobs → **Küche**.
+3. Reiter **Bauen** → "Beispielküche aufstellen".
+4. Einen Job anlegen, Reiter **Kochen** → Zeitraffer wählen → "Kochen".
+
+**Alles ist Handarbeit?** Beispielrezepte, die vor der Einführung der Schrittarten angelegt wurden, haben nur Schritte der
+Art "Handarbeit". Das Rezept löschen und neu anlegen lassen (`POST /api/dev/seed`), oder die Art der Schritte bearbeiten.
+
+**Ohne Container**, z. B. zum Debuggen in Rider: Broker mit
+`podman run --rm -p 127.0.0.1:1883:1883 -v ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro,z docker.io/library/eclipse-mosquitto:2`,
+dann Api (mit `Mqtt__Host=localhost`), Web und Simulator starten. Weil Web und Api dann verschiedene Adressen haben, einmal in
+der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"` eintragen.
+
+## Was die Küche tut
+
+- **Kann es keine Station, macht es ein Mensch.** Die Küche hält an und fragt ("Von Hand zugeben: 1 Zwiebel"). Deshalb
+  funktioniert schon eine leere Küche, und jede Station nimmt ein Stück Arbeit ab.
+- **Vor dem Start wird geprüft**, ob alle nötigen Geräte da sind, keine Störung haben und die Behälter reichen.
+- **Geht etwas schief, bleibt sie stehen und fragt:** wiederholen, von Hand erledigen oder Not-Aus. Sie rät nie.
+- **Beim Dosieren zählt, was schon im Topf ist.** Nach einer Störung wird nur der Rest dosiert. Weiß niemand, wie viel drin
+  ist (Gerät weg), gibt es kein "Wiederholen".
+- **Nach dem Not-Aus** läuft der Job weiter als "läuft", bis man auf seiner Seite einträgt, was verloren ist.
+
+## Eine echte Station bauen
+
+In der 3D-Ansicht die Station auswählen, "Simuliert" ausschalten und die angezeigte Id ins Gerät übernehmen. Ab dann hält sich
+der Simulator heraus. Mit einem echten Gerät ist auch der Zeitraffer aus.
+
+Alle Nachrichten sind JSON. Der vollständige Aufbau steht in `Kitchen.Contracts/Stations/StationMessages.cs`.
+
+| Thema | Richtung | Wann | Beispiel |
+|---|---|---|---|
+| `smarthome/kitchen/<id>/command` | an die Station | bei Bedarf | `{"id":"01a2…","action":"Dose","amount":200}` |
+| `smarthome/kitchen/<id>/state` | von der Station | mindestens alle 2 s | `{"commandId":"01a2…","level":1800}` |
+| `smarthome/kitchen/<id>/result` | von der Station | einmal pro Befehl, am Ende | `{"commandId":"01a2…","succeeded":true,"dosed":200}` |
+| `smarthome/kitchen/layout` | an alle | alle 2 s, retained | `{"speed":1,"stations":[…]}` |
+| `smarthome/status` | an alle | bei Änderung, retained | `online` / `offline` |
+
+Befehle je Gerät:
+
+| Gerät | `action` | Felder |
+|---|---|---|
+| Dosierer | `Dose` | `amount` in der Einheit des Produkts |
+| Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen) |
+| Rührer | `Mix` | `seconds` |
+| Transport | `TakePot`, `MovePot` | `targetStationId`, dessen Position steht im `layout` |
+| alle | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
+
+Regeln, die jedes Gerät einhalten muss:
+
+1. **Ohne Steuerung ausschalten.** Bei `smarthome/status` = `offline` und wenn die Verbindung zum Broker abreißt.
+2. **Dieselbe Befehls-`id` nur einmal ausführen.** MQTT darf eine Nachricht doppelt zustellen.
+3. **Erst `result`, dann den neuen `state` schicken.** Ein `state` ohne `commandId` heißt sonst "Befehl vergessen".
+4. **Beim Dosieren immer `dosed` melden**, auch bei einem Fehler.
+
+`Simulator/Model/VirtualStation.cs` macht genau das und ist als Vorlage gedacht.
+
+> **Sicherheit.** Software ersetzt keinen Schutz. Ein echtes Heizgerät braucht zusätzlich einen Temperaturbegrenzer und einen
+> Schalter, der den Strom trennt, beides unabhängig von WLAN und Programm. Außerdem gehört vor den Broker ein Passwort und vor
+> die App `AUTH_PASSWORD`: Wer Nachrichten schicken kann, kann den Herd einschalten.
+
+## Wo steht was im Code?
+
+1. `Kitchen/Domain/Entities/Station.cs` → ein Gerät oder Möbelstück im Bauplan.
+2. `Kitchen/Application/Cooking/KitchenPlanner.cs` → aus Rezept und Bauplan werden Schritte. **Hier anfangen**, wenn sich ändern
+   soll, *was* die Küche tut.
+3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
+4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
+5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik.
+6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
+   `models.js` (Formen), `cookPanel.js`, `buildPanel.js` (Bedienung).
+7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
+   Simulator zusammen ein Rezept kochen.
+
+**Neues Möbelstück:** Wert in `StationKind`, Zeile in `twin/js/kinds.js`, Form in `models.js`.
+**Neues Gerät** zusätzlich: `StationKinds.IsDevice`, Unterklasse von `VirtualStation`, neue `StationAction`, Fall in `KitchenPlanner.Add`.
+
+## Entscheidungen
+
+- **Keine Physik-Engine.** Fallende Nudeln sehen gut aus, sagen aber nichts über die Steuerung. Simuliert wird, was sie wirklich
+  beeinflusst: Aufheizen dauert je nach Menge, Kaltes kühlt den Topf ab, Behälter werden leer, Wege brauchen Zeit, Geräte fallen aus.
+- **Eigener Container statt Attrappe in der Api.** So läuft der ganze Weg über MQTT, auch Verbindungsabbrüche.
+- **Die 3D-Ansicht entscheidet nichts.** Sie fragt einmal pro Sekunde `GET /api/kitchen/live` und schickt Änderungen ab. Sie ist
+  zugleich der Probelauf für den Umstieg von Blazor auf einfaches JavaScript.
+- **Three.js liegt im Repo** (`twin/lib`, Version 0.188.0, MIT), damit die Seite ohne Internet und ohne Build-Schritt läuft.
+  Aktualisieren: `three.module.js`, `three.core.js` und `OrbitControls.js` aus dem npm-Paket `three` ersetzen.
+
+## Grenzen
+
+- Ein Topf und ein Job gleichzeitig. Schritte laufen nacheinander, auch wenn zwei Stationen parallel arbeiten könnten.
+- Der Stand eines laufenden Jobs liegt nur im Speicher. Startet die Api mitten im Kochen neu, schalten die Geräte ab, und der Job
+  muss von Hand beendet werden.
+- Der Simulator weiß nicht, was jemand von Hand in den Topf gibt. Fast alles zählt für ihn als Wasser, verdampft wird nichts.
+- Füllstand im Dosierer und Bestand im Lager sind zwei verschiedene Zahlen. Auffüllen bucht nichts um.
+- Die Werte (Leistung, Dosiertempo) sind geschätzt, nicht gemessen. Mit echten Geräten in `Simulator/Model` anpassen.

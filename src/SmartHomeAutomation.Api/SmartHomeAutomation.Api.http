@@ -459,6 +459,23 @@ Content-Type: application/json
 ### Rezepte, die bald Ablaufendes verwerten
 GET {{host}}/api/kitchen/recipes/use-up?days=7
 
+### ===== Küche (src/docu/simulated-kitchen.md) =====
+
+### Bauplan, Zustand der Geräte und laufender Job
+GET {{host}}/api/kitchen/live
+
+### Beispielküche aufstellen (nur wenn noch nichts steht)
+POST {{host}}/api/kitchen/stations/example
+
+### Einen geplanten Job kochen
+POST {{host}}/api/kitchen/run
+Content-Type: application/json
+
+{ "jobId": "00000000-0000-0000-0000-000000000000" }
+
+### Not-Aus
+POST {{host}}/api/kitchen/run/stop
+
 ### ===== Anmeldung (nur wenn Auth:Password gesetzt ist) =====
 
 ### Muss ich mich anmelden?

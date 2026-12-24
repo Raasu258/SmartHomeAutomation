@@ -14,6 +14,8 @@ Getestet ist der Scan mit nachgestellten Bildern. Echte Bons sind zerknittert, v
 
 - `cp .env.example .env` und `AUTH_PASSWORD` setzen. Ohne Passwort kann jeder im WLAN alles ändern.
 - Bei Produkten, die nie ausgehen sollen, einen Mindestbestand eintragen (Katalog → Bearbeiten).
+- Simulierte Küche ausprobieren: `COMPOSE_PROFILES=broker,simulation` und `MQTT_HOST=mqtt` in `.env` →
+  [`simulated-kitchen.md`](simulated-kitchen.md). Danach die eigene Küche nachbauen.
 - `./backups` ab und zu auf ein anderes Gerät kopieren. Es liegt auf derselben Festplatte wie die Datenbank.
 
 ## 3. 🟡 `CLAUDE.md` an die Arbeitsweise anpassen — du selbst
@@ -28,13 +30,21 @@ Dort steht "I write the code myself", in der Praxis schreibt Claude nach Absprac
 
 Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorbereitet ist:
 
+- Die 3D-Küche (`Web/wwwroot/twin`) ist schon so gebaut: JavaScript-Module ohne Build-Schritt. `js/api.js` und `js/dom.js` taugen als Vorlage.
 - Alle Regeln liegen auf dem Server. Welche Statuswechsel ein Job kann, was reserviert ist und was auf einem Bon steht,
   entscheidet die API. Eine neue Oberfläche muss nur anzeigen und abschicken.
 - Einzige Ausnahme: `ReceiptAmount` (Stück → Lagermenge) rechnet auch in der UI. Für JavaScript entweder nachbauen oder
   die fertige Menge von `/receipts/read` mitliefern lassen.
 - Installieren als App und Live-Kamera brauchen **HTTPS** → Reverse-Proxy mit Zertifikat (Caddy oder Traefik).
 
-## 5. ⚪ Ideen
+## 5. ⚪ Küche: nächste Schritte
+
+- **Erste echte Station.** Am einfachsten ein Dosierer (ESP32, Waage, Schnecke): kein Strom am Herd, Fehler sind harmlos.
+  Nachrichten und Regeln stehen in [`simulated-kitchen.md`](simulated-kitchen.md).
+- **Gleichzeitig arbeiten:** Sauce wärmen, während die Nudeln kochen. Braucht mehrere Töpfe im `KitchenPlanner`.
+- **Laufenden Job speichern**, damit er einen Neustart der Api übersteht.
+
+## 6. ⚪ Ideen
 
 Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory_stock_guide.md). Naheliegend als Nächstes:
 
@@ -46,6 +56,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ Simulierte Küche mit 3D-Ansicht zum Nachbauen, Steuerung über MQTT → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ Verlauf aller Bestandsänderungen, Mindestbestand, Einkaufsliste → Aufgabe 7 und 8 im Stock-Guide.
 - ✅ Wochenplan (`/plan`) und Rezeptvorschläge für bald Ablaufendes (Startseite).
 - ✅ Rezeptschritte und Zutaten so beschrieben, dass auch eine Maschine sie versteht → [`vision/automation-principles.md`](../vision/automation-principles.md).

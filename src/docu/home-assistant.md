@@ -27,6 +27,7 @@ die Einkaufsliste selbst öffnet man im Browser (`/shopping`).
 | `sensor.smarthome_unter_mindestbestand` | Anzahl Produkte | `items`, `text` |
 | `sensor.smarthome_laufende_jobs` | Anzahl | `items`, `text` |
 | `sensor.smarthome_geplanter_job` | Zeitpunkt des nächsten Jobs | `text` (Name) |
+| `sensor.smarthome_kochen` | `aus`, `kocht`, `wartet`, `Störung` | `job`, `text` (was zu tun ist) |
 
 `text` ist fertig formatiert, eine Zeile pro Eintrag, und passt direkt in eine Benachrichtigung.
 
@@ -78,6 +79,21 @@ actions:
     data:
       title: Vorrat geht zur Neige
       message: "{{ state_attr('sensor.smarthome_unter_mindestbestand', 'text') }}"
+```
+
+**Melden, wenn die Küche jemanden braucht** (siehe [`simulated-kitchen.md`](simulated-kitchen.md))
+
+```yaml
+alias: Küche braucht Hilfe
+triggers:
+  - trigger: state
+    entity_id: sensor.smarthome_kochen
+    to: ["wartet", "Störung"]
+actions:
+  - action: notify.mobile_app_handy
+    data:
+      title: "Küche: {{ states('sensor.smarthome_kochen') }}"
+      message: "{{ state_attr('sensor.smarthome_kochen', 'text') }}"
 ```
 
 ## Umgekehrt: Home Assistant trägt etwas ein
