@@ -216,7 +216,7 @@ public class SimulatedKitchenTests
 
         Assert.Equal(300, _kitchen.Pot.Grams, 3);
         Assert.Null(State(_transporter).Box);
-        Assert.InRange(duration.TotalSeconds, 13, 16);   // zweimal 1 m mit 0,2 m/s, dazu 4 s kippen
+        Assert.InRange(duration.TotalSeconds, 15, 19);   // zweimal 1 m mit Anfahren und Bremsen, dazu 4 s kippen
     }
 
     // Not-Aus oder Störung unterwegs: Die Wiederholung macht dort weiter und kippt nichts doppelt hinein.
@@ -227,7 +227,7 @@ public class SimulatedKitchenTests
         MovePotTo(_hob);
         FetchPeas(300);
         _kitchen.Receive(_transporter.Id, EmptyBox());
-        _kitchen.Advance(TimeSpan.FromSeconds(11));   // schon ausgekippt, auf dem Rückweg
+        _kitchen.Advance(TimeSpan.FromSeconds(13));   // schon ausgekippt, auf dem Rückweg
         _kitchen.StopAll();
         Assert.False(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
         Assert.False(State(_transporter).Box!.IsFull);
@@ -266,9 +266,62 @@ public class SimulatedKitchenTests
         MovePotTo(_water);
         _kitchen.Receive(_transporter.Id, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id));
 
-        _kitchen.Advance(TimeSpan.FromSeconds(6.5));   // 0,3 m aufs Band, 1 m entlang
+        _kitchen.Advance(TimeSpan.FromSeconds(7));   // 0,3 m aufs Band schieben, anfahren, 1 m entlang
 
-        Assert.Equal((1, 0.3), (Math.Round(State(_transporter).PotX!.Value, 2), State(_transporter).PotZ));
+        Assert.InRange(State(_transporter).PotX!.Value, 0.9, 1.1);
+        Assert.Equal(0.3, State(_transporter).PotZ);
+        Assert.Equal((0.2, 1), (State(_transporter).Motor!.Speed, State(_transporter).Motor!.LoadKg));   // leerer Topf, volle Fahrt
+    }
+
+    // Damit nichts überschwappt: langsam anfahren, vor dem Ziel bremsen, genau dort stehen bleiben.
+    [Fact]
+    public void Belt_AcceleratesGently_AndBrakesInTime()
+    {
+        var motor = new BeltMotor();
+        var (position, speeds) = (0.0, new List<double>());
+        while (position < 1 && speeds.Count < 1000)
+        {
+            position += motor.Move(BeltDrive.Default, loadKg: 2, length: 3, distance: 1 - position, seconds: 0.05);
+            speeds.Add(motor.Speed);
+        }
+
+        Assert.Equal(1, position, 6);
+        Assert.Equal(0, speeds[^1]);
+        Assert.Equal(0.2, speeds.Max(), 6);
+        var jumps = speeds.Prepend(0).Zip(speeds, (before, after) => after - before).ToList();
+        Assert.True(jumps.Max() <= 0.2 * 0.05 + 1e-9);
+        Assert.True(jumps.Min() >= -0.03, $"Ruckartig gebremst: {jumps.Min()}");
+    }
+
+    [Fact]
+    public void WeakMotor_StallsWithAFullPot_ButMovesAnEmptyOne()
+    {
+        var weak = _transporter with { Drive = new BeltDrive(Torque: 0.4, MaxSpeed: 0.2) };
+        _kitchen.Apply(new KitchenLayout(1, [_water, _pasta, _hob, weak, _freezer]));
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_water);
+        Do(_water, StationAction.Dose, amount: 5000);
+
+        var result = Run(_transporter, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id)).Result;
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Motor", State(_transporter).Error);
+        Assert.Equal(0, State(_transporter).Motor!.Speed);
+    }
+
+    // Der Planer verlässt sich auf MaxLoad, der Simulator auf Acceleration. Beide müssen dieselbe Grenze sehen.
+    [Theory]
+    [InlineData(0.4, 2.4)]
+    [InlineData(1, 2.4)]
+    [InlineData(5, 6)]
+    public void MaxLoad_IsExactlyWhereTheMotorStalls(double torque, double length)
+    {
+        var drive = new BeltDrive(torque, MaxSpeed: 0.2);
+        var limit = drive.MaxLoad(length);
+
+        Assert.True(limit > 1);
+        Assert.False(BeltMotor.IsOverloaded(drive, limit - 0.01, length));
+        Assert.True(BeltMotor.IsOverloaded(drive, limit + 0.01, length));
     }
 
     [Theory]

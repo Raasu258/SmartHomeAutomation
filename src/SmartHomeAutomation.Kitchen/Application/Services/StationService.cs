@@ -28,7 +28,7 @@ internal sealed class StationService(
     {
         var stations = (await LoadAsync(ct))
             .Select(s => new LayoutStation(s.Id, s.Name, s.Kind, s.IsSimulated, s.Placement.X, s.Placement.Z,
-                s.Placement.Width, s.Placement.Rotation, s.Unit, s.Capacity))
+                s.Placement.Width, s.Placement.Rotation, s.Unit, s.Capacity, s.Drive))
             .ToList();
         return new KitchenLayout(clock.Speed, stations);
     }
@@ -39,7 +39,7 @@ internal sealed class StationService(
         await EnsureDosableAsync(request.ProductId, ct);
 
         var station = new Station(
-            request.Name, request.Kind, request.Placement, request.IsSimulated, request.ProductId, request.Capacity);
+            request.Name, request.Kind, request.Placement, request.IsSimulated, request.ProductId, request.Capacity, request.Drive);
         db.Stations.Add(station);
         await SaveAsync(station, ct);
         return await ToDtoAsync(station.Id, ct);
@@ -56,7 +56,7 @@ internal sealed class StationService(
         if (station.ProductId != request.ProductId)
             await EnsureDosableAsync(request.ProductId, ct);
 
-        station.Change(request.Name, request.Placement, request.IsSimulated, request.ProductId, request.Capacity);
+        station.Change(request.Name, request.Placement, request.IsSimulated, request.ProductId, request.Capacity, request.Drive);
         await SaveAsync(station, ct);
         return await ToDtoAsync(station.Id, ct);
     }
@@ -188,6 +188,7 @@ internal sealed class StationService(
             .ToList();
         return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
             station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents,
-            station.Kind.NeedsBelt() ? belt?.Reaches(station.Placement.X, station.Placement.Z) : null);
+            station.Kind.NeedsBelt() ? belt?.Reaches(station.Placement.X, station.Placement.Z) : null,
+            station.Drive, station.Drive?.MaxLoad(station.Placement.Width));
     }
 }

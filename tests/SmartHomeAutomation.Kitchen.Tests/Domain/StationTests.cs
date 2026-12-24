@@ -49,6 +49,26 @@ public class StationTests
     public void Rotation_IsNormalized(int rotation, int expected) =>
         Assert.Equal(expected, new Station("Herd", StationKind.Hob, Somewhere with { Rotation = rotation }).Placement.Rotation);
 
+    [Fact]
+    public void OnlyTheBeltHasAMotor_AndKeepsItWhenNobodyChangesIt()
+    {
+        var belt = new Station("Band", StationKind.Transporter, Somewhere);
+        Assert.Equal(BeltDrive.Default, belt.Drive);
+
+        belt.Change("Band", Somewhere, true, null, null, new BeltDrive(5, 0.15));
+        belt.Change("Förderband", Somewhere, true, null, null);
+
+        Assert.Equal(new BeltDrive(5, 0.15), belt.Drive);
+        Assert.Throws<ArgumentException>(() => new Station("Herd", StationKind.Hob, Somewhere, drive: BeltDrive.Default));
+    }
+
+    [Theory]
+    [InlineData(0, 0.2)]
+    [InlineData(double.NaN, 0.2)]
+    [InlineData(1, 5)]
+    public void ImpossibleMotor_IsRejected(double torque, double maxSpeed) =>
+        Assert.Throws<ArgumentException>(() => new Station("Band", StationKind.Transporter, Somewhere, drive: new BeltDrive(torque, maxSpeed)));
+
     // Eine Arbeitsplatte hat keine Steuerung, die jemand simulieren könnte.
     [Fact]
     public void Furniture_IsNeverSimulated() =>

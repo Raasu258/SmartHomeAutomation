@@ -58,6 +58,8 @@ internal static class KitchenPlanner
             problems.AddRange(FindMissingContents(station, work, products));
             problems.AddRange(FindOutOfReach(station, work, stations));
         }
+        if (FindTooHeavy(plan, stations, products) is { } tooHeavy)
+            problems.Add(tooHeavy);
         return problems;
     }
 
@@ -81,6 +83,45 @@ internal static class KitchenPlanner
         return stations
             .Where(s => targets.Contains(s.Id) && !track.Reaches(s.Placement.X, s.Placement.Z))
             .Select(s => T($"'{belt.Name}' kommt nicht bis '{s.Name}'. Höchstens {BeltTrack.Reach} m neben das Band stellen."));
+    }
+
+    // Rechnet mit, wie der Topf immer schwerer wird. Was ein Mensch von Hand zugibt, ist nicht dabei.
+    private static string? FindTooHeavy(
+        IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products)
+    {
+        if (stations.FirstOrDefault(s => s.Kind == StationKind.Transporter) is not { Drive: { } drive } belt)
+            return null;
+
+        var (pot, box, heaviest) = (Weight.Pot, 0.0, 0.0);
+        foreach (var (stationId, command) in plan.OfType<UseStation>().Select(s => (s.StationId, s.Command)))
+        {
+            switch (command.Action)
+            {
+                case StationAction.TakePot:
+                    pot = Weight.Pot;
+                    break;
+                case StationAction.Dose:
+                    pot += GramsOf(command, stations.First(s => s.Id == stationId).ProductId);
+                    break;
+                case StationAction.Fetch:
+                    box = GramsOf(command, command.ProductId);
+                    heaviest = Math.Max(heaviest, Weight.Box + box);
+                    break;
+                case StationAction.EmptyBox:
+                    pot += box;
+                    break;
+                case StationAction.MovePot:
+                    heaviest = Math.Max(heaviest, pot);
+                    break;
+            }
+        }
+
+        var limit = drive.MaxLoad(belt.Placement.Width);
+        return heaviest / 1000 <= limit ? null
+            : T($"Der Motor von '{belt.Name}' ist zu schwach: Er bewegt höchstens {limit:0.0} kg, hier werden es {heaviest / 1000:0.0} kg.");
+
+        double GramsOf(StationCommand command, Guid? productId) =>
+            (double)command.Amount!.Value * Weight.GramsPer(products.GetValueOrDefault(productId!.Value)?.DefaultUnit);
     }
 
     // Plant ein Rezept. Eigene Klasse, weil sich die Methoden merken müssen, wo der Topf steht.

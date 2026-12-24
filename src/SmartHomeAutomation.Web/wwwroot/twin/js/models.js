@@ -261,17 +261,17 @@ export function createBox() {
     return { group, setFull: isFull => { fill.visible = isFull; } };
 }
 
-// Schild, das immer zur Kamera schaut. Der Text ist ein kleines Bild auf einer Canvas.
+// Schild, das immer zur Kamera schaut. Der Text ist ein kleines Bild auf einer Canvas, so breit wie nötig.
+const LABEL = { minWidth: 256, maxWidth: 560, height: 112, metersPerPixel: 0.0015, titleFont: '600 46px system-ui, sans-serif', font: '38px system-ui, sans-serif' };
+
 export function createLabel() {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 112;
+    canvas.height = LABEL.height;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.generateMipmaps = false;   // sonst wird die Schrift aus der Entfernung matschig
     texture.minFilter = THREE.LinearFilter;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }));
-    sprite.scale.set(0.38, 0.166, 1);
     sprite.renderOrder = 1;
 
     let drawn = null;
@@ -284,18 +284,28 @@ export function createLabel() {
                 return;
             drawn = key;
             const g = canvas.getContext('2d');
-            g.clearRect(0, 0, canvas.width, canvas.height);
+            g.font = LABEL.titleFont;
+            const titleWidth = g.measureText(title).width;
+            g.font = LABEL.font;
+            const space = LABEL.maxWidth - 24;
+            while (g.measureText(text).width > space)
+                text = text.slice(0, -2).trimEnd() + '…';
+            canvas.width = Math.min(LABEL.maxWidth, Math.max(LABEL.minWidth, titleWidth + 24, g.measureText(text).width + 24));   // leert sie auch
+            texture.dispose();   // andere Größe, sonst behält die Grafikkarte die alte
+            sprite.scale.set(canvas.width * LABEL.metersPerPixel, LABEL.height * LABEL.metersPerPixel, 1);
+            const middle = canvas.width / 2;
+
             g.fillStyle = 'rgba(20, 24, 28, .8)';
             g.beginPath();
             g.roundRect(0, 0, canvas.width, canvas.height, 16);
             g.fill();
             g.textAlign = 'center';
             g.fillStyle = '#ffffff';
-            g.font = '600 46px system-ui, sans-serif';
-            g.fillText(title, 128, text ? 48 : 72, 240);   // letzter Wert: höchstens so breit, sonst staucht er
+            g.font = LABEL.titleFont;
+            g.fillText(title, middle, text ? 48 : 72, space);   // letzter Wert: höchstens so breit, sonst staucht er
             g.fillStyle = COLORS[tone];
-            g.font = '38px system-ui, sans-serif';
-            g.fillText(text, 128, 94, 240);
+            g.font = LABEL.font;
+            g.fillText(text, middle, 94);
             texture.needsUpdate = true;
         },
         dispose() {

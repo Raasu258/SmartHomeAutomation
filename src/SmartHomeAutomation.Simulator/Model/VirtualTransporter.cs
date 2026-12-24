@@ -10,14 +10,18 @@ namespace SmartHomeAutomation.Simulator.Model;
 // Wo etwas steht, bleibt bei Not-Aus und Störung gemerkt. Eine Wiederholung macht deshalb dort weiter, wo es stehen blieb.
 internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
-    private const double MetersPerSecond = 0.2;   // langsam, damit nichts überschwappt
+    private const double PusherSpeed = 0.2;                                       // m/s, eigener kleiner Antrieb
+    private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(50);        // so fein rechnet der Motor
     private static readonly TimeSpan TippingTime = TimeSpan.FromSeconds(4);
 
+    private readonly BeltMotor _motor = new();
     private (double X, double Z)? _pot;
     private TimeSpan _tipped;
 
     protected override bool NeedsPot => false;
 
+    private BeltDrive Drive => Layout.Drive ?? BeltDrive.Default;
+    private double PotKg => (Weight.Pot + Kitchen.Pot.Grams) / 1000;
     private BeltTrack Track => new(Layout.X, Layout.Z, Layout.Width, Layout.Rotation);
 
     public override StationState GetState() => base.GetState() with
@@ -26,8 +30,11 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         PotZ = _pot is { } p ? Math.Round(p.Z, 3) : null,
         Box = Kitchen.Box is { } box
             ? new BoxState(Math.Round(box.Position.X, 3), Math.Round(box.Position.Z, 3), box.Grams > 0, box.IsTipping)
-            : null
+            : null,
+        Motor = new MotorState(Math.Round(_motor.Speed, 3), Math.Round(_motor.LoadKg, 2), Math.Round(_motor.Effort))
     };
+
+    protected override void Idle(TimeSpan time) => _motor.Stop();
 
     protected override bool CanDo(StationCommand command) => command switch
     {
@@ -47,6 +54,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
     protected override void Start(StationCommand command)
     {
         _tipped = TimeSpan.Zero;
+        _motor.Stop();
         if (command.Action == StationAction.TakePot)
         {
             // Der neue Topf steht am Anfang des Bands bereit.
@@ -72,7 +80,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
     private void MovePot(LayoutStation target, TimeSpan time)
     {
-        _pot = Drive(_pot!.Value, (target.X, target.Z), time);
+        _pot = Move(_pot!.Value, (target.X, target.Z), PotKg, time);
         if (_pot != (target.X, target.Z))
             return;
         Kitchen.PotAt = target.Id;
@@ -84,7 +92,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         var isFull = box.Grams > 0;
         var goal = isFull ? target : Kitchen.FindInLayout(box.StorageId) ?? target;   // Schrank weg: Dose bleibt beim Topf
         var stop = Track.ClosestTo(goal.X, goal.Z);
-        box.Position = Drive(box.Position, stop, time);
+        box.Position = Move(box.Position, stop, (Weight.Box + box.Grams) / 1000, time);
         if (box.Position != stop)
             return;
 
@@ -103,22 +111,36 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         (box.Grams, box.IsTipping) = (0, false);
     }
 
-    // Ein Stück weiter Richtung Ziel: erst aufs Band, dann das Band entlang, dann hinunter zum Ziel.
-    private (double X, double Z) Drive((double X, double Z) from, (double X, double Z) to, TimeSpan time)
+    // Ein Stück weiter Richtung Ziel: erst aufs Band schieben, dann das Band entlang, dann hinunter zum Ziel.
+    private (double X, double Z) Move((double X, double Z) from, (double X, double Z) to, double loadKg, TimeSpan time)
     {
-        var reach = MetersPerSecond * time.TotalSeconds;
         var exit = Track.ClosestTo(to.X, to.Z);
-        while (from != to)
+        for (; time > TimeSpan.Zero && from != to; time -= Tick)
         {
+            var seconds = Math.Min(Tick.TotalSeconds, time.TotalSeconds);
             var entry = Track.ClosestTo(from.X, from.Z);
-            var next = Distance(entry, exit) < 0.001 ? to : Distance(from, entry) < 0.001 ? exit : entry;
-            var distance = Distance(from, next);
-            if (distance > reach)
-                return (from.X + (next.X - from.X) / distance * reach, from.Z + (next.Z - from.Z) / distance * reach);
-            reach -= distance;
-            from = next;
+            if (Distance(from, entry) >= 0.001 || Distance(entry, exit) < 0.001)
+            {
+                var next = Distance(entry, exit) < 0.001 ? to : entry;
+                from = Towards(from, next, PusherSpeed * seconds);
+                continue;
+            }
+
+            if (BeltMotor.IsOverloaded(Drive, loadKg, Layout.Width))
+            {
+                _motor.Stop();
+                BreakDown(Mark("Der Motor schafft das Gewicht nicht, das Band steht."));
+                return from;
+            }
+            from = Towards(from, exit, _motor.Move(Drive, loadKg, Layout.Width, Distance(from, exit), seconds));
         }
-        return to;
+        return from;
+    }
+
+    private static (double X, double Z) Towards((double X, double Z) from, (double X, double Z) to, double reach)
+    {
+        var distance = Distance(from, to);
+        return distance <= reach + 1e-9 ? to : (from.X + (to.X - from.X) / distance * reach, from.Z + (to.Z - from.Z) / distance * reach);
     }
 
     private static double Distance((double X, double Z) a, (double X, double Z) b) =>

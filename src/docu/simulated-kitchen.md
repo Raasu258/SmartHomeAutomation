@@ -51,7 +51,7 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 
 ```
               [ Vorratsschrank ]                      Dose: Schrank → Band → Topf → leer zurück
-Spüle ─Rohr─ Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Gefrierschrank  Kühlschrank
+Spüle ─Rohr─ Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Kühl-Gefrier-Kombi
              ═══════════════ Band ═════════════════════════════
 ```
 
@@ -59,7 +59,7 @@ Spüle ─Rohr─ Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Gefrierschrank  Kü
 |---|---|---|
 | **Dosierer** | was fast jedes Rezept braucht (Salz, Öl) | eigener Behälter, wird leer |
 | **Wasseranschluss** | Wasser | Druck, Ventil, Durchflussmesser, Leck |
-| **Schrank, Kühlschrank, Gefrierschrank** | alles andere | füllt die Menge in eine Dose. Gekühltes und Gefrorenes kühlt den Topf ab, Gefrorenes muss erst auftauen |
+| **Schrank, Kühlschrank, Gefrierschrank, Kombi** | alles andere | füllt die Menge in eine Dose. Gekühltes und Gefrorenes kühlt den Topf ab, Gefrorenes muss erst auftauen |
 
 - **Der Planer nimmt zuerst einen Dosierer**, sonst den Schrank mit dem größten Vorrat, sonst fragt er einen Menschen. Aus dem Schrank
   kommt nur, was als dosierbar eingetragen ist: Eine ganze Zwiebel gehört nicht in den Topf.
@@ -67,6 +67,31 @@ Spüle ─Rohr─ Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Gefrierschrank  Kü
   die Dosen frei.
 - **Das Band kommt 0,6 m weit** (bis zur Mitte der Station, `BeltTrack.Reach`). Steht etwas zu weit weg, sagt die Küche das vor dem
   Start. So merkt man beim Planen, ob es auch in echt passen würde.
+  **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Eine Rutsche im
+  Modell zeigt, welche Schränke verbunden sind.
+
+### Motor und Gewicht
+
+Das Band fährt sanft an und bremst rechtzeitig, damit nichts überschwappt. Wie viel es bewegen kann, hängt vom Motor ab:
+
+```
+Kraft          = Drehmoment / Radius der Rolle (2,5 cm)
+Reibung        = 0,3 × Gewicht × 9,81
+Beschleunigung = (Kraft − Reibung) / Masse, höchstens 0,2 m/s²
+```
+
+| Motor, am 2,4 m langen Band | Moment an der Rolle | bewegt bis zu |
+|---|---|---|
+| Kleiner Schrittmotor (NEMA 17) | 0,4 Nm | 4,4 kg |
+| derselbe mit Riemen 1:2,5 (Standard) | 1 Nm | 12,4 kg |
+| Großer Schrittmotor (NEMA 23) | 1,9 Nm | etwa 24 kg |
+| Getriebemotor | 5 Nm | etwa 65 kg |
+
+Zum Gewicht zählen Topf (1 kg), Dose (150 g) und Inhalt. Reicht der Motor nicht, sagt die Küche das **vor** dem Start. Fährt
+trotzdem etwas zu Schweres los (von Hand Zugegebenes kennt der Planer nicht), bleibt das Band mit einer Störung stehen.
+
+> Die Reibung ist geschätzt. In echt mit einer Federwaage messen, wie stark man am beladenen Band ziehen muss, und den Wert in
+> `BeltDrive.cs` eintragen. Planer und Simulator rechnen beide damit.
 
 ### Inhalt der Schränke
 
@@ -117,7 +142,7 @@ Befehle je Gerät:
 | Dosierer, Wasseranschluss | `Dose` | `amount` in der Einheit des Produkts |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
-| Schrank | `Fetch` | `productId`, `amount`, `unit`. Füllt eine Dose und stellt sie aufs Band |
+| Schrank | `Fetch` | `productId`, `amount`, `unit`, `isFrozen` (welches Fach der Kombi). Füllt eine Dose und stellt sie aufs Band |
 | Band | `TakePot`, `MovePot` | `targetStationId`, dessen Position steht im `layout` |
 | Band | `EmptyBox` | `fromStationId` (Schrank), `targetStationId` (Topf). Eine Wiederholung macht dort weiter, wo die Dose steht |
 | alle | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
@@ -142,7 +167,8 @@ Regeln, die jedes Gerät einhalten muss:
    soll, *was* die Küche tut.
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
-5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band.
+5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
+   `BeltMotor.cs` sein Antrieb.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
    `models.js` (Formen), `cookPanel.js`, `buildPanel.js`, `contentsEditor.js` (Bedienung).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und

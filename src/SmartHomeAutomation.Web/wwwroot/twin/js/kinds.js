@@ -20,6 +20,8 @@ export const KINDS = {
     Wall:        { label: t('Wand'),          device: false, y: 0,       size: [3, 2.5, 0.1] },
 };
 
+const metric = new Intl.NumberFormat(culture, { maximumFractionDigits: 2 });
+
 export const isStorage = kind => ['Cupboard', 'Fridge', 'Freezer', 'FridgeFreezer'].includes(kind);
 
 const UNITS = { Gram: 'g', Kilogram: 'kg', Milliliter: 'ml', Liter: 'l', Piece: t('Stück'), Tablespoon: t('EL'), Teaspoon: t('TL') };
@@ -38,10 +40,12 @@ export function describeState({ station, state }) {
         return { text: t('kein Wasserdruck'), tone: 'bad' };
 
     const parts = [];
-    if (state.commandId) parts.push(t('arbeitet'));
+    const isMoving = state.motor?.speed > 0;
+    if (state.commandId && !isMoving) parts.push(t('arbeitet'));
     if (state.level != null) parts.push(formatAmount(state.level, station.unit));
     if (state.temperature != null) parts.push(`${Math.round(state.temperature)} °C`);
     if (state.freezerTemperature != null) parts.push(`${Math.round(state.freezerTemperature)} °C`);
+    if (isMoving) parts.push(`${metric.format(state.motor.speed)} m/s`, `${metric.format(state.motor.loadKg)} kg`, `${state.motor.effort} %`);
     if (state.flow > 0) parts.push(`${number.format(state.flow)} l/min`);
     else if (state.pressure != null) parts.push(`${number.format(state.pressure)} bar`);
     return { text: parts.join(' · ') || t('bereit'), tone: state.commandId ? 'busy' : '' };

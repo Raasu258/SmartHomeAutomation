@@ -238,6 +238,24 @@ public class KitchenPlannerTests
         Assert.Contains(problems, p => p.Contains("'Band' kommt nicht bis 'Kühlschrank'"));
     }
 
+    // 1 kg Topf + 5 kg Nudeln. Ein kleiner Schrittmotor schafft das nicht, einer mit Untersetzung schon.
+    [Theory]
+    [InlineData(0.4, true)]
+    [InlineData(1, false)]
+    public void Problems_NameAMotorThatIsTooWeakForThePot(double torque, bool expected)
+    {
+        var pasta = AddIngredient("Nudeln", 5, MeasuringUnit.Kilogram);
+        _recipe.ChangeMachineRecipe([Dose(pasta, 5), Heat(100, 60)]);
+        AddDoser(pasta);
+        Add("Herd", StationKind.Hob);
+        var belt = Add("Band", StationKind.Transporter);
+        belt.Change(belt.Name, belt.Placement, true, null, null, new BeltDrive(torque, 0.2));
+
+        var problems = KitchenPlanner.FindProblems(Plan(), _stations, _products, _ => new StationState(Level: 5000));
+
+        Assert.Equal(expected, problems.Any(p => p.Contains("zu schwach") && p.Contains("6")));
+    }
+
     // ---- Hilfen ----
 
     private static MachineStepInput Dose(Ingredient ingredient, decimal amount) =>

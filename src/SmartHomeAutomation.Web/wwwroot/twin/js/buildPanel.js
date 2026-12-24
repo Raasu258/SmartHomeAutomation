@@ -3,7 +3,14 @@ import { api } from './api.js';
 import { el } from './dom.js';
 import { KINDS, isStorage } from './kinds.js';
 import { ContentsEditor } from './contentsEditor.js';
-import { t } from '../../lang/language.js';
+import { culture, t } from '../../lang/language.js';
+
+const MOTORS = [
+    { name: t('Kleiner Schrittmotor (NEMA 17)'), torque: 0.4, maxSpeed: 0.2 },
+    { name: t('Kleiner Schrittmotor mit Riemen 1:2,5'), torque: 1, maxSpeed: 0.2 },
+    { name: t('Großer Schrittmotor (NEMA 23)'), torque: 1.9, maxSpeed: 0.3 },
+    { name: t('Getriebemotor'), torque: 5, maxSpeed: 0.15 },
+];
 
 export class BuildPanel {
     onSelect = () => {};   // (id oder null)
@@ -124,6 +131,7 @@ export class BuildPanel {
                 place(t('Breite'), 'width'), place(t('Tiefe'), 'depth'), place(t('Hoch'), 'height'),
                 place(t('Drehung (°)'), 'rotation', 15),
                 this.#createBeltInfo(station),
+                ...station.drive ? this.#createDriveFields(station, number, save) : [],
                 isDevice ? el('label', { className: 'wide' },
                     el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
                     t('Simuliert (aus, wenn ein echtes Gerät dahintersteckt)')) : null),
@@ -152,6 +160,21 @@ export class BuildPanel {
         return el('div', { className: `wide belt ${station.isAtBelt ? 'ok' : 'bad'}` },
             el('span', {}, station.isAtBelt ? t('✓ Mit dem Band verbunden') : t('Zu weit weg vom Band')),
             station.isAtBelt ? null : el('button', { className: 'small', textContent: t('Ans Band stellen'), onclick: dock }));
+    }
+
+    // Vorlagen mit typischen Werten. Drehmoment an der Rolle, bei Getriebemotoren also hinter dem Getriebe.
+    #createDriveFields(station, number, save) {
+        const { torque, maxSpeed } = station.drive;
+        const change = change => save({ drive: { ...this.#stations.get(station.id).drive, ...change } });
+        const known = MOTORS.find(m => m.torque === torque && m.maxSpeed === maxSpeed);
+        return [
+            el('label', { className: 'wide' }, t('Motor'), el('select', { onchange: e => change(MOTORS[e.target.value]) },
+                ...known ? [] : [el('option', { textContent: t('Eigene Werte'), selected: true, disabled: true })],
+                ...MOTORS.map((m, i) => el('option', { value: i, textContent: m.name, selected: m === known })))),
+            number(t('Moment (Nm)'), torque, 0.1, value => change({ torque: value ?? 0 })),
+            number(t('Tempo (m/s)'), maxSpeed, 0.05, value => change({ maxSpeed: value ?? 0 })),
+            el('p', { className: 'wide muted' }, t`Bewegt bis zu ${station.maxLoadKg.toLocaleString(culture, { maximumFractionDigits: 1 })} kg. Ein leerer Topf wiegt 1 kg.`),
+        ];
     }
 
     #createProductSelect(station, save) {

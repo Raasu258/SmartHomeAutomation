@@ -94,14 +94,18 @@ public sealed record StationState(
     double? PotZ = null,
     double? Pressure = null,
     double? Flow = null,
-    BoxState? Box = null);
+    BoxState? Box = null,
+    MotorState? Motor = null);
 
 public sealed record BoxState(double X, double Z, bool IsFull, bool IsTipping);
 
-// Width und Rotation braucht das Band, um seinen Weg zu kennen (BeltTrack).
+// Antrieb des Bands. Speed in m/s, Effort: wie viel Prozent seiner Kraft der Motor gerade braucht.
+public sealed record MotorState(double Speed, double LoadKg, double Effort);
+
+// Width, Rotation und Drive braucht das Band für Weg und Antrieb (BeltTrack, BeltDrive).
 // Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
 public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);
 
 public sealed record LayoutStation(
     Guid Id, string Name, StationKind Kind, bool IsSimulated, double X, double Z, double Width, int Rotation,
-    MeasuringUnit? Unit, decimal? Capacity);
+    MeasuringUnit? Unit, decimal? Capacity, BeltDrive? Drive = null);

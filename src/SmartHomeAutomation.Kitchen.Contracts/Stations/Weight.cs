@@ -1,0 +1,20 @@
+using SmartHomeAutomation.Inventory.Contracts;
+
+namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
+
+// Gewichte in Gramm. Der Planer prüft damit, ob das Band alles tragen kann, der Simulator rechnet Wärme und Motor.
+public static class Weight
+{
+    public const double Pot = 1000;   // leer
+    public const double Box = 150;    // leer
+
+    // Ein Milliliter wiegt hier immer ein Gramm. Stück ist grob geschätzt: eine Tomate, ein Ei mit Schale.
+    public static double GramsPer(MeasuringUnit? unit) => unit switch
+    {
+        MeasuringUnit.Liter or MeasuringUnit.Kilogram => 1000,
+        MeasuringUnit.Piece => 100,
+        MeasuringUnit.Tablespoon => 15,
+        MeasuringUnit.Teaspoon => 5,
+        _ => 1
+    };
+}

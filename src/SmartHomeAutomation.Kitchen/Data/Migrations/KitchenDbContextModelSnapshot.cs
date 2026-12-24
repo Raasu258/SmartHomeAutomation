@@ -17,7 +17,7 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224225348_FridgeFreezer";
+    public override string LastMigrationId => "20261224225646_BeltDrive";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -316,6 +316,15 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid?>("ProductId")
                     .HasColumnType("uuid");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Drive", "SmartHomeAutomation.Kitchen.Domain.Entities.Station.Drive#BeltDrive", b1 =>
+                    {
+                        b1.Property<double>("MaxSpeed")
+                            .HasColumnType("double precision");
+
+                        b1.Property<double>("Torque")
+                            .HasColumnType("double precision");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Placement", "SmartHomeAutomation.Kitchen.Domain.Entities.Station.Placement#Placement", b1 =>
                     {

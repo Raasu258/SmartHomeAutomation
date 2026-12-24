@@ -67,7 +67,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 ## Erledigt (Dezember 2026)
 
 - ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
-  Rezepte → [`simulated-kitchen.md`](simulated-kitchen.md).
+  Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ HTTPS in nginx mit eigenem Zertifikat → [`https.md`](https.md).
 - ✅ Umstieg auf .NET 11.
 - ✅ Nur noch nginx ist von außen erreichbar, drei getrennte Netze für Oberfläche, Geräte und Datenbank → [`README.md`](README.md), "Sicherheit".

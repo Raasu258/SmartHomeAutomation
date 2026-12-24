@@ -24,21 +24,24 @@ internal sealed class Station
     public Guid? ProductId { get; private set; }
     public decimal? Capacity { get; private set; }   // nur Dosierer, in der Einheit des Produkts
 
+    public BeltDrive? Drive { get; private set; }    // nur Band
+
     // Nur Schränke. Reicht zum Ausprobieren, mit dem echten Bestand hat das nichts zu tun.
     private readonly List<StoredItem> _contents = [];
     public IReadOnlyCollection<StoredItem> Contents => _contents;
 
     private Station() { }  // für EF Core
 
-    public Station(string name, StationKind kind, Placement placement, bool isSimulated = true, Guid? productId = null, decimal? capacity = null)
+    public Station(string name, StationKind kind, Placement placement, bool isSimulated = true, Guid? productId = null, decimal? capacity = null,
+        BeltDrive? drive = null)
     {
         EnumGuard.ThrowIfUndefined(kind);
         Id = Guid.CreateVersion7();
         Kind = kind;
-        Change(name, placement, isSimulated, productId, capacity);
+        Change(name, placement, isSimulated, productId, capacity, drive);
     }
 
-    public void Change(string name, Placement placement, bool isSimulated, Guid? productId, decimal? capacity)
+    public void Change(string name, Placement placement, bool isSimulated, Guid? productId, decimal? capacity, BeltDrive? drive = null)
     {
         // Erst alles prüfen, dann ändern.
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -56,12 +59,17 @@ internal sealed class Station
             throw new ArgumentException(T("Ein Fassungsvermögen hat nur der Dosierer."), nameof(capacity));
         if (capacity is { } value)
             Quantity.ThrowIfInvalid(value, nameof(capacity));
+        if (Kind != StationKind.Transporter && drive is not null)
+            throw new ArgumentException(T("Einen Bandmotor hat nur das Band."), nameof(drive));
+        if (drive is not null && !(drive is { Torque: >= 0.05 and <= 100, MaxSpeed: >= 0.02 and <= 1 }))
+            throw new ArgumentException(T("Der Motor braucht 0,05 bis 100 Nm und 0,02 bis 1 m/s."), nameof(drive));
 
         Name = name;
         Placement = placement with { Rotation = (placement.Rotation % 360 + 360) % 360 };   // -90 → 270
         IsSimulated = Kind.IsDevice() && isSimulated;
         ProductId = productId;
         Capacity = capacity;
+        Drive = Kind == StationKind.Transporter ? drive ?? Drive ?? BeltDrive.Default : null;
     }
 
     public decimal AmountOf(Guid productId) => _contents.FirstOrDefault(i => i.ProductId == productId)?.Amount ?? 0;
