@@ -8,10 +8,10 @@ public static class MeasuringUnitLabels
         MeasuringUnit.Kilogram => "kg",
         MeasuringUnit.Milliliter => "ml",
         MeasuringUnit.Liter => "l",
-        MeasuringUnit.Piece => "Stück",
-        MeasuringUnit.Tablespoon => "EL",
-        MeasuringUnit.Teaspoon => "TL",
-        MeasuringUnit.Pinch => "Prise",
+        MeasuringUnit.Piece => T("Stück"),
+        MeasuringUnit.Tablespoon => T("EL"),
+        MeasuringUnit.Teaspoon => T("TL"),
+        MeasuringUnit.Pinch => T("Prise"),
         _ => unit.ToString()
     };
 }

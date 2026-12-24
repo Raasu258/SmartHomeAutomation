@@ -22,16 +22,16 @@ internal sealed class ProductBarcode
     public ProductBarcode(Guid variantId, string code, Guid? storeId)
     {
         if (variantId == Guid.Empty)
-            throw new ArgumentException("Varianten-Id darf nicht leer sein.", nameof(variantId));
+            throw new ArgumentException(T("Varianten-Id darf nicht leer sein."), nameof(variantId));
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         code = Gtin.Normalize(code);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(code.Length, MaxCodeLength, nameof(code));
 
         var kind = KindOf(code);
         if (kind == BarcodeKind.StoreCode && storeId is null)
-            throw new ArgumentException($"'{code}' ist kein weltweit gültiger GTIN, sondern ein laden-interner Code. Bitte den Laden angeben.", nameof(code));
+            throw new ArgumentException(T($"'{code}' ist kein weltweit gültiger GTIN, sondern ein laden-interner Code. Bitte den Laden angeben."), nameof(code));
         if (kind == BarcodeKind.Gtin && storeId is not null)
-            throw new ArgumentException($"'{code}' ist ein GTIN und gilt in jedem Laden. Bitte ohne Laden anlegen.", nameof(code));
+            throw new ArgumentException(T($"'{code}' ist ein GTIN und gilt in jedem Laden. Bitte ohne Laden anlegen."), nameof(code));
 
         Id = Guid.CreateVersion7();
         VariantId = variantId;

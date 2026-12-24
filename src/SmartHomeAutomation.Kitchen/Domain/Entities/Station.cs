@@ -43,9 +43,9 @@ internal sealed class Station
         ThrowIfInvalid(placement);
 
         if (Kind == StationKind.Doser && (productId is null || productId == Guid.Empty))
-            throw new ArgumentException($"Dosierer '{name}' braucht ein Produkt.", nameof(productId));
+            throw new ArgumentException(T($"Dosierer '{name}' braucht ein Produkt."), nameof(productId));
         if (Kind != StationKind.Doser && (productId is not null || capacity is not null))
-            throw new ArgumentException("Produkt und Fassungsvermögen gibt es nur beim Dosierer.", nameof(productId));
+            throw new ArgumentException(T("Produkt und Fassungsvermögen gibt es nur beim Dosierer."), nameof(productId));
         if (capacity is { } value)
             Quantity.ThrowIfInvalid(value, nameof(capacity));
 
@@ -59,18 +59,18 @@ internal sealed class Station
     private static void ThrowIfInvalid(Placement placement)
     {
         ArgumentNullException.ThrowIfNull(placement);
-        ThrowIfOutside(placement.X, -MaxDistance, MaxDistance, "Rechts");
-        ThrowIfOutside(placement.Y, 0, MaxSize, "Höhe über dem Boden");
-        ThrowIfOutside(placement.Z, -MaxDistance, MaxDistance, "Vorne");
-        ThrowIfOutside(placement.Width, MinSize, MaxSize, "Breite");
-        ThrowIfOutside(placement.Height, MinSize, MaxSize, "Höhe");
-        ThrowIfOutside(placement.Depth, MinSize, MaxSize, "Tiefe");
+        ThrowIfOutside(placement.X, -MaxDistance, MaxDistance, T("Rechts"));
+        ThrowIfOutside(placement.Y, 0, MaxSize, T("Höhe über dem Boden"));
+        ThrowIfOutside(placement.Z, -MaxDistance, MaxDistance, T("Vorne"));
+        ThrowIfOutside(placement.Width, MinSize, MaxSize, T("Breite"));
+        ThrowIfOutside(placement.Height, MinSize, MaxSize, T("Höhe"));
+        ThrowIfOutside(placement.Depth, MinSize, MaxSize, T("Tiefe"));
     }
 
     // Als "nicht drin" geschrieben, damit auch NaN durchfällt: Damit ist jeder Vergleich false.
     private static void ThrowIfOutside(double value, double min, double max, string label)
     {
         if (!(value >= min && value <= max))
-            throw new ArgumentOutOfRangeException(paramName: null, $"{label} muss zwischen {min} und {max} Metern liegen.");
+            throw new ArgumentOutOfRangeException(paramName: null, T($"{label} muss zwischen {min} und {max} Metern liegen."));
     }
 }

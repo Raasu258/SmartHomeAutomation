@@ -53,12 +53,12 @@ internal sealed class MqttStationGateway : BackgroundService, IStationGateway
             {
                 ct.ThrowIfCancellationRequested();
                 if (GetState(stationId) is null)
-                    return new StationResult(command.Id, false, "Die Station meldet sich nicht mehr.");
+                    return new StationResult(command.Id, false, Mark("Die Station meldet sich nicht mehr."));
 
                 // Neu gestartet: Sie meldet sich, weiß aber nichts mehr von dem Befehl.
                 if (_states.TryGetValue(stationId, out var last) && last.At > sentAt + PickUpTime && last.State.CommandId != command.Id
                     && !answer.Task.IsCompleted)
-                    return new StationResult(command.Id, false, "Die Station hat den Befehl verloren.");
+                    return new StationResult(command.Id, false, Mark("Die Station hat den Befehl verloren."));
             }
             return await answer.Task;
         }

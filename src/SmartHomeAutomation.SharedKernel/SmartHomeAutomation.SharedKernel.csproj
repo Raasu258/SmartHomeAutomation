@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Winzige Bausteine, die alle Module teilen (z. B. der Fehlervertrag). Keine Abhängigkeiten, keine Fachlogik. -->
+  <!-- Winzige Bausteine, die alle Module teilen (z. B. der Fehlervertrag). Keine Fachlogik, einzige Abhängigkeit sind die Übersetzungen. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartHomeAutomation.Localization\SmartHomeAutomation.Localization.csproj" />
+  </ItemGroup>
 
 </Project>

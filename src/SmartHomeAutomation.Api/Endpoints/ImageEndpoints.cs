@@ -75,7 +75,7 @@ internal static class ImageEndpoints
     {
         null or "thumbnail" => ImageVariant.Thumbnail,
         "full" => ImageVariant.Full,
-        _ => throw new ArgumentException($"Unbekannte Größe '{size}'. Erlaubt: thumbnail, full."),
+        _ => throw new ArgumentException(T($"Unbekannte Größe '{size}'. Erlaubt: thumbnail, full.")),
     };
 
     private static Results<FileContentHttpResult, NotFound> ToFile(ImageContent? image, HttpResponse response)
@@ -90,7 +90,7 @@ internal static class ImageEndpoints
     private static async Task<byte[]> ReadAllBytesAsync(IFormFile file, CancellationToken ct)
     {
         if (file.Length > ImageProcessor.MaxUploadBytes)
-            throw new ArgumentException($"Die Datei ist zu groß (höchstens {ImageProcessor.MaxUploadBytes / 1024 / 1024} MB).");
+            throw new ArgumentException(T($"Die Datei ist zu groß (höchstens {ImageProcessor.MaxUploadBytes / 1024 / 1024} MB)."));
 
         using var buffer = new MemoryStream((int)file.Length);
         await file.CopyToAsync(buffer, ct);

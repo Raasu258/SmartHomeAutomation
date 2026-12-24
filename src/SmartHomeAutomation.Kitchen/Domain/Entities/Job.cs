@@ -61,7 +61,7 @@ internal sealed class Job
             _ => false,
         };
         if (!allowed)
-            throw new ConflictException($"Ein Job im Status {Status} kann nicht auf {next} wechseln.");
+            throw new ConflictException(T($"Ein Job im Status {Status} kann nicht auf {next} wechseln."));
 
         Status = next;
     }
@@ -70,14 +70,14 @@ internal sealed class Job
     private void EnsurePending()
     {
         if (Status != JobStatus.Pending)
-            throw new ConflictException($"Nur geplante Jobs lassen sich ändern, '{Name}' ist {Status}.");
+            throw new ConflictException(T($"Nur geplante Jobs lassen sich ändern, '{Name}' ist {Status}."));
     }
 
     // Ein laufender Job hat noch Ware reserviert.
     public void EnsureCanBeDeleted()
     {
         if (Status == JobStatus.Running)
-            throw new ConflictException($"'{Name}' läuft noch. Erst abschließen oder abbrechen.");
+            throw new ConflictException(T($"'{Name}' läuft noch. Erst abschließen oder abbrechen."));
     }
 
     public void Rename(string name)
@@ -102,7 +102,7 @@ internal sealed class Job
     {
         EnsurePending();
         if (dueDate.Kind != DateTimeKind.Utc)
-            throw new ArgumentException("DueDate muss in UTC angegeben werden.", nameof(dueDate));
+            throw new ArgumentException(T("DueDate muss in UTC angegeben werden."), nameof(dueDate));
         DueDate = dueDate;
     }
 

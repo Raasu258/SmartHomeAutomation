@@ -12,6 +12,7 @@ COPY src/SmartHomeAutomation.Kitchen/SmartHomeAutomation.Kitchen.csproj     src/
 COPY src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj src/SmartHomeAutomation.Inventory/
 COPY src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj     src/SmartHomeAutomation.Kitchen.Contracts/
 COPY src/SmartHomeAutomation.Inventory.Contracts/SmartHomeAutomation.Inventory.Contracts.csproj src/SmartHomeAutomation.Inventory.Contracts/
+COPY src/SmartHomeAutomation.Localization/SmartHomeAutomation.Localization.csproj               src/SmartHomeAutomation.Localization/
 COPY src/SmartHomeAutomation.SharedKernel/SmartHomeAutomation.SharedKernel.csproj               src/SmartHomeAutomation.SharedKernel/
 # Nur die native Bildbibliothek (libvips) für die eigene Plattform holen statt für alle zehn (spart ca. 160 MB).
 # uname -m liefert x86_64 bzw. aarch64 (Raspberry Pi), .NET erwartet x64 bzw. arm64.

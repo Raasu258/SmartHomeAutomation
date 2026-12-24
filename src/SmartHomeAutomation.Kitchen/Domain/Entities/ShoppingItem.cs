@@ -33,7 +33,7 @@ internal sealed class ShoppingItem
     public ShoppingItem(Guid productId, string productName, decimal amount, MeasuringUnit unit) : this(productName)
     {
         if (productId == Guid.Empty)
-            throw new ArgumentException("ProductId darf nicht leer sein.", nameof(productId));
+            throw new ArgumentException(T("ProductId darf nicht leer sein."), nameof(productId));
         ProductId = productId;
         ChangeShortage(productName, amount, unit);
     }

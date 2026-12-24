@@ -59,7 +59,7 @@ internal sealed class ProductVariant
     public void MoveTo(Guid productId)
     {
         if (productId == Guid.Empty)
-            throw new ArgumentException("Produkt-Id darf nicht leer sein.", nameof(productId));
+            throw new ArgumentException(T("Produkt-Id darf nicht leer sein."), nameof(productId));
         ProductId = productId;
     }
 

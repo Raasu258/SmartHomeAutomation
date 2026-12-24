@@ -17,7 +17,7 @@ internal sealed class CustomFieldValue
     internal CustomFieldValue(Guid customFieldId, string value)
     {
         if (customFieldId == Guid.Empty)
-            throw new ArgumentException("CustomFieldId darf nicht leer sein.", nameof(customFieldId));
+            throw new ArgumentException(T("CustomFieldId darf nicht leer sein."), nameof(customFieldId));
 
         Id = Guid.CreateVersion7();
         CustomFieldId = customFieldId;

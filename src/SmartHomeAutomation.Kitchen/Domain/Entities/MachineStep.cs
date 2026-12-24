@@ -51,22 +51,22 @@ internal sealed class MachineStep
         var instruction = string.IsNullOrWhiteSpace(input.Instruction) ? null : input.Instruction.Trim();
         var isTimed = kind is MachineStepKind.Mix or MachineStepKind.Wait;
 
-        Require(input.RecipeStep is null or > 0, "Rezeptschritte zählen ab 1.");
-        Require(instruction is null || instruction.Length <= MaxInstructionLength, $"Die Anweisung ist zu lang (höchstens {MaxInstructionLength} Zeichen).");
+        Require(input.RecipeStep is null or > 0, T("Rezeptschritte zählen ab 1."));
+        Require(instruction is null || instruction.Length <= MaxInstructionLength, T($"Die Anweisung ist zu lang (höchstens {MaxInstructionLength} Zeichen)."));
 
-        Require(input.ProductId is null || kind is MachineStepKind.Dose or MachineStepKind.Manual, "Ein Produkt gibt es nur beim Dosieren und bei Handarbeit.");
-        Require(input.ProductId is not null || kind != MachineStepKind.Dose, "Beim Dosieren fehlt das Produkt.");
-        Require((input.ProductId is null) == (input.Amount is null) && (input.ProductId is null) == (input.Unit is null), "Produkt, Menge und Einheit gehören zusammen.");
-        Require(kind != MachineStepKind.Dose || !input.Unit!.Value.IsEstimate(), "Eine Maschine braucht eine genaue Menge, keine Prise.");
-        Require(kind != MachineStepKind.Manual || instruction is not null || input.ProductId is not null, "Es fehlt, was zu tun ist.");
+        Require(input.ProductId is null || kind is MachineStepKind.Dose or MachineStepKind.Manual, T("Ein Produkt gibt es nur beim Dosieren und bei Handarbeit."));
+        Require(input.ProductId is not null || kind != MachineStepKind.Dose, T("Beim Dosieren fehlt das Produkt."));
+        Require((input.ProductId is null) == (input.Amount is null) && (input.ProductId is null) == (input.Unit is null), T("Produkt, Menge und Einheit gehören zusammen."));
+        Require(kind != MachineStepKind.Dose || !input.Unit!.Value.IsEstimate(), T("Eine Maschine braucht eine genaue Menge, keine Prise."));
+        Require(kind != MachineStepKind.Manual || instruction is not null || input.ProductId is not null, T("Es fehlt, was zu tun ist."));
 
-        Require((input.TargetTemperature is not null) == (kind == MachineStepKind.Heat), "Eine Temperatur braucht es beim Erhitzen, und nur dort.");
-        Require(input.TargetTemperature is null or >= MinTemperature and <= MaxTemperature, $"Die Temperatur muss zwischen {MinTemperature} und {MaxTemperature} °C liegen.");
-        Require(input.Seconds is >= 0 and <= MaxSeconds, "Die Dauer muss zwischen 0 und 24 Stunden liegen.");
-        Require(input.Seconds > 0 || !isTimed, "Es fehlt die Dauer.");
-        Require(input.Seconds == 0 || isTimed || kind == MachineStepKind.Heat, "Eine Dauer gibt es nur beim Erhitzen, Rühren und Warten.");
-        Require(input.Power is null || kind is MachineStepKind.Heat or MachineStepKind.Mix, "Eine Leistung gibt es nur beim Erhitzen und Rühren.");
-        Require(input.Power is null or >= MinPower and <= 100, $"Die Leistung muss zwischen {MinPower} und 100 % liegen.");
+        Require((input.TargetTemperature is not null) == (kind == MachineStepKind.Heat), T("Eine Temperatur braucht es beim Erhitzen, und nur dort."));
+        Require(input.TargetTemperature is null or >= MinTemperature and <= MaxTemperature, T($"Die Temperatur muss zwischen {MinTemperature} und {MaxTemperature} °C liegen."));
+        Require(input.Seconds is >= 0 and <= MaxSeconds, T("Die Dauer muss zwischen 0 und 24 Stunden liegen."));
+        Require(input.Seconds > 0 || !isTimed, T("Es fehlt die Dauer."));
+        Require(input.Seconds == 0 || isTimed || kind == MachineStepKind.Heat, T("Eine Dauer gibt es nur beim Erhitzen, Rühren und Warten."));
+        Require(input.Power is null || kind is MachineStepKind.Heat or MachineStepKind.Mix, T("Eine Leistung gibt es nur beim Erhitzen und Rühren."));
+        Require(input.Power is null or >= MinPower and <= 100, T($"Die Leistung muss zwischen {MinPower} und 100 % liegen."));
 
         Id = Guid.CreateVersion7();
         Order = order;
@@ -84,7 +84,7 @@ internal sealed class MachineStep
         void Require(bool condition, string message)
         {
             if (!condition)
-                throw new ArgumentException($"Maschinenschritt {order}: {message}");
+                throw new ArgumentException(T($"Maschinenschritt {order}: {message}"));
         }
     }
 }

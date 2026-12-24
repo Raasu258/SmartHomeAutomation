@@ -40,7 +40,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
         if (Kitchen.FindInLayout(command.TargetStationId!.Value) is not { } target)
         {
-            Fail("Die Zielstation gibt es nicht mehr.");
+            Fail(Mark("Die Zielstation gibt es nicht mehr."));
             return;
         }
 

@@ -8,14 +8,19 @@ internal sealed record PlanSection(string Recipe, string? Step = null);
 
 // Ein Arbeitsschritt der Küche. Feiner als ein Maschinenschritt: Aus "5 g Salz dosieren" wird
 // Topf zum Salz, Salz dosieren.
-internal abstract record PlannedStep(PlanSection Section, string Text)
+//
+// Der Text ist eine Funktion: Jeder, der gerade zuschaut, bekommt ihn in seiner Sprache, egal wer den Job gestartet hat.
+internal abstract record PlannedStep(PlanSection Section, Func<string> GetText)
 {
+    public string Text => GetText();
+
+
     public RunStepDto ToDto() => new(Section.Recipe, Text, (this as UseStation)?.StationId, Section.Step, this is AskPerson);
 }
 
-internal sealed record UseStation(PlanSection Section, string Text, Guid StationId, StationCommand Command) : PlannedStep(Section, Text);
+internal sealed record UseStation(PlanSection Section, Func<string> GetText, Guid StationId, StationCommand Command) : PlannedStep(Section, GetText);
 
-internal sealed record WaitTime(PlanSection Section, string Text, TimeSpan Duration) : PlannedStep(Section, Text);
+internal sealed record WaitTime(PlanSection Section, Func<string> GetText, TimeSpan Duration) : PlannedStep(Section, GetText);
 
 // Kann keine Station. Die Küche wartet, bis jemand bestätigt.
-internal sealed record AskPerson(PlanSection Section, string Text) : PlannedStep(Section, Text);
+internal sealed record AskPerson(PlanSection Section, Func<string> GetText) : PlannedStep(Section, GetText);

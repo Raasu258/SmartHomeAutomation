@@ -18,10 +18,10 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
         var (status, title) = exception switch
         {
             // Kaputtes JSON, fehlender Body usw. Wird in Development als Exception geworfen.
-            BadHttpRequestException bad => (bad.StatusCode, "Ungültiger Request"),
-            ArgumentException => (StatusCodes.Status400BadRequest, "Ungültige Eingabe"),
-            ConflictException => (StatusCodes.Status409Conflict, "Konflikt"),
-            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Konflikt"),
+            BadHttpRequestException bad => (bad.StatusCode, T("Ungültiger Request")),
+            ArgumentException => (StatusCodes.Status400BadRequest, T("Ungültige Eingabe")),
+            ConflictException => (StatusCodes.Status409Conflict, T("Konflikt")),
+            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, T("Konflikt")),
             _ => (0, null)
         };
 
@@ -30,7 +30,7 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
 
         // Die Meldung von EF ist englisch und technisch.
         var detail = exception is DbUpdateConcurrencyException
-            ? "Das wurde gerade auf einem anderen Gerät geändert. Bitte neu laden."
+            ? T("Das wurde gerade auf einem anderen Gerät geändert. Bitte neu laden.")
             : exception.Message;
 
         context.Response.StatusCode = status;

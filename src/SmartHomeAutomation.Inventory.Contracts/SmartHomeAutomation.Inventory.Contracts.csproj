@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Nur DTOs und Enums, keine Abhängigkeiten.
+  <!-- Nur DTOs und Enums. Einzige Abhängigkeit sind die Übersetzungen (Kürzel der Einheiten).
        Wird von Api, Kitchen, Web und Mobile geteilt, ohne dass EF/Npgsql ins Frontend wandert. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartHomeAutomation.Localization\SmartHomeAutomation.Localization.csproj" />
+  </ItemGroup>
 
 </Project>

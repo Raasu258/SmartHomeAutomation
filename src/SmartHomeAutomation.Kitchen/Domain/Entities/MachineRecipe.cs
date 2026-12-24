@@ -38,12 +38,12 @@ internal sealed class MachineRecipe
     internal void ReplaceSteps(Recipe recipe, IReadOnlyList<MachineStepInput> inputs)
     {
         if (inputs.Count == 0)
-            throw new ArgumentException("Das Maschinenrezept hat keine Schritte.");
+            throw new ArgumentException(T("Das Maschinenrezept hat keine Schritte."));
 
         // Erst alles prüfen, dann ersetzen. Bei einem Fehler bleibt der alte Stand vollständig erhalten.
         var steps = inputs.Select((input, i) => new MachineStep(i + 1, input)).ToList();
         foreach (var step in steps.Where(s => s.RecipeStep > recipe.CookingSteps.Count))
-            throw new ArgumentException($"Maschinenschritt {step.Order}: Einen Rezeptschritt {step.RecipeStep} gibt es nicht.");
+            throw new ArgumentException(T($"Maschinenschritt {step.Order}: Einen Rezeptschritt {step.RecipeStep} gibt es nicht."));
         foreach (var productId in steps.Select(s => s.ProductId).OfType<Guid>().Distinct())
             EnsureRecipeHasEnough(recipe, productId, steps);
 
@@ -69,10 +69,10 @@ internal sealed class MachineRecipe
     {
         var ingredients = recipe.Ingredients.Where(i => i.ProductId == productId).ToList();
         if (ingredients.Count == 0)
-            throw new ArgumentException($"Produkt {productId} ist keine Zutat dieses Rezepts.");
+            throw new ArgumentException(T($"Produkt {productId} ist keine Zutat dieses Rezepts."));
         if (CalculateRest(ingredients, steps) is { Amount: < 0 } rest)
             throw new ArgumentException(
-                $"Produkt {productId}: Das Maschinenrezept verwendet {-rest.Amount:0.###} {rest.Unit.ToLabel()} mehr als das Rezept.");
+                T($"Produkt {productId}: Das Maschinenrezept verwendet {-rest.Amount:0.###} {rest.Unit.ToLabel()} mehr als das Rezept."));
     }
 
     // null = lässt sich nicht vergleichen, weil im Rezept eine Prise steht. Genau dafür ist das Maschinenrezept da:
@@ -91,5 +91,5 @@ internal sealed class MachineRecipe
     private static decimal ConvertTo(MeasuringUnit unit, decimal amount, MeasuringUnit from) =>
         MeasuringUnitConversion.TryConvert(amount, from, unit, out var converted)
             ? converted
-            : throw new ArgumentException($"{from.ToLabel()} lässt sich nicht in {unit.ToLabel()} (Einheit im Rezept) umrechnen.");
+            : throw new ArgumentException(T($"{from.ToLabel()} lässt sich nicht in {unit.ToLabel()} (Einheit im Rezept) umrechnen."));
 }

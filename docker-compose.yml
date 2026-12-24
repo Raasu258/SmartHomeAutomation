@@ -27,6 +27,7 @@ services:
       # Aus .env (Vorlage: .env.example). ":-" heißt: Fehlt der Wert, ist er leer und die Funktion aus.
       Auth__Password: "${AUTH_PASSWORD:-}"
       Auth__ApiKey: "${AUTH_API_KEY:-}"
+      Language: "${APP_LANGUAGE:-de}"
       Mqtt__Host: "${MQTT_HOST:-}"
       Mqtt__Username: "${MQTT_USERNAME:-}"
       Mqtt__Password: "${MQTT_PASSWORD:-}"

@@ -36,7 +36,7 @@ internal static class StockConsumption
         if (available - reserved >= amount)
             return;
 
-        var hint = reserved > 0 ? $" (davon {reserved:0.###} für laufende Jobs reserviert)" : "";
-        throw new ConflictException($"Nicht genug Bestand: {available:0.###} vorhanden{hint}, {amount:0.###} angefordert.");
+        var hint = reserved > 0 ? T($" (davon {reserved:0.###} für laufende Jobs reserviert)") : "";
+        throw new ConflictException(T($"Nicht genug Bestand: {available:0.###} vorhanden{hint}, {amount:0.###} angefordert."));
     }
 }

@@ -26,7 +26,7 @@ internal sealed class MachineRecipeService(KitchenDbContext db, IProductCatalog 
         if (recipe is null)
             return null;
         if (recipe.Revision != request.RecipeRevision)
-            throw new ConflictException("Das Rezept wurde inzwischen geändert. Bitte neu laden und noch einmal prüfen.");
+            throw new ConflictException(T("Das Rezept wurde inzwischen geändert. Bitte neu laden und noch einmal prüfen."));
 
         // Dass jedes Produkt eine Zutat des Rezepts ist, prüft die Entity. Dann gibt es das Produkt auch.
         recipe.ChangeMachineRecipe(request.Steps);

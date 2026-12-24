@@ -8,4 +8,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
   </PropertyGroup>
+
+  <!-- T("…") für übersetzte Texte ohne using in jeder Datei. Alle Projekte sehen Localization über die Contracts
+       bzw. den SharedKernel. Anleitung: src/docu/languages.md -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'SmartHomeAutomation.Localization'">
+    <Using Include="SmartHomeAutomation.Localization.Texts" Static="true" />
+  </ItemGroup>
 </Project>

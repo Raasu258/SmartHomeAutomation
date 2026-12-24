@@ -25,7 +25,7 @@ internal sealed class Ingredient
     internal Ingredient(Guid productId, decimal amount, MeasuringUnit unit, string? note)
     {
         if (productId == Guid.Empty)
-            throw new ArgumentException("ProductId darf nicht leer sein.", nameof(productId));
+            throw new ArgumentException(T("ProductId darf nicht leer sein."), nameof(productId));
         Quantity.ThrowIfInvalid(amount);
         EnumGuard.ThrowIfUndefined(unit);
 

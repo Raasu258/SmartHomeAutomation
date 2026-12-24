@@ -7,6 +7,7 @@ COPY Directory.Build.props Directory.Packages.props ./
 COPY src/SmartHomeAutomation.Simulator/SmartHomeAutomation.Simulator.csproj                     src/SmartHomeAutomation.Simulator/
 COPY src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj     src/SmartHomeAutomation.Kitchen.Contracts/
 COPY src/SmartHomeAutomation.Inventory.Contracts/SmartHomeAutomation.Inventory.Contracts.csproj src/SmartHomeAutomation.Inventory.Contracts/
+COPY src/SmartHomeAutomation.Localization/SmartHomeAutomation.Localization.csproj               src/SmartHomeAutomation.Localization/
 RUN dotnet restore src/SmartHomeAutomation.Simulator/SmartHomeAutomation.Simulator.csproj
 
 COPY src/ src/

@@ -77,14 +77,14 @@ internal class Product
     public void ChangeDefaultStorageLocation(Guid? locationId)
     {
         if (locationId == Guid.Empty)
-            throw new ArgumentException("Lagerort-Id darf nicht leer sein. Kein Lagerort = null.", nameof(locationId));
+            throw new ArgumentException(T("Lagerort-Id darf nicht leer sein. Kein Lagerort = null."), nameof(locationId));
         DefaultStorageLocationId = locationId;
     }
     
     public void ChangeCategory(Guid? categoryId)
     {
         if (categoryId == Guid.Empty)
-            throw new ArgumentException("Kategorie-Id darf nicht leer sein. Keine Kategorie = null.", nameof(categoryId));
+            throw new ArgumentException(T("Kategorie-Id darf nicht leer sein. Keine Kategorie = null."), nameof(categoryId));
         CategoryId = categoryId;
     }
 
@@ -93,7 +93,7 @@ internal class Product
         if (minimumStock is { } minimum)
             Quantity.ThrowIfInvalid(minimum, nameof(minimumStock));
         if (minimumStock is not null && isAlwaysAvailable)
-            throw new ArgumentException("Was immer verfügbar ist, braucht keinen Mindestbestand.", nameof(minimumStock));
+            throw new ArgumentException(T("Was immer verfügbar ist, braucht keinen Mindestbestand."), nameof(minimumStock));
 
         MinimumStock = minimumStock;
         IsAlwaysAvailable = isAlwaysAvailable;
@@ -103,7 +103,7 @@ internal class Product
     public void ChangeImage(Guid? imageId)
     {
         if (imageId == Guid.Empty)
-            throw new ArgumentException("Bild-Id darf nicht leer sein. Kein Bild = null.", nameof(imageId));
+            throw new ArgumentException(T("Bild-Id darf nicht leer sein. Kein Bild = null."), nameof(imageId));
         ImageId = imageId;
     }
 

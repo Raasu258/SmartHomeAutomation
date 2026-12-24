@@ -97,6 +97,14 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         var faulted = await WaitForRunAsync(r => r.Status == RunStatus.Faulted);
         Assert.True(faulted.CanRetry);
 
+        // Der Simulator meldet auf Deutsch, gestartet wurde auf Deutsch. Wer auf Englisch zuschaut, liest trotzdem Englisch.
+        Assert.Equal("Gerät reagiert nicht (simulierte Störung).", faulted.Message);
+        var english = await GetLiveAsync(language: "en");
+        Assert.Equal("The device does not react (simulated fault).", english.Run!.Message);
+        Assert.StartsWith("Dispense 150 g", english.Run.Steps[^1].Text);
+        // Ihren Zustand schickt die Station nur alle zwei Sekunden, das Ergebnis des Befehls sofort.
+        await WaitUntilAsync(async () => (await GetLiveAsync(language: "en")).Stations.Single().State?.Error == english.Run.Message);
+
         await SendAsync(HttpMethod.Post, $"{Stations}/{doser.Id}/reset", null);
         await DecideAsync(RunDecision.Retry);
         var run = await WaitForRunAsync(r => r.Status is RunStatus.Finished or RunStatus.Faulted);
@@ -209,7 +217,11 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         return response;
     }
 
-    private async Task<KitchenLiveDto> GetLiveAsync() => (await _http.GetFromJsonAsync<KitchenLiveDto>(Live, Json))!;
+    private async Task<KitchenLiveDto> GetLiveAsync(string language = "de")
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, Live) { Headers = { { "Accept-Language", language } } };
+        return await ReadAsync<KitchenLiveDto>(await _http.SendAsync(request));
+    }
 
     private async Task<RunDto> WaitForRunAsync(Func<RunDto, bool> condition)
     {

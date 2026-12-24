@@ -1,0 +1,8 @@
+<Project>
+  <!-- MSBuild nimmt nur die nächstgelegene Directory.Build.props, deshalb die im Hauptordner hier dazuholen. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TestLanguage.cs" Link="TestLanguage.cs" />
+  </ItemGroup>
+</Project>

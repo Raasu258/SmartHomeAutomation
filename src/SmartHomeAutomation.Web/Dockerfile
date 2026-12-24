@@ -9,6 +9,7 @@ COPY src/SmartHomeAutomation.Web/SmartHomeAutomation.Web.csproj                 
 COPY src/SmartHomeAutomation.UI/SmartHomeAutomation.UI.csproj                                   src/SmartHomeAutomation.UI/
 COPY src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj     src/SmartHomeAutomation.Kitchen.Contracts/
 COPY src/SmartHomeAutomation.Inventory.Contracts/SmartHomeAutomation.Inventory.Contracts.csproj src/SmartHomeAutomation.Inventory.Contracts/
+COPY src/SmartHomeAutomation.Localization/SmartHomeAutomation.Localization.csproj               src/SmartHomeAutomation.Localization/
 RUN dotnet restore src/SmartHomeAutomation.Web/SmartHomeAutomation.Web.csproj
 
 COPY src/ src/

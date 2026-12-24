@@ -10,6 +10,6 @@ public static class EnumGuard
         where TEnum : struct, Enum
     {
         if (!Enum.IsDefined(value))
-            throw new ArgumentOutOfRangeException(paramName, value, $"Unbekannter Wert für {typeof(TEnum).Name}.");
+            throw new ArgumentOutOfRangeException(paramName, value, T($"Unbekannter Wert für {typeof(TEnum).Name}."));
     }
 }

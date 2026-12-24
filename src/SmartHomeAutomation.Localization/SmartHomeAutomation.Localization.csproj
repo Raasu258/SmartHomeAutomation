@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Übersetzungen für Server, App und Simulator. Anleitung: src/docu/languages.md -->
+
+  <ItemGroup>
+    <!-- Die Dateien liegen bei der Webseite, weil auch die 3D-Ansicht (einfaches JavaScript) sie lädt.
+         So gibt es jede Übersetzung nur einmal. -->
+    <EmbeddedResource Include="..\SmartHomeAutomation.Web\wwwroot\lang\*.json" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+</Project>

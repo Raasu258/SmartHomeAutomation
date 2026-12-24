@@ -22,10 +22,10 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
         switch (command.Action)
         {
             case StationAction.Stop:
-                Fail("Gestoppt.");
+                Fail(Mark("Gestoppt."));
                 return;
             case StationAction.Break:
-                _error = "Gerät reagiert nicht (simulierte Störung).";
+                _error = Mark("Gerät reagiert nicht (simulierte Störung).");
                 Fail(_error);
                 return;
             case StationAction.Reset:
@@ -79,16 +79,17 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
         kitchen.Report(Layout.Id, new StationResult(command.Id, succeeded, error, DosedSoFar));
     }
 
+    // Mark = wird übersetzt, aber erst in der Api. Deshalb feste Sätze ohne Namen darin.
     private string? RefuseReason(StationCommand command)
     {
         if (_error is not null)
             return _error;
         if (Current is not null)
-            return $"'{Layout.Name}' arbeitet noch.";
+            return Mark("Die Station arbeitet noch.");
         if (!CanDo(command))
-            return $"'{Layout.Name}' kann das nicht: {command.Action}.";
+            return Mark("Diesen Befehl kennt die Station nicht.");
         if (NeedsPot && kitchen.KnowsPotPosition && kitchen.PotAt != Layout.Id)
-            return $"Bei '{Layout.Name}' steht kein Topf.";
+            return Mark("Hier steht kein Topf.");
         return null;
     }
 }

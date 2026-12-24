@@ -10,6 +10,7 @@
     <Project Path="src/SmartHomeAutomation.Inventory/SmartHomeAutomation.Inventory.csproj" />
     <Project Path="src/SmartHomeAutomation.Kitchen.Contracts/SmartHomeAutomation.Kitchen.Contracts.csproj" />
     <Project Path="src/SmartHomeAutomation.Kitchen/SmartHomeAutomation.Kitchen.csproj" />
+    <Project Path="src/SmartHomeAutomation.Localization/SmartHomeAutomation.Localization.csproj" />
     <Project Path="src/SmartHomeAutomation.SharedKernel/SmartHomeAutomation.SharedKernel.csproj" />
     <Project Path="src/SmartHomeAutomation.Simulator/SmartHomeAutomation.Simulator.csproj" />
     <Project Path="src/SmartHomeAutomation.UI/SmartHomeAutomation.UI.csproj" />
@@ -18,6 +19,8 @@
   <Folder Name="/src/docu/">
     <File Path="src/docu/TODO.md" />
     <File Path="src/docu/home-assistant.md" />
+    <File Path="src/docu/languages.md" />
+    <File Path="src/docu/machine-recipes.md" />
     <File Path="src/docu/simulated-kitchen.md" />
     <Folder Name="/src/docu/plan/">
       <File Path="src/docu/plan/inventory_stock_guide.md" />
@@ -35,6 +38,7 @@
     <Project Path="tests/SmartHomeAutomation.Api.Tests/SmartHomeAutomation.Api.Tests.csproj" />
     <Project Path="tests/SmartHomeAutomation.Inventory.Tests/SmartHomeAutomation.Inventory.Tests.csproj" />
     <Project Path="tests/SmartHomeAutomation.Kitchen.Tests/SmartHomeAutomation.Kitchen.Tests.csproj" />
+    <Project Path="tests/SmartHomeAutomation.Localization.Tests/SmartHomeAutomation.Localization.Tests.csproj" />
     <Project Path="tests/SmartHomeAutomation.Simulator.Tests/SmartHomeAutomation.Simulator.Tests.csproj" />
   </Folder>
 </Solution>

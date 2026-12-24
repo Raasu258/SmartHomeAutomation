@@ -36,7 +36,7 @@ internal static class AuthEndpoints
         if (!settings.IsEnabled)
             return TypedResults.NoContent();
         if (!settings.IsPassword(request.Password))
-            return TypedResults.Problem("Falsches Passwort.", statusCode: StatusCodes.Status401Unauthorized);
+            return TypedResults.Problem(T("Falsches Passwort."), statusCode: StatusCodes.Status401Unauthorized);
 
         var identity = new ClaimsIdentity(
             [new Claim(HouseholdAuth.FingerprintClaim, settings.PasswordFingerprint)], CookieAuthenticationDefaults.AuthenticationScheme);

@@ -22,9 +22,9 @@ internal sealed class StockReservation
     public StockReservation(Guid ownerId, Guid productId, decimal amount)
     {
         if (ownerId == Guid.Empty)
-            throw new ArgumentException("OwnerId darf nicht leer sein.", nameof(ownerId));
+            throw new ArgumentException(T("OwnerId darf nicht leer sein."), nameof(ownerId));
         if (productId == Guid.Empty)
-            throw new ArgumentException("ProductId darf nicht leer sein.", nameof(productId));
+            throw new ArgumentException(T("ProductId darf nicht leer sein."), nameof(productId));
         Quantity.ThrowIfInvalid(amount);
 
         Id = Guid.CreateVersion7();

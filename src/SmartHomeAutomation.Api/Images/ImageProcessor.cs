@@ -43,14 +43,14 @@ internal sealed class ImageProcessor
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Length == 0)
-            throw new ArgumentException("Die Datei ist leer.");
+            throw new ArgumentException(T("Die Datei ist leer."));
         if (input.Length > MaxUploadBytes)
-            throw new ArgumentException($"Die Datei ist zu groß (höchstens {MaxUploadBytes / 1024 / 1024} MB).");
+            throw new ArgumentException(T($"Die Datei ist zu groß (höchstens {MaxUploadBytes / 1024 / 1024} MB)."));
 
         // Schaut nur auf die ersten Bytes ("Magic Number"), dekodiert noch nichts.
         var loader = Image.FindLoadBuffer(input);
         if (loader is null || !AllowedLoaders.Contains(loader))
-            throw new ArgumentException("Unbekanntes Bildformat. Erlaubt sind JPEG, PNG, WebP und GIF.");
+            throw new ArgumentException(T("Unbekanntes Bildformat. Erlaubt sind JPEG, PNG, WebP und GIF."));
 
         try
         {
@@ -59,7 +59,7 @@ internal sealed class ImageProcessor
             {
                 if ((long)header.Width * header.Height > MaxPixels)
                     throw new ArgumentException(
-                        $"Das Bild ist zu groß ({header.Width} × {header.Height} Pixel, höchstens {MaxPixels / 1_000_000} Megapixel).");
+                        T($"Das Bild ist zu groß ({header.Width} × {header.Height} Pixel, höchstens {MaxPixels / 1_000_000} Megapixel)."));
             }
 
             // ThumbnailBuffer dreht das Bild laut EXIF-Orientierung richtig herum, bevor die Daten verworfen werden.
@@ -79,7 +79,7 @@ internal sealed class ImageProcessor
         {
             // Kaputte oder abgeschnittene Datei. Fällt oft erst beim Speichern auf, weil libvips die Pixel
             // erst dann dekodiert. Die libvips-Meldung ist technisch, deshalb nur als InnerException.
-            throw new ArgumentException("Das Bild konnte nicht gelesen werden (beschädigt oder unvollständig).", e);
+            throw new ArgumentException(T("Das Bild konnte nicht gelesen werden (beschädigt oder unvollständig)."), e);
         }
     }
 }

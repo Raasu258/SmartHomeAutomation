@@ -29,7 +29,7 @@ internal static class HouseholdAuth
                 limiter.Window = TimeSpan.FromMinutes(1);
             });
             options.OnRejected = async (context, _) => await TypedResults
-                .Problem("Zu viele Versuche. Bitte eine Minute warten.", statusCode: StatusCodes.Status429TooManyRequests)
+                .Problem(T("Zu viele Versuche. Bitte eine Minute warten."), statusCode: StatusCodes.Status429TooManyRequests)
                 .ExecuteAsync(context.HttpContext);
         });
 

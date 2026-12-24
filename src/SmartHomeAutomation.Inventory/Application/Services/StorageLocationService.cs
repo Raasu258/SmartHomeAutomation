@@ -57,7 +57,7 @@ internal sealed class StorageLocationService(InventoryDbContext db) : IStorageLo
 
         var entries = await db.StockEntries.CountAsync(e => e.StorageLocationId == id, ct);
         if (entries > 0)
-            throw new ConflictException($"In '{location.Name}' liegen noch {entries} Chargen. Erst umlagern oder verbrauchen.");
+            throw new ConflictException(T($"In '{location.Name}' liegen noch {entries} Chargen. Erst umlagern oder verbrauchen."));
 
         db.StorageLocations.Remove(location);
         await db.SaveChangesAsync(ct);
@@ -69,6 +69,6 @@ internal sealed class StorageLocationService(InventoryDbContext db) : IStorageLo
     private async Task EnsureUniqueNameAsync(Guid id, string name, CancellationToken ct)
     {
         if (await db.StorageLocations.AnyAsync(l => l.Id != id && l.Name == name, ct))
-            throw new ConflictException($"Ein Lagerort mit dem Namen '{name}' existiert bereits.");
+            throw new ConflictException(T($"Ein Lagerort mit dem Namen '{name}' existiert bereits."));
     }
 }

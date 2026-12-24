@@ -8,6 +8,7 @@ namespace SmartHomeAutomation.Api.HomeAssistant;
 
 // Was Home Assistant über Vorrat und Küche weiß. Neuer Sensor = neue Methode und eine Zeile in GetAllAsync.
 // "text" ist überall fertig formatiert, damit man es in Home Assistant direkt als Benachrichtigung schicken kann.
+// Übersetzt wird nur "text" (Sprache: Einstellung Language). Namen und Werte wie "wartet" bleiben, daran hängen Automationen.
 internal sealed class HomeAssistantSensors(
     IStockService stock, IProductCatalog catalog, IShoppingListService shoppingList, IJobService jobs, IKitchenRunner kitchen)
 {
@@ -41,7 +42,7 @@ internal sealed class HomeAssistantSensors(
         var products = await catalog.GetByIdsAsync(expiring.Select(e => e.ProductId), ct);
 
         return List("expiring", "Bald ablaufend", "mdi:clock-alert-outline",
-            expiring.Select(e => $"{Format(e.Amount, e.Unit)} {products[e.ProductId].Name} ({e.BestBefore:dd.MM.})"));
+            expiring.Select(e => T($"{Format(e.Amount, e.Unit)} {products[e.ProductId].Name} ({e.BestBefore:dd.MM.})")));
     }
 
     private async Task<HomeAssistantSensor> BelowMinimumAsync(CancellationToken ct)
@@ -52,7 +53,7 @@ internal sealed class HomeAssistantSensors(
         return List("below_minimum", "Unter Mindestbestand", "mdi:package-variant-closed-minus",
             watched
                 .Where(p => free[p.Id] < p.MinimumStock)
-                .Select(p => $"{p.Name}: {Format(free[p.Id], p.DefaultUnit)} von {Format(p.MinimumStock!.Value, p.DefaultUnit)}"));
+                .Select(p => T($"{p.Name}: {Format(free[p.Id], p.DefaultUnit)} von {Format(p.MinimumStock!.Value, p.DefaultUnit)}")));
     }
 
     private static HomeAssistantSensor RunningJob(IReadOnlyList<JobSummaryDto> jobs)

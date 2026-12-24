@@ -29,7 +29,7 @@ internal sealed class VirtualDoser(LayoutStation layout, SimulatedKitchen kitche
         if (_dosed >= command.Amount)
             Finish();
         else if (_level <= 0)
-            Fail("Der Behälter ist leer.");
+            Fail(Mark("Der Behälter ist leer."));
     }
 
     // Eine Pumpe schafft mehr als eine Förderschnecke.

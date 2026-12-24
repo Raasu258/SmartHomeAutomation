@@ -79,15 +79,15 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
     private Product FindOrCreateProduct(BookReceiptLine line, List<Product> products)
     {
         if ((line.ProductId is null) == (line.NewProduct is null))
-            throw new ArgumentException($"'{line.Text}': Entweder ein bestehendes oder ein neues Produkt angeben.");
+            throw new ArgumentException(T($"'{line.Text}': Entweder ein bestehendes oder ein neues Produkt angeben."));
 
         if (line.ProductId is { } id)
         {
             var existing = products.FirstOrDefault(p => p.Id == id)
-                ?? throw new ArgumentException($"'{line.Text}': Produkt {id} existiert nicht.");
+                ?? throw new ArgumentException(T($"'{line.Text}': Produkt {id} existiert nicht."));
             return !existing.IsArchived
                 ? existing
-                : throw new ArgumentException($"'{existing.Name}' ist archiviert und kann nicht eingelagert werden.");
+                : throw new ArgumentException(T($"'{existing.Name}' ist archiviert und kann nicht eingelagert werden."));
         }
 
         var wanted = line.NewProduct!;
@@ -145,13 +145,13 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
     private async Task EnsureReferencesExistAsync(BookReceiptRequest request, CancellationToken ct)
     {
         if (request.Lines.Count == 0)
-            throw new ArgumentException("Der Kassenzettel hat keine Zeilen.");
+            throw new ArgumentException(T("Der Kassenzettel hat keine Zeilen."));
         if (request.StoreId is { } storeId && !await db.Stores.AnyAsync(s => s.Id == storeId, ct))
-            throw new ArgumentException($"Laden {storeId} existiert nicht.");
+            throw new ArgumentException(T($"Laden {storeId} existiert nicht."));
 
         var locationIds = request.Lines.Select(l => l.StorageLocationId).Distinct().ToList();
         if (await db.StorageLocations.CountAsync(l => locationIds.Contains(l.Id), ct) != locationIds.Count)
-            throw new ArgumentException("Mindestens ein Lagerort existiert nicht.");
+            throw new ArgumentException(T("Mindestens ein Lagerort existiert nicht."));
     }
 
     // Mehrdeutige Namen fallen raus: Lieber kein Vorschlag als ein falscher.

@@ -10,7 +10,7 @@ internal sealed class NoStationGateway : IStationGateway
     public StationState? GetState(Guid stationId) => null;
 
     public Task<StationResult> ExecuteAsync(Guid stationId, StationCommand command, CancellationToken ct = default) =>
-        Task.FromResult(new StationResult(command.Id, false, "Keine Verbindung zu den Stationen."));
+        Task.FromResult(new StationResult(command.Id, false, Mark("Keine Verbindung zu den Stationen.")));
 
     public Task SendAsync(Guid stationId, StationCommand command, CancellationToken ct = default) => Task.CompletedTask;
     public Task StopAllAsync(CancellationToken ct = default) => Task.CompletedTask;

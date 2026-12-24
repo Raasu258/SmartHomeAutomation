@@ -21,9 +21,9 @@ internal sealed class BarcodePhotoReader
     public IReadOnlyList<string> Read(byte[] photo)
     {
         if (photo.Length == 0)
-            throw new ArgumentException("Die Datei ist leer.");
+            throw new ArgumentException(T("Die Datei ist leer."));
         if (photo.Length > MaxUploadBytes)
-            throw new ArgumentException($"Die Datei ist zu groß (höchstens {MaxUploadBytes / 1024 / 1024} MB).");
+            throw new ArgumentException(T($"Die Datei ist zu groß (höchstens {MaxUploadBytes / 1024 / 1024} MB)."));
 
         var (pixels, width, height) = ToGrayscale(photo);
         var source = new RGBLuminanceSource(pixels, width, height, RGBLuminanceSource.BitmapFormat.Gray8);
@@ -44,7 +44,7 @@ internal sealed class BarcodePhotoReader
         }
         catch (VipsException e)
         {
-            throw new ArgumentException("Das Bild konnte nicht gelesen werden (beschädigt oder unbekanntes Format).", e);
+            throw new ArgumentException(T("Das Bild konnte nicht gelesen werden (beschädigt oder unbekanntes Format)."), e);
         }
     }
 }

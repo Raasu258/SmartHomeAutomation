@@ -9,12 +9,10 @@ internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<Plann
 {
     private readonly Lock _lock = new();
     private readonly DateTime _startedAt = DateTime.UtcNow;
-    private readonly List<RunStepDto> _steps =
-        steps.Select(s => s.ToDto()).ToList();
 
     private int _current;
     private RunStatus _status = RunStatus.Cooking;
-    private string? _message;
+    private Func<string>? _message;   // Funktion aus demselben Grund wie bei PlannedStep
     private bool _canRetry;
     private TaskCompletionSource<RunDecision>? _decision;   // gesetzt, solange auf den Nutzer gewartet wird
 
@@ -35,7 +33,7 @@ internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<Plann
     }
 
     // Hält an, bis der Nutzer sich entschieden hat.
-    public async Task<RunDecision> AskAsync(RunStatus status, string message, bool canRetry, CancellationToken ct)
+    public async Task<RunDecision> AskAsync(RunStatus status, Func<string> message, bool canRetry, CancellationToken ct)
     {
         TaskCompletionSource<RunDecision> decision;
         lock (_lock)
@@ -53,9 +51,9 @@ internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<Plann
         lock (_lock)
         {
             if (_decision is null || !IsActiveUnlocked || step != _current)
-                throw new ConflictException("Die Küche ist schon weiter.");
+                throw new ConflictException(T("Die Küche ist schon weiter."));
             if (decision == RunDecision.Retry && !_canRetry)
-                throw new ConflictException("Dieser Schritt lässt sich nicht wiederholen.");
+                throw new ConflictException(T("Dieser Schritt lässt sich nicht wiederholen."));
 
             _decision.SetResult(decision);
             _decision = null;
@@ -63,7 +61,7 @@ internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<Plann
         }
     }
 
-    public void End(RunStatus status, string? message = null)
+    public void End(RunStatus status, Func<string>? message = null)
     {
         lock (_lock)
         {
@@ -75,6 +73,6 @@ internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<Plann
     public RunDto ToDto()
     {
         lock (_lock)
-            return new RunDto(jobId, jobName, _startedAt, _status, _current, _steps, _message, _canRetry);
+            return new RunDto(jobId, jobName, _startedAt, _status, _current, steps.Select(s => s.ToDto()).ToList(), _message?.Invoke(), _canRetry);
     }
 }

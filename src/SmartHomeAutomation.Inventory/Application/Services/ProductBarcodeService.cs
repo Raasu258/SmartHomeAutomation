@@ -32,12 +32,12 @@ internal sealed class ProductBarcodeService(InventoryDbContext db, IProductLooku
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Code);
 
         var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.ProductId, ct)
-            ?? throw new ArgumentException($"Produkt {request.ProductId} existiert nicht.");
+            ?? throw new ArgumentException(T($"Produkt {request.ProductId} existiert nicht."));
 
         // Ob ein Laden nötig ist, sagt der Code selbst. Der Nutzer muss den Unterschied nicht kennen.
         var storeId = ProductBarcode.KindOf(Gtin.Normalize(request.Code)) == BarcodeKind.Gtin ? null : request.StoreId;
         if (storeId is { } id && !await db.Stores.AnyAsync(s => s.Id == id, ct))
-            throw new ArgumentException($"Laden {id} existiert nicht.");
+            throw new ArgumentException(T($"Laden {id} existiert nicht."));
 
         // Der Konstruktor prüft Name, Marke und Größe. Gibt es die Variante schon, wird sie verwendet.
         var variant = new ProductVariant(product.Id, request.VariantName, PackageSizeFor(request, product.DefaultUnit), request.Brand);
@@ -103,6 +103,6 @@ internal sealed class ProductBarcodeService(InventoryDbContext db, IProductLooku
     {
         var owner = await FindMatchesAsync(db.ProductBarcodes.Where(b => b.Code == barcode.Code && b.StoreId == barcode.StoreId), ct);
         if (owner.Count > 0)
-            throw new ConflictException($"Der Code '{barcode.Code}' gehört bereits zu '{owner[0].Product.Name} ({owner[0].Variant.Name})'.");
+            throw new ConflictException(T($"Der Code '{barcode.Code}' gehört bereits zu '{owner[0].Product.Name} ({owner[0].Variant.Name})'."));
     }
 }

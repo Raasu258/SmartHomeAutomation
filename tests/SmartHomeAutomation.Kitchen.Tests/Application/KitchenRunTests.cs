@@ -6,12 +6,12 @@ namespace SmartHomeAutomation.Kitchen.Tests.Application;
 
 public class KitchenRunTests
 {
-    private readonly KitchenRun _run = new(Guid.NewGuid(), "Abendessen", [new AskPerson(new("Nudeln"), "Salzen"), new AskPerson(new("Nudeln"), "Umrühren")]);
+    private readonly KitchenRun _run = new(Guid.NewGuid(), "Abendessen", [new AskPerson(new("Nudeln"), () => "Salzen"), new AskPerson(new("Nudeln"), () => "Umrühren")]);
 
     [Fact]
     public async Task Decision_ReachesTheWaitingCook()
     {
-        var asking = _run.AskAsync(RunStatus.WaitingForPerson, "Salzen", canRetry: false, CancellationToken.None);
+        var asking = _run.AskAsync(RunStatus.WaitingForPerson, () => "Salzen", canRetry: false, CancellationToken.None);
         Assert.Equal((RunStatus.WaitingForPerson, "Salzen"), (_run.ToDto().Status, _run.ToDto().Message));
 
         _run.Decide(step: 0, RunDecision.Done);
@@ -24,10 +24,10 @@ public class KitchenRunTests
     [Fact]
     public void DecisionForAnOlderStep_IsRejected()
     {
-        _ = _run.AskAsync(RunStatus.WaitingForPerson, "Salzen", canRetry: false, CancellationToken.None);
+        _ = _run.AskAsync(RunStatus.WaitingForPerson, () => "Salzen", canRetry: false, CancellationToken.None);
         _run.Decide(step: 0, RunDecision.Done);
         _run.Advance();
-        _ = _run.AskAsync(RunStatus.WaitingForPerson, "Umrühren", canRetry: false, CancellationToken.None);
+        _ = _run.AskAsync(RunStatus.WaitingForPerson, () => "Umrühren", canRetry: false, CancellationToken.None);
 
         Assert.Throws<ConflictException>(() => _run.Decide(step: 0, RunDecision.Done));
         Assert.Equal(RunStatus.WaitingForPerson, _run.ToDto().Status);
@@ -36,7 +36,7 @@ public class KitchenRunTests
     [Fact]
     public void Retry_OnlyWhenAllowed()
     {
-        _ = _run.AskAsync(RunStatus.Faulted, "Station weg", canRetry: false, CancellationToken.None);
+        _ = _run.AskAsync(RunStatus.Faulted, () => "Station weg", canRetry: false, CancellationToken.None);
 
         Assert.Throws<ConflictException>(() => _run.Decide(step: 0, RunDecision.Retry));
     }
@@ -46,7 +46,7 @@ public class KitchenRunTests
     {
         Assert.Throws<ConflictException>(() => _run.Decide(step: 0, RunDecision.Done));
 
-        _ = _run.AskAsync(RunStatus.WaitingForPerson, "Salzen", canRetry: false, CancellationToken.None);
+        _ = _run.AskAsync(RunStatus.WaitingForPerson, () => "Salzen", canRetry: false, CancellationToken.None);
         _run.End(RunStatus.Stopped);
 
         Assert.False(_run.IsActive);

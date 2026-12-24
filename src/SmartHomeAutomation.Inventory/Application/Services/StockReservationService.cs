@@ -40,7 +40,7 @@ internal sealed class StockReservationService(
             .Order()
             .ToList();
         if (missing.Count > 0)
-            throw new ConflictException($"Nicht genug freier Bestand. Es fehlen: {string.Join(", ", missing)}.");
+            throw new ConflictException(T($"Nicht genug freier Bestand. Es fehlen: {string.Join(", ", missing)}."));
 
         db.StockReservations.AddRange(needed.Select(n => new StockReservation(ownerId, n.Key, n.Value)));
         await db.SaveChangesAsync(ct);
@@ -69,11 +69,11 @@ internal sealed class StockReservationService(
         SettleAsync(ownerId, StockMovement.Discarded, (reserved, products) =>
         {
             foreach (var productId in lost.Select(l => l.ProductId).Where(id => !reserved.ContainsKey(id)))
-                throw new ArgumentException($"Produkt {productId} ist für diesen Vorgang nicht reserviert.");
+                throw new ArgumentException(T($"Produkt {productId} ist für diesen Vorgang nicht reserviert."));
 
             var taken = SumPerProduct(lost, products);
             foreach (var (productId, amount) in taken.Where(t => t.Value > reserved[t.Key]))
-                throw new ArgumentException($"'{products[productId].Name}': Verlust ({amount:0.###}) ist größer als die reservierte Menge ({reserved[productId]:0.###}).");
+                throw new ArgumentException(T($"'{products[productId].Name}': Verlust ({amount:0.###}) ist größer als die reservierte Menge ({reserved[productId]:0.###})."));
             return taken;
         }, ct);
 
@@ -124,13 +124,13 @@ internal sealed class StockReservationService(
             .Select(g =>
             {
                 var product = products.GetValueOrDefault(g.Key)
-                    ?? throw new ArgumentException($"Produkt {g.Key} existiert nicht.");
+                    ?? throw new ArgumentException(T($"Produkt {g.Key} existiert nicht."));
                 if (g.FirstOrDefault(a => !a.Unit.CanConvertTo(product.DefaultUnit)) is { } wrong)
-                    throw new ArgumentException($"'{product.Name}' wird in {product.DefaultUnit} geführt, {wrong.Unit} lässt sich nicht umrechnen.");
+                    throw new ArgumentException(T($"'{product.Name}' wird in {product.DefaultUnit} geführt, {wrong.Unit} lässt sich nicht umrechnen."));
                 // Erst summieren, dann runden: Umgerechnete Portionen haben oft mehr als 3 Nachkommastellen.
                 var sum = g.Sum(a => a.Amount > 0
                     ? StockService.ToDefaultUnit(a.Amount, a.Unit, product.DefaultUnit)
-                    : throw new ArgumentException($"'{product.Name}': Die Menge muss größer als 0 sein."));
+                    : throw new ArgumentException(T($"'{product.Name}': Die Menge muss größer als 0 sein.")));
                 return (product.Id, Amount: decimal.Round(sum, Quantity.Scale));
             })
             .Where(x => x.Amount > 0)

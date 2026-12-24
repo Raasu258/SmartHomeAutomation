@@ -15,6 +15,6 @@ public static class Quantity
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount, paramName);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(amount, Max, paramName);
         if (decimal.Round(amount, Scale) != amount)
-            throw new ArgumentOutOfRangeException(paramName, amount, $"Höchstens {Scale} Nachkommastellen.");
+            throw new ArgumentOutOfRangeException(paramName, amount, T($"Höchstens {Scale} Nachkommastellen."));
     }
 }

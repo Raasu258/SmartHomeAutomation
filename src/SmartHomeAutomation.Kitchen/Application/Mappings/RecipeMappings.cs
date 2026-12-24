@@ -8,7 +8,7 @@ namespace SmartHomeAutomation.Kitchen.Application.Mappings;
 internal static class RecipeMappings
 {
     // Wird ein Produkt nicht mehr im Katalog gefunden, zeigen wir das statt abzustürzen.
-    public const string UnknownProductName = "(unbekanntes Produkt)";
+    public static string UnknownProductName => T("(unbekanntes Produkt)");
 
     // Erwartet ein mit RecipeQueries.WithDetails geladenes Recipe
     // sowie die zugehörigen Produkte aus dem Inventory-Katalog.

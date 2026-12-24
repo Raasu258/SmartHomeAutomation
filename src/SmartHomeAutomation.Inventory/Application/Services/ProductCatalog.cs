@@ -81,9 +81,9 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
                 food.ChangeFoodDetails(details.Category, details.Diet, details.Allergens ?? [], details.Dosing);
                 break;
             case (FoodProduct, null):
-                throw new ArgumentException("Das Produkt ist ein Lebensmittel, 'food' muss angegeben werden.");
+                throw new ArgumentException(T("Das Produkt ist ein Lebensmittel, 'food' muss angegeben werden."));
             case (_, not null):
-                throw new ArgumentException("Das Produkt ist kein Lebensmittel, 'food' ist nicht erlaubt.");
+                throw new ArgumentException(T("Das Produkt ist kein Lebensmittel, 'food' ist nicht erlaubt."));
         }
 
         await EnsureUniqueNameAsync(product.Id, product.Name, ct);
@@ -121,7 +121,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
 
         // Der nächste Seed-Lauf würde ein gelöschtes Seed-Produkt ohnehin neu anlegen. Ausblenden reicht.
         if (product.Origin == ProductOrigin.Seed)
-            throw new ConflictException($"'{product.Name}' gehört zum Grundbestand und kann nur archiviert werden.");
+            throw new ConflictException(T($"'{product.Name}' gehört zum Grundbestand und kann nur archiviert werden."));
 
         if (await IsFreeAsync(product.Id, ct))
         {
@@ -183,7 +183,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
     private async Task EnsureUniqueNameAsync(Guid id, string name, CancellationToken ct)
     {
         if (await db.Products.AnyAsync(p => p.Id != id && p.Name == name, ct))
-            throw new ConflictException($"Ein Produkt mit dem Namen '{name}' existiert bereits.");
+            throw new ConflictException(T($"Ein Produkt mit dem Namen '{name}' existiert bereits."));
     }
 
     // Existiert der Lagerort? Betrifft ein anderes Objekt, deshalb hier und nicht in der Entity.
@@ -191,7 +191,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
     private async Task SetDefaultStorageLocationAsync(Product product, Guid? locationId, CancellationToken ct)
     {
         if (locationId is { } id && !await db.StorageLocations.AnyAsync(l => l.Id == id, ct))
-            throw new ArgumentException($"Lagerort {id} existiert nicht.");
+            throw new ArgumentException(T($"Lagerort {id} existiert nicht."));
 
         product.ChangeDefaultStorageLocation(locationId);
     }
@@ -200,7 +200,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
     private async Task SetCategoryAsync(Product product, Guid? categoryId, CancellationToken ct)
     {
         if (categoryId is { } id && !await db.ProductCategories.AnyAsync(c => c.Id == id, ct))
-            throw new ArgumentException($"Kategorie {id} existiert nicht.");
+            throw new ArgumentException(T($"Kategorie {id} existiert nicht."));
 
         product.ChangeCategory(categoryId);
     }
@@ -213,11 +213,11 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
             return;
 
         if (await db.StockReservations.AnyAsync(r => r.ProductId == productId, ct))
-            throw new ConflictException("Das Produkt ist gerade für einen laufenden Job reserviert. Die Einheit lässt sich erst danach ändern.");
+            throw new ConflictException(T("Das Produkt ist gerade für einen laufenden Job reserviert. Die Einheit lässt sich erst danach ändern."));
 
         var entries = await db.StockEntries.Where(e => e.ProductId == productId).ToListAsync(ct);
         if (entries.Count > 0 && !from.CanConvertTo(to))
-            throw new ConflictException($"Das Produkt hat noch Bestand in {from}. Daraus lässt sich {to} nicht umrechnen.");
+            throw new ConflictException(T($"Das Produkt hat noch Bestand in {from}. Daraus lässt sich {to} nicht umrechnen."));
 
         foreach (var entry in entries)
             entry.ConvertAmount(from, to);

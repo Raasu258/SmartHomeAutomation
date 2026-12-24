@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Localization;
 using Scalar.AspNetCore;
 using SmartHomeAutomation.Api.Auth;
 using SmartHomeAutomation.Api.Barcodes;
@@ -9,11 +10,16 @@ using SmartHomeAutomation.Api.Mqtt;
 using SmartHomeAutomation.Api.Receipts;
 using SmartHomeAutomation.Inventory;
 using SmartHomeAutomation.Kitchen;
+using SmartHomeAutomation.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("SmartHome")
                        ?? throw new InvalidOperationException("ConnectionString 'SmartHome' fehlt.");
+
+// Für Anfragen ohne Sprache und alles, was der Server von sich aus schreibt (Home Assistant). Siehe src/docu/languages.md.
+var defaultLanguage = builder.Configuration["Language"] ?? "de";
+Languages.SetDefault(defaultLanguage);
 
 builder.Services.AddInventoryModule(connectionString);
 builder.Services.AddKitchenModule(connectionString);
@@ -53,6 +59,13 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 
 var app = builder.Build();
 
+// Antwortet in der Sprache aus dem Header Accept-Language. Vor UseExceptionHandler, damit das auch für Fehler gilt.
+var languages = Languages.All.Select(l => l.Code).ToArray();
+app.UseRequestLocalization(options =>
+{
+    options.SetDefaultCulture(defaultLanguage).AddSupportedCultures(languages).AddSupportedUICultures(languages);
+    options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+});
 app.UseExceptionHandler();
 app.UseCors();
 app.UseHouseholdAuth();   // nach CORS: Die Vorab-Anfrage (OPTIONS) des Browsers bringt nie ein Cookie mit

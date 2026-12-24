@@ -43,7 +43,7 @@ internal sealed class CookingStep
     internal void UseIngredient(Guid ingredientId, decimal amount)
     {
         if (_usedIngredients.Any(u => u.IngredientId == ingredientId))
-            throw new ArgumentException($"Zutat {ingredientId} ist in Schritt {Order} bereits zugeordnet.");
+            throw new ArgumentException(T($"Zutat {ingredientId} ist in Schritt {Order} bereits zugeordnet."));
 
         _usedIngredients.Add(new StepIngredient(ingredientId, amount));
     }

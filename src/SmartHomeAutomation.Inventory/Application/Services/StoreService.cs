@@ -54,7 +54,7 @@ internal sealed class StoreService(InventoryDbContext db) : IStoreService
 
         var codeCount = await db.ProductBarcodes.CountAsync(b => b.StoreId == id, ct);
         if (codeCount > 0)
-            throw new ConflictException($"An '{store.Name}' hängen noch {codeCount} Laden-Codes. Erst diese löschen.");
+            throw new ConflictException(T($"An '{store.Name}' hängen noch {codeCount} Laden-Codes. Erst diese löschen."));
 
         db.Stores.Remove(store);
         await db.SaveChangesAsync(ct);
@@ -64,6 +64,6 @@ internal sealed class StoreService(InventoryDbContext db) : IStoreService
     private async Task EnsureUniqueNameAsync(Guid id, string name, CancellationToken ct)
     {
         if (await db.Stores.AnyAsync(s => s.Id != id && s.Name == name, ct))
-            throw new ConflictException($"Ein Laden mit dem Namen '{name}' existiert bereits.");
+            throw new ConflictException(T($"Ein Laden mit dem Namen '{name}' existiert bereits."));
     }
 }

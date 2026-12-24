@@ -79,7 +79,7 @@ internal sealed class Recipe
     public void ChangeImage(Guid? imageId)
     {
         if (imageId == Guid.Empty)
-            throw new ArgumentException("Bild-Id darf nicht leer sein. Kein Bild = null.", nameof(imageId));
+            throw new ArgumentException(T("Bild-Id darf nicht leer sein. Kein Bild = null."), nameof(imageId));
         ImageId = imageId;
     }
 
@@ -155,7 +155,7 @@ internal sealed class Recipe
     private void EnsureEnoughLeft(Guid ingredientId, decimal amount)
     {
         var ingredient = _ingredients.FirstOrDefault(i => i.Id == ingredientId)
-                         ?? throw new ArgumentException($"Zutat {ingredientId} gehört nicht zu diesem Rezept.");
+                         ?? throw new ArgumentException(T($"Zutat {ingredientId} gehört nicht zu diesem Rezept."));
 
         var alreadyUsed = _cookingSteps
             .SelectMany(s => s.UsedIngredients)
@@ -164,6 +164,6 @@ internal sealed class Recipe
 
         if (alreadyUsed + amount > ingredient.Amount)
             throw new ArgumentException(
-                $"Zutat {ingredientId}: {alreadyUsed + amount} {ingredient.Unit} verplant, vorhanden sind nur {ingredient.Amount}.");
+                T($"Zutat {ingredientId}: {alreadyUsed + amount} {ingredient.Unit} verplant, vorhanden sind nur {ingredient.Amount}."));
     }
 }

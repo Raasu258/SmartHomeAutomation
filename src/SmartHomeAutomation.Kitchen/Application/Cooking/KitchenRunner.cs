@@ -36,7 +36,7 @@ internal sealed class KitchenRunner(
         try
         {
             if (IsActive)
-                throw new ConflictException($"Die Küche kocht gerade '{Current!.JobName}'.");
+                throw new ConflictException(T($"Die Küche kocht gerade '{Current!.JobName}'."));
 
             await using var scope = scopes.CreateAsyncScope();
             if (await scope.ServiceProvider.GetRequiredService<RunPreparation>().PrepareAsync(jobId, ct) is not { } run)
@@ -61,7 +61,7 @@ internal sealed class KitchenRunner(
 
     public RunDto Decide(RunDecisionRequest request)
     {
-        var run = _run ?? throw new ConflictException("Es wird gerade nichts gekocht.");
+        var run = _run ?? throw new ConflictException(T("Es wird gerade nichts gekocht."));
         run.Decide(request.Step, request.Decision);
         return run.ToDto();
     }
@@ -88,14 +88,14 @@ internal sealed class KitchenRunner(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            run.End(RunStatus.Stopped, "Gestoppt. Den Job auf seiner Seite abbrechen und eintragen, was verloren ist.");
+            run.End(RunStatus.Stopped, () => T("Gestoppt. Den Job auf seiner Seite abbrechen und eintragen, was verloren ist."));
             return;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Kochen von Job {JobId} abgebrochen.", run.JobId);
             await TryAsync(() => gateway.StopAllAsync(CancellationToken.None));
-            run.End(RunStatus.Stopped, "Unerwarteter Fehler, alle Stationen sind aus. Einzelheiten stehen im Log der Api.");
+            run.End(RunStatus.Stopped, () => T("Unerwarteter Fehler, alle Stationen sind aus. Einzelheiten stehen im Log der Api."));
             return;
         }
 
@@ -107,7 +107,7 @@ internal sealed class KitchenRunner(
             await scope.ServiceProvider.GetRequiredService<IJobService>().CompleteAsync(run.JobId, CancellationToken.None);
         });
         if (!booked)
-            run.End(RunStatus.Finished, "Fertig gekocht, aber das Abbuchen ging schief. Den Job auf seiner Seite abschließen.");
+            run.End(RunStatus.Finished, () => T("Fertig gekocht, aber das Abbuchen ging schief. Den Job auf seiner Seite abschließen."));
     }
 
     // Kommt erst zurück, wenn der Schritt erledigt ist: von der Station, nach einer Wiederholung oder von Hand.
@@ -118,7 +118,7 @@ internal sealed class KitchenRunner(
             switch (step)
             {
                 case AskPerson:
-                    await run.AskAsync(RunStatus.WaitingForPerson, step.Text, canRetry: false, ct);
+                    await run.AskAsync(RunStatus.WaitingForPerson, step.GetText, canRetry: false, ct);
                     return;
                 case WaitTime wait:
                     await clock.DelayAsync(wait.Duration, ct);
@@ -129,10 +129,7 @@ internal sealed class KitchenRunner(
                         return;
 
                     var retry = PlanRetry(work, result);
-                    var message = result.Error ?? "Unbekannter Fehler.";
-                    if (retry is null)
-                        message += " Wie viel schon im Topf ist, ist unbekannt. Nachsehen und den Schritt von Hand beenden.";
-                    if (await run.AskAsync(RunStatus.Faulted, message, canRetry: retry is not null, ct) == RunDecision.Done)
+                    if (await run.AskAsync(RunStatus.Faulted, () => Explain(result, canRetry: retry is not null), canRetry: retry is not null, ct) == RunDecision.Done)
                         return;
                     step = retry!;   // Retry nimmt KitchenRun nur an, wenn es ein retry gibt
                     break;
@@ -140,6 +137,13 @@ internal sealed class KitchenRunner(
                     throw new InvalidOperationException($"Unbekannter Schritt {step.GetType().Name}.");
             }
         }
+    }
+
+    // Stationen melden Fehler auf Deutsch, übersetzt wird erst hier.
+    private static string Explain(StationResult result, bool canRetry)
+    {
+        var error = result.Error is null ? T("Unbekannter Fehler.") : T(result.Error);
+        return canRetry ? error : $"{error} {T("Wie viel schon im Topf ist, ist unbekannt. Nachsehen und den Schritt von Hand beenden.")}";
     }
 
     // Dosieren darf man nur fortsetzen, wenn die Station sagt, wie viel schon drin ist. Sonst wäre das Essen versalzen.
@@ -169,7 +173,7 @@ internal sealed class KitchenRunner(
 
         var result = first == working
             ? await working
-            : new StationResult(command.Id, false, $"Nach {limit.TotalMinutes:0} Minuten immer noch nicht fertig.");
+            : new StationResult(command.Id, false, Mark("Die Zeit ist um, und die Station ist immer noch nicht fertig."));
 
         // Auch wenn die Station selbst einen Fehler meldet: sicherstellen, dass sie wirklich aus ist.
         if (!result.Succeeded)

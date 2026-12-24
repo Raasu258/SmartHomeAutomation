@@ -60,7 +60,7 @@ internal sealed class ShoppingListService(
         if (item is null)
             return false;
         if (item.IsCalculated)
-            throw new ConflictException($"'{item.Text}' fehlt noch und käme sofort zurück. Abhaken, einlagern oder den Mindestbestand ändern.");
+            throw new ConflictException(T($"'{item.Text}' fehlt noch und käme sofort zurück. Abhaken, einlagern oder den Mindestbestand ändern."));
 
         db.ShoppingItems.Remove(item);
         await db.SaveChangesAsync(ct);

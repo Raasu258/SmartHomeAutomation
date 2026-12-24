@@ -19,17 +19,17 @@ internal static class RecipeAutomation
 
         var steps = machine.Steps.OrderBy(s => s.Order).Select(s => FindIssue(s, NameOf(s.ProductId)));
         var unused = machine.FindUnused(recipe)
-            .Select(rest => $"{rest.Amount:0.###} {rest.Unit.ToLabel()} {NameOf(rest.ProductId)}: kommt in keinem Schritt vor.");
+            .Select(rest => T($"{rest.Amount:0.###} {rest.Unit.ToLabel()} {NameOf(rest.ProductId)}: kommt in keinem Schritt vor."));
         return steps.OfType<string>().Concat(unused).Distinct().ToList();
 
         string NameOf(Guid? productId) => RecipeMappings.NameOf(productId, products);
         string? FindIssue(MachineStep step, string product) => step.Kind switch
         {
-            MachineStepKind.Manual => $"Schritt {step.Order} ist Handarbeit: {step.Instruction ?? product}",
+            MachineStepKind.Manual => T($"Schritt {step.Order} ist Handarbeit: {step.Instruction ?? product}"),
             MachineStepKind.Dose => products.GetValueOrDefault(step.ProductId!.Value)?.Food?.Dosing switch
             {
-                null => $"Bei '{product}' ist nicht angegeben, ob es dosierbar ist.",
-                DosingKind.NotDosable => $"'{product}' ist nicht dosierbar.",
+                null => T($"Bei '{product}' ist nicht angegeben, ob es dosierbar ist."),
+                DosingKind.NotDosable => T($"'{product}' ist nicht dosierbar."),
                 _ => null
             },
             _ => null

@@ -44,8 +44,8 @@ public sealed class StoredImage
     {
         ArgumentNullException.ThrowIfNull(bytes, paramName);
         if (bytes.Length == 0)
-            throw new ArgumentException("Bilddaten dürfen nicht leer sein.", paramName);
+            throw new ArgumentException(T("Bilddaten dürfen nicht leer sein."), paramName);
         if (bytes.Length > max)
-            throw new ArgumentException($"Bild zu groß ({bytes.Length / 1024} KB, höchstens {max / 1024} KB).", paramName);
+            throw new ArgumentException(T($"Bild zu groß ({bytes.Length / 1024} KB, höchstens {max / 1024} KB)."), paramName);
     }
 }

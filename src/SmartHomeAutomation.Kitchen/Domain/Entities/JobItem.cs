@@ -15,7 +15,7 @@ internal sealed class JobItem
     internal JobItem(Guid recipeId, int servings)
     {
         if (recipeId == Guid.Empty)
-            throw new ArgumentException("RecipeId darf nicht leer sein.", nameof(recipeId));
+            throw new ArgumentException(T("RecipeId darf nicht leer sein."), nameof(recipeId));
 
         Id = Guid.CreateVersion7();
         RecipeId = recipeId;

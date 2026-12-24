@@ -98,7 +98,7 @@ internal sealed class JobService(KitchenDbContext db, IStockReservationService r
     private void EnsureNotCooking(Guid id)
     {
         if (runner.IsCooking(id))
-            throw new ConflictException("Die Küche kocht gerade daran. Erst in der Küchenansicht stoppen.");
+            throw new ConflictException(T("Die Küche kocht gerade daran. Erst in der Küchenansicht stoppen."));
     }
 
     private async Task<JobDto?> ChangeStatusAsync(Guid id, Action<Job> change, Func<Job, Task> updateStock, CancellationToken ct)
@@ -140,6 +140,6 @@ internal sealed class JobService(KitchenDbContext db, IStockReservationService r
 
         var missing = requestedIds.Except(existingIds).ToList();
         if (missing.Count > 0)
-            throw new ArgumentException($"Unbekannte RecipeIds: {string.Join(", ", missing)}");
+            throw new ArgumentException(T($"Unbekannte RecipeIds: {string.Join(", ", missing)}"));
     }
 }

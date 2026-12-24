@@ -18,7 +18,7 @@ internal sealed class ProductReceiptAlias
     public ProductReceiptAlias(Guid storeId, string text, Guid variantId)
     {
         if (storeId == Guid.Empty)
-            throw new ArgumentException("Laden-Id darf nicht leer sein.", nameof(storeId));
+            throw new ArgumentException(T("Laden-Id darf nicht leer sein."), nameof(storeId));
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         text = Normalize(text);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(text.Length, MaxTextLength, nameof(text));
@@ -32,7 +32,7 @@ internal sealed class ProductReceiptAlias
     public void ChangeVariant(Guid variantId)
     {
         if (variantId == Guid.Empty)
-            throw new ArgumentException("Varianten-Id darf nicht leer sein.", nameof(variantId));
+            throw new ArgumentException(T("Varianten-Id darf nicht leer sein."), nameof(variantId));
         VariantId = variantId;
     }
 

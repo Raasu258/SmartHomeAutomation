@@ -24,15 +24,15 @@ internal sealed class ReceiptTextReader : IDisposable
     public IReadOnlyList<string> ReadRows(byte[] file, string contentType)
     {
         if (file.Length == 0)
-            throw new ArgumentException("Die Datei ist leer.");
+            throw new ArgumentException(T("Die Datei ist leer."));
         if (file.Length > MaxUploadBytes)
-            throw new ArgumentException($"Die Datei ist zu groß (höchstens {MaxUploadBytes / 1024 / 1024} MB).");
+            throw new ArgumentException(T($"Die Datei ist zu groß (höchstens {MaxUploadBytes / 1024 / 1024} MB)."));
 
         return contentType switch
         {
             "application/pdf" => ReadPdf(file),
             "image/jpeg" or "image/png" or "image/webp" => ReadPhoto(file),
-            _ => throw new ArgumentException($"Dateityp '{contentType}' wird nicht unterstützt. Erlaubt sind JPEG, PNG, WebP und PDF.")
+            _ => throw new ArgumentException(T($"Dateityp '{contentType}' wird nicht unterstützt. Erlaubt sind JPEG, PNG, WebP und PDF."))
         };
     }
 
@@ -54,7 +54,7 @@ internal sealed class ReceiptTextReader : IDisposable
 
         return blocks.Count > 0
             ? ReceiptRows.Build(blocks)
-            : throw new ArgumentException("Kein Text erkannt. Bitte schärfer, heller und möglichst gerade fotografieren.");
+            : throw new ArgumentException(T("Kein Text erkannt. Bitte schärfer, heller und möglichst gerade fotografieren."));
     }
 
     // Digitale Bons (z. B. aus der Rewe-App) enthalten echten Text mit Positionen, da ist keine Erkennung nötig.
@@ -69,11 +69,11 @@ internal sealed class ReceiptTextReader : IDisposable
 
             return rows.Count > 0
                 ? rows
-                : throw new ArgumentException("Im PDF steht kein Text (vermutlich eingescannt). Bitte stattdessen ein Foto hochladen.");
+                : throw new ArgumentException(T("Im PDF steht kein Text (vermutlich eingescannt). Bitte stattdessen ein Foto hochladen."));
         }
         catch (PdfDocumentFormatException e)
         {
-            throw new ArgumentException("Das PDF konnte nicht gelesen werden (beschädigt?).", e);
+            throw new ArgumentException(T("Das PDF konnte nicht gelesen werden (beschädigt?)."), e);
         }
     }
 
@@ -92,13 +92,13 @@ internal sealed class ReceiptTextReader : IDisposable
         {
             using var image = Image.NewFromBuffer(file);
             if ((long)image.Width * image.Height > MaxPixels)
-                throw new ArgumentException($"Das Bild ist zu groß (höchstens {MaxPixels / 1_000_000} Megapixel).");
+                throw new ArgumentException(T($"Das Bild ist zu groß (höchstens {MaxPixels / 1_000_000} Megapixel)."));
             using var upright = image.Autorot();
             return SKBitmap.Decode(upright.WriteToBuffer(".png"));
         }
         catch (VipsException e)
         {
-            throw new ArgumentException("Das Bild konnte nicht gelesen werden (beschädigt oder unvollständig).", e);
+            throw new ArgumentException(T("Das Bild konnte nicht gelesen werden (beschädigt oder unvollständig)."), e);
         }
     }
 

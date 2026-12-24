@@ -19,7 +19,7 @@ internal sealed class StationService(
     public async Task<KitchenLiveDto> GetLiveAsync(CancellationToken ct = default)
     {
         var stations = (await LoadAsync(ct))
-            .Select(s => new LiveStationDto(s, s.Kind.IsDevice(), gateway.GetState(s.Id)))
+            .Select(s => new LiveStationDto(s, s.Kind.IsDevice(), Translate(gateway.GetState(s.Id))))
             .ToList();
         return new KitchenLiveDto(gateway.IsConnected, clock.Speed, stations, runner.Current);
     }
@@ -51,7 +51,7 @@ internal sealed class StationService(
         if (station is null)
             return null;
         if (station.Kind != request.Kind)
-            throw new ArgumentException($"'{station.Name}' bleibt {station.Kind}. Für eine andere Art löschen und neu anlegen.");
+            throw new ArgumentException(T($"'{station.Name}' bleibt {station.Kind}. Für eine andere Art löschen und neu anlegen."));
         if (station.ProductId != request.ProductId)
             await EnsureDosableAsync(request.ProductId, ct);
 
@@ -70,7 +70,7 @@ internal sealed class StationService(
     {
         EnsureNotCooking();
         if (await db.Stations.AnyAsync(ct))
-            throw new ConflictException("In der Küche steht schon etwas.");
+            throw new ConflictException(T("In der Küche steht schon etwas."));
 
         db.Stations.AddRange(ExampleKitchen.Build(productIds));
         await db.SaveChangesAsync(ct);
@@ -91,9 +91,9 @@ internal sealed class StationService(
             _ => false   // Arbeit verteilt nur der KitchenRunner
         };
         if (!allowed)
-            throw new ConflictException($"'{station.Name}' kann das nicht: {action}.");
+            throw new ConflictException(T($"'{station.Name}' kann das nicht: {action}."));
         if (gateway.GetState(id) is null)
-            throw new ConflictException($"'{station.Name}' meldet sich nicht.");
+            throw new ConflictException(T($"'{station.Name}' meldet sich nicht."));
 
         await gateway.SendAsync(id, StationCommand.New(action), ct);
         return true;
@@ -104,14 +104,18 @@ internal sealed class StationService(
         // Ein echter Herd kocht nicht schneller, nur die Steuerung würde zu früh weitermachen.
         var stations = await db.Stations.AsNoTracking().ToListAsync(ct);
         if (speed != 1 && stations.FirstOrDefault(s => s.Kind.IsDevice() && !s.IsSimulated) is { } real)
-            throw new ConflictException($"Kein Zeitraffer mit echten Geräten: '{real.Name}' ist nicht simuliert.");
+            throw new ConflictException(T($"Kein Zeitraffer mit echten Geräten: '{real.Name}' ist nicht simuliert."));
         clock.Speed = speed;
     }
+
+    // Die Station kennt die Sprache des Nutzers nicht und meldet Störungen auf Deutsch.
+    private static StationState? Translate(StationState? state) =>
+        state?.Error is { } error ? state with { Error = T(error) } : state;
 
     private void EnsureNotCooking()
     {
         if (runner.IsActive)
-            throw new ConflictException("Während gekocht wird, lässt sich die Küche nicht umbauen.");
+            throw new ConflictException(T("Während gekocht wird, lässt sich die Küche nicht umbauen."));
     }
 
     private async Task SaveAsync(Station station, CancellationToken ct)
@@ -126,9 +130,9 @@ internal sealed class StationService(
     {
         if (productId is not { } id)
             return;
-        var product = await catalog.GetByIdAsync(id, ct) ?? throw new ArgumentException($"Unbekanntes Produkt {id}.");
+        var product = await catalog.GetByIdAsync(id, ct) ?? throw new ArgumentException(T($"Unbekanntes Produkt {id}."));
         if (product.Food?.Dosing is null or DosingKind.NotDosable)
-            throw new ArgumentException($"'{product.Name}' ist nicht als dosierbar eingetragen (Katalog → Bearbeiten).");
+            throw new ArgumentException(T($"'{product.Name}' ist nicht als dosierbar eingetragen (Katalog → Bearbeiten)."));
     }
 
     private async Task<IReadOnlyList<StationDto>> LoadAsync(CancellationToken ct)

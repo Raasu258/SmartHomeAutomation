@@ -62,6 +62,6 @@ internal sealed class ProductCategoryService(InventoryDbContext db) : IProductCa
     private async Task EnsureUniqueNameAsync(Guid id, string name, CancellationToken ct)
     {
         if (await db.ProductCategories.AnyAsync(c => c.Id != id && c.Name == name, ct))
-            throw new ConflictException($"Eine Kategorie mit dem Namen '{name}' existiert bereits.");
+            throw new ConflictException(T($"Eine Kategorie mit dem Namen '{name}' existiert bereits."));
     }
 }

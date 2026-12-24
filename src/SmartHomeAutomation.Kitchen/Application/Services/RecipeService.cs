@@ -84,7 +84,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
     {
         // Die DB würde das per FK (Restrict) auch verhindern, aber mit einer unlesbaren DbUpdateException.
         if (await db.Jobs.AnyAsync(j => j.Items.Any(i => i.RecipeId == id), ct))
-            throw new ConflictException($"Recipe {id} wird noch in mindestens einem Job verwendet.");
+            throw new ConflictException(T($"Recipe {id} wird noch in mindestens einem Job verwendet."));
 
         var imageId = await db.Recipes.Where(r => r.Id == id).Select(r => r.ImageId).FirstOrDefaultAsync(ct);
 
@@ -126,11 +126,11 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         foreach (var productId in ingredients.Select(i => i.ProductId).Distinct())
         {
             if (!products.TryGetValue(productId, out var product))
-                errors.Add($"Produkt {productId} existiert nicht.");
+                errors.Add(T($"Produkt {productId} existiert nicht."));
             else if (product.Food is null)
-                errors.Add($"'{product.Name}' ist kein Lebensmittel.");
+                errors.Add(T($"'{product.Name}' ist kein Lebensmittel."));
             else if (product.IsArchived && !alreadyUsed.Contains(productId))
-                errors.Add($"'{product.Name}' ist archiviert.");
+                errors.Add(T($"'{product.Name}' ist archiviert."));
         }
 
         // Ohne Umrechnung kann später weder der Bestand abgezogen noch eine Einkaufsliste berechnet werden.
@@ -141,7 +141,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
                 && !input.Unit.IsEstimate()
                 && !input.Unit.CanConvertTo(product.DefaultUnit))
             {
-                errors.Add($"'{product.Name}' wird in {product.DefaultUnit} geführt, {input.Unit} lässt sich nicht umrechnen.");
+                errors.Add(T($"'{product.Name}' wird in {product.DefaultUnit} geführt, {input.Unit} lässt sich nicht umrechnen."));
             }
         }
 
@@ -166,7 +166,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
                 {
                     if (u.IngredientIndex < 0 || u.IngredientIndex >= ingredients.Count)
                         throw new ArgumentException(
-                            $"Schritt '{input.Name}': IngredientIndex {u.IngredientIndex} existiert nicht.");
+                            T($"Schritt '{input.Name}': IngredientIndex {u.IngredientIndex} existiert nicht."));
                     return (ingredients[u.IngredientIndex].Id, u.Amount);
                 });
 

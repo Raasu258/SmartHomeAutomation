@@ -62,7 +62,7 @@ internal sealed class ProductVariantService(InventoryDbContext db) : IProductVar
             .Where(p => p.Id == variant.ProductId || p.Id == request.ProductId)
             .ToDictionaryAsync(p => p.Id, p => p.DefaultUnit, ct);
         if (!units.TryGetValue(request.ProductId, out var targetUnit))
-            throw new ArgumentException($"Produkt '{request.ProductId}' existiert nicht.", nameof(request.ProductId));
+            throw new ArgumentException(T($"Produkt '{request.ProductId}' existiert nicht."), nameof(request.ProductId));
 
         variant.ConvertPackageSize(units[variant.ProductId], targetUnit);
         variant.MoveTo(request.ProductId);
@@ -94,6 +94,6 @@ internal sealed class ProductVariantService(InventoryDbContext db) : IProductVar
             .FirstOrDefaultAsync(ct);
 
         if (owner is not null)
-            throw new ConflictException($"'{owner}' hat schon eine Variante '{variant.Name}'.");
+            throw new ConflictException(T($"'{owner}' hat schon eine Variante '{variant.Name}'."));
     }
 }

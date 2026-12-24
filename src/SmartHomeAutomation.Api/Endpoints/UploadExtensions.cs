@@ -7,7 +7,7 @@ internal static class UploadExtensions
     public static async Task<byte[]> ReadBytesAsync(this IFormFile file, long maxBytes, CancellationToken ct)
     {
         if (file.Length > maxBytes)
-            throw new ArgumentException($"Die Datei ist zu groß (höchstens {maxBytes / 1024 / 1024} MB).");
+            throw new ArgumentException(T($"Die Datei ist zu groß (höchstens {maxBytes / 1024 / 1024} MB)."));
 
         using var buffer = new MemoryStream((int)file.Length);
         await file.CopyToAsync(buffer, ct);

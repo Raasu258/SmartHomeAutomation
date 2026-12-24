@@ -47,12 +47,12 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
     public async Task<StockEntryDto> AddAsync(AddToStockRequest request, CancellationToken ct = default)
     {
         var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.ProductId, ct)
-            ?? throw new ArgumentException($"Produkt {request.ProductId} existiert nicht.", nameof(request.ProductId));
+            ?? throw new ArgumentException(T($"Produkt {request.ProductId} existiert nicht."), nameof(request.ProductId));
         if (product.IsArchived)
-            throw new ArgumentException($"'{product.Name}' ist archiviert und kann nicht eingelagert werden.", nameof(request.ProductId));
+            throw new ArgumentException(T($"'{product.Name}' ist archiviert und kann nicht eingelagert werden."), nameof(request.ProductId));
 
         if (!await db.StorageLocations.AnyAsync(l => l.Id == request.StorageLocationId, ct))
-            throw new ArgumentException($"Lagerort {request.StorageLocationId} existiert nicht.", nameof(request.StorageLocationId));
+            throw new ArgumentException(T($"Lagerort {request.StorageLocationId} existiert nicht."), nameof(request.StorageLocationId));
 
         var amount = ToDefaultUnit(request.Amount, request.Unit, product.DefaultUnit);
         var entry = new StockEntry(product.Id, request.StorageLocationId, amount, request.BestBefore);
@@ -174,7 +174,7 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
             return null;
 
         if (!await db.StorageLocations.AnyAsync(l => l.Id == request.StorageLocationId, ct))
-            throw new ArgumentException($"Lagerort {request.StorageLocationId} existiert nicht.", nameof(request.StorageLocationId));
+            throw new ArgumentException(T($"Lagerort {request.StorageLocationId} existiert nicht."), nameof(request.StorageLocationId));
 
         entry.Move(request.StorageLocationId);
         await db.SaveChangesAsync(ct);
@@ -218,9 +218,9 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
     internal static decimal ToDefaultUnit(decimal amount, MeasuringUnit unit, MeasuringUnit defaultUnit)
     {
         if (unit.IsEstimate())
-            throw new ArgumentException("Eine Prise ist nur geschätzt und zählt nicht für den Bestand.", nameof(unit));
+            throw new ArgumentException(T("Eine Prise ist nur geschätzt und zählt nicht für den Bestand."), nameof(unit));
         if (!MeasuringUnitConversion.TryConvert(amount, unit, defaultUnit, out var converted))
-            throw new ArgumentException($"{unit} lässt sich nicht in {defaultUnit} (Einheit des Produkts) umrechnen.", nameof(unit));
+            throw new ArgumentException(T($"{unit} lässt sich nicht in {defaultUnit} (Einheit des Produkts) umrechnen."), nameof(unit));
         return converted;
     }
 }

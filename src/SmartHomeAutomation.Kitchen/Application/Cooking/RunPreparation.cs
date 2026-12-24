@@ -27,7 +27,7 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
         // Veraltet heißt: Mengen oder Zeiten passen vielleicht nicht mehr. Dann lieber gar nicht erst planen.
         var outdated = job.Items.Select(i => i.Recipe)
             .Where(r => r.MachineRecipe?.IsOutdated(r) == true)
-            .Select(r => $"'{r.Name}' wurde geändert. Erst das Maschinenrezept prüfen und speichern.")
+            .Select(r => T($"'{r.Name}' wurde geändert. Erst das Maschinenrezept prüfen und speichern."))
             .ToList();
         if (outdated.Count > 0)
             return new Plan(job.Name, [], outdated);
@@ -38,7 +38,7 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
 
         var steps = KitchenPlanner.Plan(job, stations, products);
         var problems = !gateway.IsConnected && steps.OfType<UseStation>().Any()
-            ? ["Keine Verbindung zu den Stationen (MQTT-Broker). Siehe src/docu/simulated-kitchen.md."]
+            ? [T("Keine Verbindung zu den Stationen (MQTT-Broker). Siehe src/docu/simulated-kitchen.md.")]
             : KitchenPlanner.FindProblems(steps, stations, gateway.GetState);
         return new Plan(job.Name, steps, problems);
     }

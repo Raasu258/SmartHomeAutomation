@@ -28,9 +28,9 @@ internal sealed class StockEntry
     public StockEntry(Guid productId, Guid storageLocationId, decimal amount, DateOnly? bestBefore)
     {
         if (productId == Guid.Empty)
-            throw new ArgumentException("ProductId darf nicht leer sein.", nameof(productId));
+            throw new ArgumentException(T("ProductId darf nicht leer sein."), nameof(productId));
         if (storageLocationId == Guid.Empty)
-            throw new ArgumentException("Lagerort-Id darf nicht leer sein.", nameof(storageLocationId));
+            throw new ArgumentException(T("Lagerort-Id darf nicht leer sein."), nameof(storageLocationId));
         Quantity.ThrowIfInvalid(amount);
 
         Id = Guid.CreateVersion7();
@@ -45,7 +45,7 @@ internal sealed class StockEntry
     public void Move(Guid storageLocationId)
     {
         if (storageLocationId == Guid.Empty)
-            throw new ArgumentException("Lagerort-Id darf nicht leer sein.", nameof(storageLocationId));
+            throw new ArgumentException(T("Lagerort-Id darf nicht leer sein."), nameof(storageLocationId));
         StorageLocationId = storageLocationId;
     }
 
@@ -65,7 +65,7 @@ internal sealed class StockEntry
     {
         Quantity.ThrowIfInvalid(amount);
         if (amount > Amount)
-            throw new ConflictException($"In dieser Charge sind nur {Amount:0.###}, {amount:0.###} lassen sich nicht entsorgen.");
+            throw new ConflictException(T($"In dieser Charge sind nur {Amount:0.###}, {amount:0.###} lassen sich nicht entsorgen."));
         Amount -= amount;
     }
 
@@ -86,7 +86,7 @@ internal sealed class StockEntry
             return;
 
         if (!MeasuringUnitConversion.TryConvert(Amount, from, to, out var converted))
-            throw new ArgumentException($"Bestand in {from} lässt sich nicht in {to} umrechnen.", nameof(to));
+            throw new ArgumentException(T($"Bestand in {from} lässt sich nicht in {to} umrechnen."), nameof(to));
 
         // 1 g → 0,001 kg passt noch, 0,5 g → 0,0005 kg nicht mehr (3 Nachkommastellen). Dann lieber Fehler als still 0.
         Quantity.ThrowIfInvalid(converted, nameof(Amount));
