@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using MudBlazor.Services;
 using SmartHomeAutomation.UI.Api;
 using SmartHomeAutomation.UI.Settings;
@@ -11,7 +12,8 @@ public static class UiServiceCollectionExtensions
     public static IServiceCollection AddSmartHomeUi(this IServiceCollection services, IServerSettings serverSettings)
     {
         services.AddSingleton(serverSettings);
-        services.AddMudServices();
+        // Meldungen unten: Oben rechts sitzen die Knöpfe der Seiten, und eine Fehlermeldung würde "Speichern" verdecken.
+        services.AddMudServices(mud => mud.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomCenter);
 
         // Der Delegate läuft bei jedem CreateClient: Eine geänderte Server-Adresse gilt sofort, ohne App-Neustart.
         services.AddHttpClient(ApiClientBase.HttpClientName, (sp, http) =>

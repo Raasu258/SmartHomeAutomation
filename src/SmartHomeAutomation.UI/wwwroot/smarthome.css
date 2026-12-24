@@ -136,3 +136,8 @@
     border-radius: 8px;
     display: block;
 }
+
+/* Handy: Meldungen über der Navigation unten, nicht darauf */
+@media (max-width: 959.98px) {
+    #mud-snackbar-container { bottom: calc(var(--bottom-nav-height) + 8px + env(safe-area-inset-bottom)); }
+}
