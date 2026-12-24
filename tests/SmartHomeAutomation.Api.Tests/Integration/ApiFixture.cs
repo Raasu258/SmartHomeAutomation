@@ -20,7 +20,7 @@ public sealed class ApiFixture : IAsyncLifetime
         UsePodmanIfDockerIsMissing();
 
         // Gleiche Version wie in docker-compose.yml.
-        _postgres = new PostgreSqlBuilder("postgres:17").Build();
+        _postgres = new PostgreSqlBuilder("docker.io/library/postgres:17").Build();
         await _postgres.StartAsync();
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>

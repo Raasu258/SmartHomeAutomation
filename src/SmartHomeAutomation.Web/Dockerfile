@@ -16,7 +16,11 @@ RUN dotnet publish src/SmartHomeAutomation.Web/SmartHomeAutomation.Web.csproj \
     --configuration Release --no-restore --output /app
 
 # --- Stage 2: nur statische Dateien, ausgeliefert von nginx (kein .NET zur Laufzeit nötig) ---
-FROM nginx:1.29-alpine AS runtime
-COPY src/SmartHomeAutomation.Web/nginx.conf /etc/nginx/conf.d/default.conf
+# Voller Name mit docker.io: Podman kennt ohne eigene Konfiguration keine Kurznamen, Docker versteht beides.
+FROM docker.io/library/nginx:1.29-alpine AS runtime
+# Als Vorlage ablegen: Das Image ersetzt beim Start ${NGINX_LOCAL_RESOLVERS} und schreibt das Ergebnis nach conf.d.
+# Der Filter sorgt dafür, dass nginx-Variablen wie $host und $uri unverändert bleiben.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_FILTER=^NGINX_
+COPY src/SmartHomeAutomation.Web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/wwwroot /usr/share/nginx/html
 EXPOSE 8080

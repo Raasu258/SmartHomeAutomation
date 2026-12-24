@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17   # feste Major-Version: "latest" springt sonst unbemerkt auf eine neue Major-Version
+    image: docker.io/library/postgres:17   # voller Name, weil Podman keine Kurznamen kennt; feste Major-Version: "latest" springt sonst unbemerkt auf eine neue Major-Version
     environment:
       POSTGRES_DB: smarthome
       POSTGRES_USER: postgres
