@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.Inventory.Contracts.Stock;
 
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
@@ -81,6 +82,14 @@ internal sealed class Recipe
         var ingredient = new Ingredient(productId, amount, unit, note);
         _ingredients.Add(ingredient);
         return ingredient;
+    }
+
+    // Zutaten umgerechnet auf andere Portionen: Rezept für 4, gekocht für 6 → 1,5-fache Menge.
+    // Erst multiplizieren, dann teilen, sonst entstehen unnötige Rundungsfehler (1/3 * 3 ≠ 1).
+    public IEnumerable<ProductAmount> IngredientsFor(int servings)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(servings);
+        return _ingredients.Select(i => new ProductAmount(i.ProductId, i.Amount * servings / Servings, i.Unit));
     }
 
     public bool RemoveIngredient(Guid ingredientId)

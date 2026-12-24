@@ -17,6 +17,7 @@ internal static class RecipeEndpoints
         group.MapPost("/", Create);
         group.MapPut("/{id:guid}", Update);
         group.MapDelete("/{id:guid}", Delete);
+        group.MapGet("/{id:guid}/availability", GetAvailability);
 
         return app;
     }
@@ -42,4 +43,9 @@ internal static class RecipeEndpoints
     private static async Task<Results<NoContent, NotFound>> Delete(
         Guid id, IRecipeService service, CancellationToken ct) =>
         await service.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // Reicht der freie Bestand? Ohne servings gelten die Portionen des Rezepts.
+    private static async Task<Results<Ok<IReadOnlyList<IngredientAvailabilityDto>>, NotFound>> GetAvailability(
+        Guid id, IAvailabilityService service, CancellationToken ct, int? servings = null) =>
+        await service.GetForRecipeAsync(id, servings, ct) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
 }

@@ -13,6 +13,7 @@ internal static class JobMappings
         job.DueDate,
         job.CreatedAt,
         job.EstimatedDuration,
+        job.Status,
         job.Items
             .OrderBy(i => i.Recipe.Name)
             .Select(i => new JobItemDto(i.RecipeId, i.Recipe.Name, i.Servings, i.Recipe.CookingTime))

@@ -7,4 +7,5 @@ public sealed record JobDto(
     DateTime DueDate,
     DateTime CreatedAt,
     TimeSpan EstimatedDuration,
+    JobStatus Status,
     IReadOnlyList<JobItemDto> Items);

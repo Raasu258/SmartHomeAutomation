@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
@@ -7,7 +9,7 @@ using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Application.Services;
 
-internal sealed class JobService(KitchenDbContext db) : IJobService
+internal sealed class JobService(KitchenDbContext db, IStockReservationService reservations) : IJobService
 {
     public async Task<JobDto> CreateAsync(CreateJobRequest request, CancellationToken ct = default)
     {
@@ -35,7 +37,7 @@ internal sealed class JobService(KitchenDbContext db) : IJobService
         await db.Jobs
             .AsNoTracking()
             .OrderBy(j => j.DueDate)
-            .Select(j => new JobSummaryDto(j.Id, j.Name, j.DueDate, j.Items.Count))
+            .Select(j => new JobSummaryDto(j.Id, j.Name, j.DueDate, j.Items.Count, j.Status))
             .ToListAsync(ct);
 
     public async Task<JobDto?> UpdateAsync(Guid id, UpdateJobRequest request, CancellationToken ct = default)
@@ -58,15 +60,60 @@ internal sealed class JobService(KitchenDbContext db) : IJobService
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        // JobItems löscht Postgres per ON DELETE CASCADE.
-        var deleted = await db.Jobs.Where(j => j.Id == id).ExecuteDeleteAsync(ct);
-        return deleted > 0;
+        var job = await db.Jobs.FirstOrDefaultAsync(j => j.Id == id, ct);
+        if (job is null)
+            return false;
+
+        job.EnsureCanBeDeleted();
+        await ReleaseLeftoversAsync(id, ct);
+
+        db.Jobs.Remove(job);   // JobItems löscht Postgres per ON DELETE CASCADE.
+        await db.SaveChangesAsync(ct);
+        return true;
     }
+
+    // Die vier Statuswechsel laufen gleich ab:
+    //   1. Status in der Entity ändern. Ist der Wechsel verboten, fliegt hier die Exception, und nichts ist passiert.
+    //   2. Bestand im Inventory ändern (eigene Transaktion). Geht das nicht, wird der Status nicht gespeichert.
+    //   3. Status speichern.
+    // Stürzt der Server zwischen 2 und 3 ab, steht der Job noch im alten Status. Der Nutzer drückt den Knopf noch einmal,
+    // und das Inventory erkennt die Wiederholung (siehe IStockReservationService).
+    public Task<JobDto?> StartAsync(Guid id, CancellationToken ct = default) =>
+        ChangeStatusAsync(id, job => job.Start(), job => reservations.ReserveAsync(id, job.RequiredIngredients(), ct), ct);
+
+    public Task<JobDto?> CompleteAsync(Guid id, CancellationToken ct = default) =>
+        ChangeStatusAsync(id, job => job.Complete(), _ => reservations.ConsumeAsync(id, ct), ct);
+
+    public Task<JobDto?> FailAsync(Guid id, FailJobRequest request, CancellationToken ct = default) =>
+        ChangeStatusAsync(id, job => job.Fail(), _ => reservations.ReleaseAsync(id, request.Lost, ct), ct);
+
+    public Task<JobDto?> CancelAsync(Guid id, CancellationToken ct = default) =>
+        ChangeStatusAsync(id, job => job.Cancel(), _ => ReleaseLeftoversAsync(id, ct), ct);
+
+    public async Task<IReadOnlyList<ProductAmount>?> GetReservedAsync(Guid id, CancellationToken ct = default) =>
+        await db.Jobs.AnyAsync(j => j.Id == id, ct) ? await reservations.GetAsync(id, ct) : null;
+
+    private async Task<JobDto?> ChangeStatusAsync(Guid id, Action<Job> change, Func<Job, Task> updateStock, CancellationToken ct)
+    {
+        var job = await LoadJob(tracking: true).FirstOrDefaultAsync(j => j.Id == id, ct);
+        if (job is null)
+            return null;
+
+        change(job);
+        await updateStock(job);
+        await db.SaveChangesAsync(ct);
+        return job.ToDto();
+    }
+
+    // Normalerweise ist hier nichts reserviert. Nur wenn ein Start zwischen Schritt 2 und 3 abgebrochen ist, bliebe
+    // die Ware sonst für immer gesperrt.
+    private Task ReleaseLeftoversAsync(Guid id, CancellationToken ct) => reservations.ReleaseAsync(id, lost: [], ct);
 
     private IQueryable<Job> LoadJob(bool tracking)
     {
         var query = db.Jobs
             .Include(j => j.Items).ThenInclude(i => i.Recipe).ThenInclude(r => r.CookingSteps)
+            .Include(j => j.Items).ThenInclude(i => i.Recipe).ThenInclude(r => r.Ingredients)
             .AsSplitQuery();
 
         return tracking ? query : query.AsNoTracking();

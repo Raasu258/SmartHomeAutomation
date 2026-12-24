@@ -17,6 +17,7 @@ public static class KitchenModule
 
         services.AddScoped<IRecipeService, RecipeService>();
         services.AddScoped<IJobService, JobService>();
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IRecipeImageService, RecipeImageService>();
         services.AddScoped<IRecipeSeeder, RecipeSeeder>();
 
