@@ -1,0 +1,43 @@
+// Alle Aufrufe an die Api. Gleiche Adresse wie die Webseite, deshalb kommt das Login-Cookie von selbst mit.
+//
+// Laufen Webseite und Api getrennt ("dotnet run" von beiden), einmal in der Browser-Konsole eintragen:
+//   localStorage.apiBase = "http://localhost:5055"
+const base = localStorage.getItem('apiBase') ?? '';
+
+async function send(method, path, body) {
+    let response;
+    try {
+        response = await fetch(`${base}/api/${path}`, {
+            method,
+            headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+    } catch {
+        throw new Error('Server nicht erreichbar.');
+    }
+    if (response.status === 401)
+        throw Object.assign(new Error('Bitte zuerst in der App anmelden.'), { signedOut: true });
+    if (!response.ok) {
+        const problem = await response.json().catch(() => null);   // ProblemDetails der Api
+        throw new Error(problem?.detail ?? problem?.title ?? `Fehler ${response.status}.`);
+    }
+    return response.status === 204 ? null : response.json();
+}
+
+export const api = {
+    live: () => send('GET', 'kitchen/live'),
+    changeSpeed: speed => send('PUT', 'kitchen/live/speed', { speed }),
+
+    createStation: station => send('POST', 'kitchen/stations', station),
+    updateStation: (id, station) => send('PUT', `kitchen/stations/${id}`, station),
+    deleteStation: id => send('DELETE', `kitchen/stations/${id}`),
+    createExample: () => send('POST', 'kitchen/stations/example'),
+    stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break
+
+    startRun: jobId => send('POST', 'kitchen/run', { jobId }),
+    decide: (step, decision) => send('POST', 'kitchen/run/decision', { step, decision }),   // Done, Retry
+    stop: () => send('POST', 'kitchen/run/stop'),
+
+    jobs: () => send('GET', 'kitchen/jobs'),
+    foods: () => send('GET', 'inventory/products?foodOnly=true'),
+};

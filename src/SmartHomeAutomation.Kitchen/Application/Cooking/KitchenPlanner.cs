@@ -79,7 +79,8 @@ internal static class KitchenPlanner
         private void Add(CookingStep step)
         {
             // Zutaten kommen immer zuerst in den Topf, auch wenn sie an einem Heiz- oder Rührschritt hängen.
-            var byHand = step.UsedIngredients.Where(used => !TryDose(used)).Select(Describe).ToList();
+            // Sortiert, weil die Datenbank keine Reihenfolge verspricht: Derselbe Job soll immer denselben Plan ergeben.
+            var byHand = step.UsedIngredients.OrderBy(used => used.IngredientId).Where(used => !TryDose(used)).Select(Describe).ToList();
 
             if (step.Kind == CookingStepKind.Manual)
             {

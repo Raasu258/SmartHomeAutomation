@@ -1,0 +1,126 @@
+// Reiter "Bauen": Sachen hinzufügen, einstellen, löschen. Jede Änderung wird sofort gespeichert.
+import { api } from './api.js';
+import { el } from './dom.js';
+import { KINDS } from './kinds.js';
+
+export class BuildPanel {
+    onSelect = () => {};   // (id oder null)
+
+    #act; #scene; #form; #example;
+    #foods = [];
+    #stations = new Map();
+    #selectedId = null;
+
+    constructor(container, act, scene) {
+        this.#act = act;
+        this.#scene = scene;
+        this.#form = el('div');
+        this.#example = el('div', {},
+            el('p', {}, 'Die Küche ist leer. Mit der Beispielküche lassen sich alle Beispielrezepte kochen.'),
+            el('button', { className: 'primary', textContent: 'Beispielküche aufstellen', onclick: () => act(api.createExample()) }));
+
+        container.append(
+            this.#example,
+            el('h2', {}, 'Hinzufügen'),
+            el('div', { className: 'buttons' }, ...Object.entries(KINDS).map(([kind, { label }]) =>
+                el('button', { className: 'small', textContent: label, onclick: () => this.#add(kind) }))),
+            this.#form);
+        this.select(null);
+    }
+
+    setFoods(foods) {
+        this.#foods = foods.filter(p => p.food?.dosing && p.food.dosing !== 'NotDosable');
+    }
+
+    show(live) {
+        this.#stations = new Map(live.stations.map(s => [s.station.id, s.station]));
+        this.#example.hidden = live.stations.length > 0;
+        if (this.#selectedId && !this.#stations.has(this.#selectedId))
+            this.onSelect(null);   // auf einem anderen Gerät gelöscht
+    }
+
+    // Das Formular wird nur hier neu aufgebaut, nicht bei jedem show(): Sonst überschriebe es, was man gerade tippt.
+    select(id) {
+        this.#selectedId = id;
+        const station = this.#stations.get(id);
+        this.#form.replaceChildren(...station ? this.#createForm(station) : [
+            el('p', { className: 'muted' },
+                'Etwas im Modell antippen, um es zu ändern. Ausgewähltes lässt sich mit der Maus verschieben.')]);
+    }
+
+    move(id, x, z) {
+        const station = this.#stations.get(id);
+        if (station)
+            this.#save(station, { placement: { ...station.placement, x, z } });
+    }
+
+    #add(kind) {
+        const { label, y, size: [width, height, depth] } = KINDS[kind];
+        if (kind === 'Doser' && this.#foods.length === 0) {
+            this.#act(Promise.reject(new Error('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).')));
+            return;
+        }
+        const food = kind === 'Doser' ? this.#foods[0] : null;
+        this.#act(api.createStation({
+            name: food?.name ?? label, kind, productId: food?.id ?? null, capacity: food ? 1000 : null, isSimulated: true,
+            placement: { ...this.#scene?.focus ?? { x: 0, z: 0 }, y, rotation: 0, width, height, depth },
+        }), station => this.onSelect(station.id));
+    }
+
+    async #save(station, changes) {
+        // Danach Formular neu füllen: Bei einem Fehler zeigt es wieder den gespeicherten Stand.
+        await this.#act(api.updateStation(station.id, { ...station, ...changes }));
+        if (this.#selectedId === station.id)
+            this.select(station.id);
+    }
+
+    #createForm(station) {
+        const { placement } = station;
+        // Immer vom neuesten Stand ausgehen, nicht von dem, als das Formular aufging.
+        const save = changes => this.#save(this.#stations.get(station.id), changes);
+        const savePlacement = change => save({ placement: { ...this.#stations.get(station.id).placement, ...change } });
+
+        const number = (label, value, step, onchange) => el('label', {}, label,
+            el('input', { type: 'number', step, value: value ?? '', onchange: e => onchange(e.target.value === '' ? null : Number(e.target.value)) }));
+        const place = (label, key, step = 0.05) => number(label, placement[key], step, value => savePlacement({ [key]: value ?? 0 }));
+        const action = (label, name) => el('button', {
+            className: 'small', textContent: label, onclick: () => this.#act(api.stationAction(station.id, name)),
+        });
+
+        const isDevice = KINDS[station.kind]?.device;
+        return [
+            el('h2', {}, `${KINDS[station.kind]?.label ?? station.kind}: ${station.name}`),
+            el('div', { className: 'fields' },
+                el('label', { className: 'wide' }, 'Name', el('input', { value: station.name, maxLength: 100, onchange: e => save({ name: e.target.value }) })),
+                station.kind === 'Doser' ? this.#createProductSelect(station, save) : null,
+                station.kind === 'Doser' ? Object.assign(
+                    number('Fassungsvermögen (leer = Festanschluss)', station.capacity, 'any', capacity => save({ capacity })), { className: 'wide' }) : null,
+                place('Rechts (m)', 'x'), place('Vorne (m)', 'z'), place('Höhe (m)', 'y'),
+                place('Breite', 'width'), place('Tiefe', 'depth'), place('Hoch', 'height'),
+                place('Drehung (°)', 'rotation', 15),
+                isDevice ? el('label', { className: 'wide' },
+                    el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
+                    'Simuliert (aus, wenn ein echtes Gerät dahintersteckt)') : null),
+            isDevice ? el('p', { className: 'muted' }, `Id für ein echtes Gerät: ${station.id}`) : '',
+            el('div', { className: 'buttons' },
+                isDevice && station.isSimulated ? action('Störung auslösen', 'break') : null,
+                isDevice ? action('Störung beheben', 'reset') : null,
+                el('button', {
+                    className: 'small danger', textContent: 'Löschen',
+                    onclick: () => confirm(`'${station.name}' löschen?`) && this.#act(api.deleteStation(station.id)),
+                })),
+        ];
+    }
+
+    #createProductSelect(station, save) {
+        // Heißt der Dosierer wie sein Produkt, zieht der Name mit um.
+        const change = id => {
+            const food = this.#foods.find(f => f.id === id);
+            save(station.name === station.productName ? { productId: id, name: food.name } : { productId: id });
+        };
+        const options = this.#foods.map(f => el('option', { value: f.id, textContent: f.name, selected: f.id === station.productId }));
+        if (!this.#foods.some(f => f.id === station.productId))
+            options.unshift(el('option', { value: station.productId, textContent: station.productName, selected: true }));
+        return el('label', { className: 'wide' }, 'Produkt', el('select', { onchange: e => change(e.target.value) }, ...options));
+    }
+}

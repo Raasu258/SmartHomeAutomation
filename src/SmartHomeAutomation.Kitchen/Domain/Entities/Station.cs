@@ -59,18 +59,18 @@ internal sealed class Station
     private static void ThrowIfInvalid(Placement placement)
     {
         ArgumentNullException.ThrowIfNull(placement);
-        ThrowIfOutside(placement.X, -MaxDistance, MaxDistance, nameof(placement.X));
-        ThrowIfOutside(placement.Y, 0, MaxSize, nameof(placement.Y));
-        ThrowIfOutside(placement.Z, -MaxDistance, MaxDistance, nameof(placement.Z));
-        ThrowIfOutside(placement.Width, MinSize, MaxSize, nameof(placement.Width));
-        ThrowIfOutside(placement.Height, MinSize, MaxSize, nameof(placement.Height));
-        ThrowIfOutside(placement.Depth, MinSize, MaxSize, nameof(placement.Depth));
+        ThrowIfOutside(placement.X, -MaxDistance, MaxDistance, "Rechts");
+        ThrowIfOutside(placement.Y, 0, MaxSize, "Höhe über dem Boden");
+        ThrowIfOutside(placement.Z, -MaxDistance, MaxDistance, "Vorne");
+        ThrowIfOutside(placement.Width, MinSize, MaxSize, "Breite");
+        ThrowIfOutside(placement.Height, MinSize, MaxSize, "Höhe");
+        ThrowIfOutside(placement.Depth, MinSize, MaxSize, "Tiefe");
     }
 
     // Als "nicht drin" geschrieben, damit auch NaN durchfällt: Damit ist jeder Vergleich false.
-    private static void ThrowIfOutside(double value, double min, double max, string name)
+    private static void ThrowIfOutside(double value, double min, double max, string label)
     {
         if (!(value >= min && value <= max))
-            throw new ArgumentOutOfRangeException(name, value, $"Muss zwischen {min} und {max} Metern liegen.");
+            throw new ArgumentOutOfRangeException(paramName: null, $"{label} muss zwischen {min} und {max} Metern liegen.");
     }
 }

@@ -5,6 +5,8 @@
 
 <PageHeader Title="Jobs">
     <Actions>
+        @* Eigene Seite ohne Blazor (Web/wwwroot/twin). Target: Sonst sucht Blazor den Pfad unter seinen eigenen Seiten. *@
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ViewInAr" Href="twin/index.html" Target="_top">Küche</MudButton>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CalendarMonth" Href="plan">Wochenplan</MudButton>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShoppingCart" Href="shopping">Einkaufsliste</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"

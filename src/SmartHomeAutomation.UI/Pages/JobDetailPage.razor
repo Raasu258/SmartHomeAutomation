@@ -72,6 +72,8 @@ else
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="_busy"
                        OnClick="@(() => ChangeStatusAsync(JobsApi.StartAsync, "Gestartet. Die Zutaten sind reserviert."))">Starten</MudButton>
+            @* 3D-Ansicht, eigene Seite ohne Blazor. Dort kochen die Stationen, und was keine kann, macht man selbst. *@
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ViewInAr" Href="@($"twin/index.html?job={Id}")" Target="_top">In der Küche</MudButton>
             <MudButton Variant="Variant.Outlined" Disabled="_busy"
                        OnClick="@(() => ChangeStatusAsync(JobsApi.CancelAsync, "Job abgesagt."))">Absagen</MudButton>
         }

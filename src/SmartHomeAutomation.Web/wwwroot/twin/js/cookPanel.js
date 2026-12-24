@@ -1,0 +1,138 @@
+// Reiter "Kochen": Job starten, Schritte verfolgen, antworten, wenn die Küche wartet, und Geräte auffüllen.
+import { api } from './api.js';
+import { el } from './dom.js';
+import { describeState } from './kinds.js';
+
+const SPEEDS = [1, 10, 60, 300];
+
+export class CookPanel {
+    #act;
+    #jobs = [];
+    #runKey = null;
+    #speed; #jobSelect; #start; #run; #stations; #rows = new Map();
+
+    // act(promise): führt eine Aktion aus, zeigt Fehler an und lädt danach neu.
+    constructor(container, act, preselectedJobId) {
+        this.#act = act;
+        this.#jobSelect = el('select');
+        this.#start = el('button', { className: 'primary', textContent: 'Kochen', onclick: () => act(api.startRun(this.#jobSelect.value)) });
+        this.#speed = el('select', { onchange: e => act(api.changeSpeed(Number(e.target.value))) },
+            ...SPEEDS.map(s => el('option', { value: s, textContent: s === 1 ? 'Echtzeit' : `${s}× schneller` })));
+        this.#run = el('div');
+        this.#stations = el('div');
+        this.#preselected = preselectedJobId;
+
+        container.append(
+            el('h2', {}, 'Job'),
+            el('label', {}, 'Geplanter Job', this.#jobSelect),
+            el('div', { className: 'buttons' }, this.#start),
+            el('label', {}, 'Zeitraffer', this.#speed),
+            this.#run,
+            el('h2', {}, 'Geräte'),
+            this.#stations);
+    }
+
+    #preselected;
+
+    setJobs(jobs) {
+        const pending = jobs.filter(j => j.status === 'Pending');
+        if (JSON.stringify(pending) === JSON.stringify(this.#jobs) && this.#jobSelect.options.length > 0)
+            return;   // sonst klappt die Auswahl zu, während man sie benutzt
+        this.#jobs = pending;
+        const selected = this.#preselected ?? this.#jobSelect.value;
+        this.#preselected = null;
+        this.#jobSelect.replaceChildren(...pending.length > 0
+            ? pending.map(j => el('option', { value: j.id, textContent: j.name, selected: j.id === selected }))
+            : [el('option', { value: '', textContent: 'Kein Job geplant' })]);
+    }
+
+    show(live) {
+        const active = isActive(live.run);
+        this.#start.disabled = active || this.#jobs.length === 0;
+        this.#jobSelect.disabled = active;
+        if (document.activeElement !== this.#speed) {
+            if (![...this.#speed.options].some(o => Number(o.value) === live.speed))
+                this.#speed.append(el('option', { value: live.speed, textContent: `${live.speed}× schneller` }));
+            this.#speed.value = live.speed;
+        }
+        this.#showRun(live.run);
+        this.#showStations(live.stations.filter(s => s.isDevice));
+    }
+
+    // Nur neu aufbauen, wenn sich etwas geändert hat. Sonst verschwindet ein Knopf genau dann, wenn man ihn drückt.
+    #showRun(run) {
+        const key = run && [run.jobId, run.startedAt, run.status, run.currentStep, run.message].join('|');
+        if (key === this.#runKey)
+            return;
+        this.#runKey = key;
+        if (!run) {
+            this.#run.replaceChildren();
+            return;
+        }
+
+        const steps = el('ol', { className: 'steps' }, ...run.steps.map((step, i) => el('li', {
+            className: i < run.currentStep ? 'done' : i === run.currentStep && isActive(run) ? 'now' : '',
+            textContent: step.text,
+        })));
+        this.#run.replaceChildren(el('h2', {}, run.jobName), this.#createNotice(run) ?? '', steps);
+        steps.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    #createNotice(run) {
+        const decide = (label, decision, primary) => el('button', {
+            className: primary ? 'primary' : '', textContent: label,
+            onclick: () => this.#act(api.decide(run.currentStep, decision)),
+        });
+        switch (run.status) {
+            case 'WaitingForPerson':
+                return notice('', 'Du bist dran', run.message, decide('Erledigt', 'Done', true));
+            case 'Faulted':
+                return notice('bad', 'Störung', run.message,
+                    run.canRetry ? decide('Wiederholen', 'Retry', true) : null,
+                    decide('Von Hand erledigt, weiter', 'Done', !run.canRetry));
+            case 'Finished':
+                return notice('good', 'Fertig', run.message ?? 'Die Zutaten sind abgebucht.');
+            case 'Stopped':
+                return notice('bad', 'Gestoppt', run.message,
+                    el('button', { textContent: 'Zum Job', onclick: () => { location.href = `../jobs/${run.jobId}`; } }));
+            default:
+                return null;
+        }
+    }
+
+    // Zeilen bleiben stehen, nur ihr Text ändert sich (siehe #showRun).
+    #showStations(stations) {
+        const order = stations.map(s => s.station.id).join();
+        if (order !== [...this.#rows.keys()].join()) {
+            this.#rows = new Map(stations.map(s => [s.station.id, this.#createRow(s.station)]));
+            this.#stations.replaceChildren(...[...this.#rows.values()].map(r => r.element));
+            if (stations.length === 0)
+                this.#stations.append(el('p', { className: 'muted' }, 'Noch keine. Unter „Bauen“ hinzufügen, bis dahin ist jeder Schritt Handarbeit.'));
+        }
+        for (const live of stations) {
+            const { name, state, refill, reset } = this.#rows.get(live.station.id);
+            const { text, tone } = describeState(live);
+            name.textContent = live.station.name;
+            state.textContent = text;
+            state.className = `state muted ${tone}`;
+            refill.hidden = !(live.state?.level < live.station.capacity);
+            reset.hidden = !live.state?.error;
+        }
+    }
+
+    #createRow(station) {
+        const button = (label, action) => el('button', {
+            className: 'small', textContent: label, hidden: true, onclick: () => this.#act(api.stationAction(station.id, action)),
+        });
+        const row = { name: el('span'), state: el('span'), refill: button('Auffüllen', 'refill'), reset: button('Beheben', 'reset') };
+        row.element = el('div', { className: 'station' }, row.name, row.state, row.refill, row.reset);
+        return row;
+    }
+}
+
+export const isActive = run => Boolean(run) && ['Cooking', 'WaitingForPerson', 'Faulted'].includes(run.status);
+
+function notice(tone, title, message, ...buttons) {
+    return el('div', { className: `notice ${tone}` },
+        el('strong', {}, title), el('p', {}, message ?? ''), el('div', { className: 'buttons' }, ...buttons));
+}
