@@ -1,0 +1,10 @@
+namespace SmartHomeAutomation.Kitchen.Contracts.Runs;
+
+public enum RunStatus
+{
+    Cooking,            // eine Station arbeitet
+    WaitingForPerson,   // jemand muss etwas von Hand machen und bestätigen
+    Faulted,            // ein Schritt ist schiefgegangen: wiederholen, überspringen oder stoppen
+    Finished,
+    Stopped
+}

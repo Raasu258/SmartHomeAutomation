@@ -2,13 +2,14 @@ using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
 
 namespace SmartHomeAutomation.Api.HomeAssistant;
 
 // Was Home Assistant über Vorrat und Küche weiß. Neuer Sensor = neue Methode und eine Zeile in GetAllAsync.
 // "text" ist überall fertig formatiert, damit man es in Home Assistant direkt als Benachrichtigung schicken kann.
 internal sealed class HomeAssistantSensors(
-    IStockService stock, IProductCatalog catalog, IShoppingListService shoppingList, IJobService jobs)
+    IStockService stock, IProductCatalog catalog, IShoppingListService shoppingList, IJobService jobs, IKitchenRunner kitchen)
 {
     private const int ExpiringSoonDays = 3;   // wie die gelbe Markierung auf der Bestand-Seite
 
@@ -22,6 +23,7 @@ internal sealed class HomeAssistantSensors(
             await BelowMinimumAsync(ct),
             RunningJob(allJobs),
             NextJob(allJobs),
+            KitchenStatus(),
         ];
     }
 
@@ -65,6 +67,20 @@ internal sealed class HomeAssistantSensors(
         var next = jobs.Where(j => j.Status == JobStatus.Pending && j.DueDate >= DateTime.UtcNow).MinBy(j => j.DueDate);
         return new HomeAssistantSensor("next_job", "Geplanter Job", "mdi:calendar-clock",
             next?.DueDate, new { text = next?.Name }, DeviceClass: "timestamp");
+    }
+
+    // Für "Die Küche braucht dich": Automation auf den Wert "wartet" oder "Störung", text sagt, was zu tun ist.
+    private HomeAssistantSensor KitchenStatus()
+    {
+        var run = kitchen.Current;
+        var state = run?.Status switch
+        {
+            RunStatus.Cooking => "kocht",
+            RunStatus.WaitingForPerson => "wartet",
+            RunStatus.Faulted => "Störung",
+            _ => "aus"
+        };
+        return new HomeAssistantSensor("cooking", "Kochen", "mdi:robot-industrial", state, new { job = run?.JobName, text = run?.Message });
     }
 
     // Die Zahl als Hauptwert, die Einträge als Liste und als fertiger Text.

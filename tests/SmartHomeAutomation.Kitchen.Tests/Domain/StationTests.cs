@@ -1,0 +1,45 @@
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Domain.Entities;
+
+namespace SmartHomeAutomation.Kitchen.Tests.Domain;
+
+public class StationTests
+{
+    private static readonly Placement Somewhere = new(1, 0.9, 0, 0, 0.3, 0.7, 0.4);
+
+    [Fact]
+    public void Doser_NeedsAProduct() =>
+        Assert.Throws<ArgumentException>(() => new Station("Nudeln", StationKind.Doser, Somewhere));
+
+    [Fact]
+    public void OnlyDoser_HasAProductOrCapacity()
+    {
+        Assert.Throws<ArgumentException>(() => new Station("Herd", StationKind.Hob, Somewhere, productId: Guid.NewGuid()));
+        Assert.Throws<ArgumentException>(() => new Station("Herd", StationKind.Hob, Somewhere, capacity: 100));
+    }
+
+    [Fact]
+    public void UndefinedKind_IsRejected() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Station("?", (StationKind)99, Somewhere));
+
+    [Theory]
+    [InlineData(500, 0.3)]
+    [InlineData(double.NaN, 0.3)]
+    [InlineData(0, 0)]
+    [InlineData(0, double.PositiveInfinity)]
+    public void ImpossiblePlacement_IsRejected(double x, double width) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Station("Herd", StationKind.Hob, Somewhere with { X = x, Width = width }));
+
+    [Theory]
+    [InlineData(-90, 270)]
+    [InlineData(360, 0)]
+    [InlineData(450, 90)]
+    public void Rotation_IsNormalized(int rotation, int expected) =>
+        Assert.Equal(expected, new Station("Herd", StationKind.Hob, Somewhere with { Rotation = rotation }).Placement.Rotation);
+
+    // Ein Schrank hat keine Steuerung, die jemand simulieren könnte.
+    [Fact]
+    public void Furniture_IsNeverSimulated() =>
+        Assert.False(new Station("Schrank", StationKind.Cupboard, Somewhere, isSimulated: true).IsSimulated);
+}

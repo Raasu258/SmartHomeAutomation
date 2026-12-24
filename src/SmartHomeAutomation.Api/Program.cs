@@ -35,7 +35,8 @@ builder.Services.AddSingleton<ReceiptTextReader>();
 // Löscht zum Löschen vorgemerkte Produkte, sobald sie frei sind (stündlich).
 builder.Services.AddHostedService<ProductPurgeWorker>();
 
-// Meldet Einkaufsliste, Ablaufendes und Jobs an Home Assistant. Nur aktiv, wenn Mqtt:Host gesetzt ist.
+// Meldet Einkaufsliste, Ablaufendes und Jobs an Home Assistant und verbindet die Küchenstationen.
+// Nur aktiv, wenn Mqtt:Host gesetzt ist. Muss nach AddKitchenModule stehen.
 builder.Services.AddMqtt(builder.Configuration);
 
 builder.Services.AddHouseholdAuth(builder.Configuration);
@@ -87,5 +88,7 @@ app.MapRecipeEndpoints();
 app.MapImageEndpoints();
 app.MapJobEndpoints();
 app.MapShoppingListEndpoints();
+app.MapStationEndpoints();
+app.MapRunEndpoints();
 
 app.Run();

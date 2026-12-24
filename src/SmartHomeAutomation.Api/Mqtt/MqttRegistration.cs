@@ -1,4 +1,6 @@
 using SmartHomeAutomation.Api.HomeAssistant;
+using SmartHomeAutomation.Api.Stations;
+using SmartHomeAutomation.Kitchen.Application.Contracts;
 
 namespace SmartHomeAutomation.Api.Mqtt;
 
@@ -17,6 +19,11 @@ internal static class MqttRegistration
 
         services.AddScoped<HomeAssistantSensors>();
         services.AddHostedService<HomeAssistantPublisher>();
+
+        // Ersetzt das NoStationGateway aus dem Kitchen-Modul: Die letzte Anmeldung gewinnt. Deshalb nach AddKitchenModule.
+        services.AddSingleton<MqttStationGateway>();
+        services.AddSingleton<IStationGateway>(sp => sp.GetRequiredService<MqttStationGateway>());
+        services.AddHostedService(sp => sp.GetRequiredService<MqttStationGateway>());
         return services;
     }
 }

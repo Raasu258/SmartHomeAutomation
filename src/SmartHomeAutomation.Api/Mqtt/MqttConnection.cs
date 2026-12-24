@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MQTTnet;
 using MQTTnet.Protocol;
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Api.Mqtt;
 
@@ -13,7 +14,8 @@ namespace SmartHomeAutomation.Api.Mqtt;
 internal sealed class MqttConnection : BackgroundService
 {
     // Hier steht "online" oder "offline". Stürzt die Api ab, schreibt der Broker selbst "offline" (Last Will).
-    public const string StatusTopic = "smarthome/status";
+    // Auch die Küchenstationen achten darauf und schalten bei "offline" ab.
+    public const string StatusTopic = StationTopics.ControllerStatus;
 
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(5);
 
@@ -26,6 +28,7 @@ internal sealed class MqttConnection : BackgroundService
     private readonly MqttClientOptions _options;
     private readonly MqttSettings _settings;
     private readonly ILogger<MqttConnection> _logger;
+    private readonly List<(string Filter, Action<string, string> Handler)> _subscriptions = [];
     private bool _failureLogged;
 
     public MqttConnection(MqttSettings settings, ILogger<MqttConnection> logger)
@@ -41,6 +44,12 @@ internal sealed class MqttConnection : BackgroundService
         if (!string.IsNullOrWhiteSpace(settings.Username))
             options.WithCredentials(settings.Username, settings.Password);
         _options = options.Build();
+
+        _client.ApplicationMessageReceivedAsync += message =>
+        {
+            Dispatch(message.ApplicationMessage.Topic, message.ApplicationMessage.ConvertPayloadToString() ?? "");
+            return Task.CompletedTask;
+        };
     }
 
     public bool IsConnected => _client.IsConnected;
@@ -49,9 +58,18 @@ internal sealed class MqttConnection : BackgroundService
     // schicken ihren Stand regelmäßig neu, eine Warteschlange würde nur Veraltetes nachliefern.
     public async Task PublishAsync(string topic, object payload, bool retain, CancellationToken ct = default)
     {
-        if (IsConnected)
-            await SendAsync(topic, JsonSerializer.Serialize(payload, Json), retain, ct);
+        await PublishTextAsync(topic, JsonSerializer.Serialize(payload, Json), retain, ct);
     }
+
+    public async Task PublishTextAsync(string topic, string payload, bool retain, CancellationToken ct = default)
+    {
+        if (IsConnected)
+            await SendAsync(topic, payload, retain, ct);
+    }
+
+    // Nur im Konstruktor eines Hintergrunddienstes aufrufen, also bevor die Verbindung steht. Abonniert wird bei jedem
+    // Verbinden neu, denn der Broker vergisst Abos beim Trennen. handler bekommt Thema und Inhalt.
+    public void Subscribe(string filter, Action<string, string> handler) => _subscriptions.Add((filter, handler));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -68,6 +86,8 @@ internal sealed class MqttConnection : BackgroundService
         try
         {
             await _client.ConnectAsync(_options, ct);
+            foreach (var (filter, _) in _subscriptions)
+                await _client.SubscribeAsync(filter, MqttQualityOfServiceLevel.AtLeastOnce, ct);
             await SendAsync(StatusTopic, "online", retain: true, ct);
             _failureLogged = false;
             _logger.LogInformation("Mit MQTT-Broker {Host}:{Port} verbunden.", _settings.Host, _settings.Port);
@@ -82,6 +102,24 @@ internal sealed class MqttConnection : BackgroundService
         }
     }
 
+    private void Dispatch(string topic, string payload)
+    {
+        foreach (var (filter, handler) in _subscriptions)
+        {
+            if (MqttTopicFilterComparer.Compare(topic, filter) != MqttTopicFilterCompareResult.IsMatch)
+                continue;
+            try
+            {
+                handler(topic, payload);
+            }
+            catch (Exception ex)
+            {
+                // Eine kaputte Nachricht darf nicht die ganze Verbindung lahmlegen.
+                _logger.LogWarning("MQTT-Nachricht unter {Topic} nicht verstanden: {Reason}", topic, ex.Message);
+            }
+        }
+    }
+
     // AtLeastOnce: Der Broker bestätigt den Empfang.
     private Task SendAsync(string topic, string payload, bool retain, CancellationToken ct) =>
         _client.PublishStringAsync(topic, payload, MqttQualityOfServiceLevel.AtLeastOnce, retain, ct);
@@ -90,10 +128,17 @@ internal sealed class MqttConnection : BackgroundService
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        if (IsConnected)
+        if (!IsConnected)
+            return;
+        try
         {
             await SendAsync(StatusTopic, "offline", retain: true, cancellationToken);
             await _client.DisconnectAsync(cancellationToken: cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // Die Verbindung ist genau jetzt abgerissen. Dann schreibt der Broker "offline" doch selbst (Last Will).
+            _logger.LogInformation("Abmelden vom MQTT-Broker nicht nötig: {Reason}", ex.Message);
         }
     }
 

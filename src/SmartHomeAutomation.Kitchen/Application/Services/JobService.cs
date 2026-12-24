@@ -6,10 +6,11 @@ using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Services;
 
-internal sealed class JobService(KitchenDbContext db, IStockReservationService reservations) : IJobService
+internal sealed class JobService(KitchenDbContext db, IStockReservationService reservations, IKitchenRunner runner) : IJobService
 {
     public async Task<JobDto> CreateAsync(CreateJobRequest request, CancellationToken ct = default)
     {
@@ -82,16 +83,23 @@ internal sealed class JobService(KitchenDbContext db, IStockReservationService r
         ChangeStatusAsync(id, job => job.Start(), job => reservations.ReserveAsync(id, job.RequiredIngredients(), ct), ct);
 
     public Task<JobDto?> CompleteAsync(Guid id, CancellationToken ct = default) =>
-        ChangeStatusAsync(id, job => job.Complete(), _ => reservations.ConsumeAsync(id, ct), ct);
+        ChangeStatusAsync(id, job => { EnsureNotCooking(id); job.Complete(); }, _ => reservations.ConsumeAsync(id, ct), ct);
 
     public Task<JobDto?> FailAsync(Guid id, FailJobRequest request, CancellationToken ct = default) =>
-        ChangeStatusAsync(id, job => job.Fail(), _ => reservations.ReleaseAsync(id, request.Lost, ct), ct);
+        ChangeStatusAsync(id, job => { EnsureNotCooking(id); job.Fail(); }, _ => reservations.ReleaseAsync(id, request.Lost, ct), ct);
 
     public Task<JobDto?> CancelAsync(Guid id, CancellationToken ct = default) =>
         ChangeStatusAsync(id, job => job.Cancel(), _ => ReleaseLeftoversAsync(id, ct), ct);
 
     public async Task<IReadOnlyList<ProductAmount>?> GetReservedAsync(Guid id, CancellationToken ct = default) =>
         await db.Jobs.AnyAsync(j => j.Id == id, ct) ? await reservations.GetAsync(id, ct) : null;
+
+    // Sonst würde der Herd weiterlaufen, obwohl der Job als beendet gilt.
+    private void EnsureNotCooking(Guid id)
+    {
+        if (runner.IsCooking(id))
+            throw new ConflictException("Die Küche kocht gerade daran. Erst in der Küchenansicht stoppen.");
+    }
 
     private async Task<JobDto?> ChangeStatusAsync(Guid id, Action<Job> change, Func<Job, Task> updateStock, CancellationToken ct)
     {

@@ -1,0 +1,84 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using SmartHomeAutomation.Inventory.Contracts;
+
+namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
+
+// Die Sprache zwischen Steuerung (Api) und Stationen, als JSON über MQTT. Simulator und echte Geräte (ESP32) sprechen
+// dieselbe, deshalb merkt die Steuerung keinen Unterschied. Beschreibung mit Beispielen: src/docu/simulated-kitchen.md
+public static class StationTopics
+{
+    private const string Root = "smarthome/kitchen";
+
+    public const string Layout = $"{Root}/layout";          // Api → alle, retained
+    public const string AnyCommand = $"{Root}/+/command";
+    public const string AnyState = $"{Root}/+/state";
+    public const string AnyResult = $"{Root}/+/result";
+
+    // "online" / "offline" der Api. Bei "offline" muss jede Station von selbst ausschalten.
+    public const string ControllerStatus = "smarthome/status";
+
+    public static string Command(Guid stationId) => $"{Root}/{stationId}/command";   // Api → Station
+    public static string State(Guid stationId) => $"{Root}/{stationId}/state";       // Station → Api, mindestens alle 2 s
+    public static string Result(Guid stationId) => $"{Root}/{stationId}/result";     // Station → Api, einmal pro Befehl
+
+    // "smarthome/kitchen/<id>/state" → id
+    public static Guid? StationIdOf(string topic) =>
+        topic.Split('/') is [_, _, var id, _] && Guid.TryParse(id, out var stationId) ? stationId : null;
+
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+}
+
+public enum StationAction
+{
+    // Arbeit. Dauert, endet mit genau einem StationResult.
+    Dose,       // Amount in der Einheit der Station
+    Heat,       // auf TargetTemperature bringen, dann Seconds lang halten, dann ausschalten
+    Mix,        // Seconds lang rühren
+    TakePot,    // leeren Topf holen
+    MovePot,    // Topf zu TargetStationId bringen
+
+    // Wirkt sofort, ohne StationResult.
+    Stop,       // sofort alles aus. Ein laufender Befehl endet mit Succeeded = false.
+    Refill,     // Behälter wurde aufgefüllt
+    Reset,      // Störung ist behoben
+    Break       // nur Simulator: tut so, als wäre das Gerät kaputt
+}
+
+// Id: Der Broker darf eine Nachricht doppelt zustellen. Eine Station führt dieselbe Id nur einmal aus.
+public sealed record StationCommand(
+    Guid Id,
+    StationAction Action,
+    decimal? Amount = null,
+    int? TargetTemperature = null,
+    int? Seconds = null,
+    Guid? TargetStationId = null)
+{
+    public static StationCommand New(
+        StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null, Guid? targetStationId = null) =>
+        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId);
+}
+
+// Dosed: Wie viel beim Dosieren wirklich im Topf gelandet ist, auch wenn es schiefging. Nur dann darf man wiederholen.
+public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error = null, decimal? Dosed = null);
+
+// CommandId: woran die Station gerade arbeitet. Null = frei. Daran merkt die Steuerung, wenn ein Gerät neu gestartet ist
+// und seinen Befehl vergessen hat.
+// Temperature (Herd), Level (Dosierer: Füllstand, null = Festanschluss), PotX/PotZ (Transport: wo der Topf gerade ist).
+public sealed record StationState(
+    Guid? CommandId = null,
+    string? Error = null,
+    double? Temperature = null,
+    decimal? Level = null,
+    double? PotX = null,
+    double? PotZ = null);
+
+// Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
+public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);
+
+public sealed record LayoutStation(
+    Guid Id, string Name, StationKind Kind, bool IsSimulated, double X, double Z, MeasuringUnit? Unit, decimal? Capacity);

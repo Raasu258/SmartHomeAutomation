@@ -1,0 +1,69 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
+
+namespace SmartHomeAutomation.Api.Endpoints;
+
+// Der Bauplan der Küche und ihr aktueller Zustand, für das 3D-Modell (Web/wwwroot/twin).
+internal static class StationEndpoints
+{
+    public static IEndpointRouteBuilder MapStationEndpoints(this IEndpointRouteBuilder app)
+    {
+        var kitchen = app.MapGroup("/api/kitchen").WithTags("Kitchen: Stationen");
+        kitchen.MapGet("/live", GetLive);
+        kitchen.MapPut("/live/speed", ChangeSpeed);
+
+        var stations = kitchen.MapGroup("/stations");
+        stations.MapPost("/", Create);
+        stations.MapPut("/{id:guid}", Update);
+        stations.MapDelete("/{id:guid}", Delete);
+        stations.MapPost("/example", CreateExample);
+
+        stations.MapPost("/{id:guid}/refill", Refill);
+        stations.MapPost("/{id:guid}/reset", Reset);
+        stations.MapPost("/{id:guid}/break", Break);
+
+        return app;
+    }
+
+    private static async Task<Ok<KitchenLiveDto>> GetLive(IStationService service, CancellationToken ct) =>
+        TypedResults.Ok(await service.GetLiveAsync(ct));
+
+    private static async Task<NoContent> ChangeSpeed(ChangeSpeedRequest request, IStationService service, CancellationToken ct)
+    {
+        await service.ChangeSpeedAsync(request.Speed, ct);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Ok<StationDto>> Create(StationRequest request, IStationService service, CancellationToken ct) =>
+        TypedResults.Ok(await service.CreateAsync(request, ct));
+
+    private static async Task<Results<Ok<StationDto>, NotFound>> Update(
+        Guid id, StationRequest request, IStationService service, CancellationToken ct) =>
+        await service.UpdateAsync(id, request, ct) is { } station ? TypedResults.Ok(station) : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> Delete(Guid id, IStationService service, CancellationToken ct) =>
+        await service.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // Legt auch die Beispielprodukte an, falls sie fehlen: Ohne Nudeln kein Nudel-Dosierer.
+    private static async Task<NoContent> CreateExample(IProductSeeder products, IStationService service, CancellationToken ct)
+    {
+        await service.CreateExampleAsync(await products.SeedAsync(ct), ct);
+        return TypedResults.NoContent();
+    }
+
+    private static Task<Results<NoContent, NotFound>> Refill(Guid id, IStationService service, CancellationToken ct) =>
+        SendAsync(id, StationAction.Refill, service, ct);
+
+    private static Task<Results<NoContent, NotFound>> Reset(Guid id, IStationService service, CancellationToken ct) =>
+        SendAsync(id, StationAction.Reset, service, ct);
+
+    private static Task<Results<NoContent, NotFound>> Break(Guid id, IStationService service, CancellationToken ct) =>
+        SendAsync(id, StationAction.Break, service, ct);
+
+    private static async Task<Results<NoContent, NotFound>> SendAsync(
+        Guid id, StationAction action, IStationService service, CancellationToken ct) =>
+        await service.SendAsync(id, action, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+}

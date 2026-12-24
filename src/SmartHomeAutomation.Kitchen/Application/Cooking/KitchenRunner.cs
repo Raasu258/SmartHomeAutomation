@@ -1,0 +1,202 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.SharedKernel;
+
+namespace SmartHomeAutomation.Kitchen.Application.Cooking;
+
+// Arbeitet die Schritte eines Jobs nacheinander ab. Lebt so lange wie die Api (Singleton).
+//
+// Grundsatz: nie raten. Geht etwas schief, bleibt die Küche stehen und fragt, statt selbst weiterzumachen.
+//
+// Der Stand liegt nur im Speicher. Startet die Api mitten im Kochen neu, weiß niemand mehr sicher, was im Topf ist. Die
+// Stationen schalten dann von selbst ab (StationTopics.ControllerStatus), und der Job wird von Hand beendet.
+internal sealed class KitchenRunner(
+    IServiceScopeFactory scopes, IStationGateway gateway, KitchenClock clock, ILogger<KitchenRunner> logger)
+    : IKitchenRunner, IAsyncDisposable
+{
+    // Reicht für Dosieren, Rühren und Fahren. Heizen bekommt mehr, zusätzlich zur Haltezeit.
+    private static readonly TimeSpan WorkLimit = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan HeatUpLimit = TimeSpan.FromMinutes(45);
+
+    private readonly SemaphoreSlim _starting = new(1, 1);   // zwei Handys drücken gleichzeitig auf Start
+    private KitchenRun? _run;
+    private CancellationTokenSource _stop = new();
+    private Task _cooking = Task.CompletedTask;
+
+    public RunDto? Current => _run?.ToDto();
+    public bool IsActive => _run?.IsActive ?? false;
+    public bool IsCooking(Guid jobId) => _run is { IsActive: true } run && run.JobId == jobId;
+
+    public async Task<RunDto?> StartAsync(Guid jobId, CancellationToken ct = default)
+    {
+        await _starting.WaitAsync(ct);
+        try
+        {
+            if (IsActive)
+                throw new ConflictException($"Die Küche kocht gerade '{Current!.JobName}'.");
+
+            await using var scope = scopes.CreateAsyncScope();
+            if (await scope.ServiceProvider.GetRequiredService<RunPreparation>().PrepareAsync(jobId, ct) is not { } run)
+                return null;
+
+            // Reserviert die Zutaten. Lehnt ab, wenn etwas fehlt oder der Job schon lief. Dann ist noch nichts passiert.
+            if (await scope.ServiceProvider.GetRequiredService<IJobService>().StartAsync(jobId, ct) is null)
+                return null;
+
+            _stop.Dispose();
+            _stop = new CancellationTokenSource();
+            _run = run;
+            var stopToken = _stop.Token;
+            _cooking = Task.Run(() => CookAsync(run, stopToken), CancellationToken.None);   // läuft nach dem Request weiter
+            return run.ToDto();
+        }
+        finally
+        {
+            _starting.Release();
+        }
+    }
+
+    public RunDto Decide(RunDecisionRequest request)
+    {
+        var run = _run ?? throw new ConflictException("Es wird gerade nichts gekocht.");
+        run.Decide(request.Step, request.Decision);
+        return run.ToDto();
+    }
+
+    public async Task StopAsync(CancellationToken ct = default)
+    {
+        await _stop.CancelAsync();
+        await gateway.StopAllAsync(ct);
+
+        // Noch einmal, wenn sicher nichts mehr nachkommt: Der letzte Befehl könnte das erste Stop knapp überholt haben.
+        await _cooking.WaitAsync(ct);
+        await gateway.StopAllAsync(ct);
+    }
+
+    private async Task CookAsync(KitchenRun run, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var step in run.Steps)
+            {
+                await CompleteAsync(run, step, ct);
+                run.Advance();
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            run.End(RunStatus.Stopped, "Gestoppt. Den Job auf seiner Seite abbrechen und eintragen, was verloren ist.");
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Kochen von Job {JobId} abgebrochen.", run.JobId);
+            await TryAsync(() => gateway.StopAllAsync(CancellationToken.None));
+            run.End(RunStatus.Stopped, "Unerwarteter Fehler, alle Stationen sind aus. Einzelheiten stehen im Log der Api.");
+            return;
+        }
+
+        // Erst beenden, dann abbuchen: Solange gekocht wird, lässt der JobService niemanden den Job abschließen.
+        run.End(RunStatus.Finished);
+        var booked = await TryAsync(async () =>
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IJobService>().CompleteAsync(run.JobId, CancellationToken.None);
+        });
+        if (!booked)
+            run.End(RunStatus.Finished, "Fertig gekocht, aber das Abbuchen ging schief. Den Job auf seiner Seite abschließen.");
+    }
+
+    // Kommt erst zurück, wenn der Schritt erledigt ist: von der Station, nach einer Wiederholung oder von Hand.
+    private async Task CompleteAsync(KitchenRun run, PlannedStep step, CancellationToken ct)
+    {
+        while (true)
+        {
+            switch (step)
+            {
+                case AskPerson:
+                    await run.AskAsync(RunStatus.WaitingForPerson, step.Text, canRetry: false, ct);
+                    return;
+                case WaitTime wait:
+                    await clock.DelayAsync(wait.Duration, ct);
+                    return;
+                case UseStation work:
+                    var result = await ExecuteAsync(work, ct);
+                    if (result.Succeeded)
+                        return;
+
+                    var retry = PlanRetry(work, result);
+                    var message = result.Error ?? "Unbekannter Fehler.";
+                    if (retry is null)
+                        message += " Wie viel schon im Topf ist, ist unbekannt. Nachsehen und den Schritt von Hand beenden.";
+                    if (await run.AskAsync(RunStatus.Faulted, message, canRetry: retry is not null, ct) == RunDecision.Done)
+                        return;
+                    step = retry!;   // Retry nimmt KitchenRun nur an, wenn es ein retry gibt
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unbekannter Schritt {step.GetType().Name}.");
+            }
+        }
+    }
+
+    // Dosieren darf man nur fortsetzen, wenn die Station sagt, wie viel schon drin ist. Sonst wäre das Essen versalzen.
+    // Alles andere schadet doppelt nicht.
+    private static UseStation? PlanRetry(UseStation work, StationResult result)
+    {
+        var again = work.Command with { Id = Guid.CreateVersion7() };   // dieselbe Id würde die Station ignorieren
+        if (work.Command.Action == StationAction.Dose)
+        {
+            if (result.Dosed is not { } dosed || dosed >= work.Command.Amount)
+                return null;
+            again = again with { Amount = work.Command.Amount - dosed };
+        }
+        return work with { Command = again };
+    }
+
+    private async Task<StationResult> ExecuteAsync(UseStation work, CancellationToken ct)
+    {
+        var command = work.Command;
+        var limit = command.Action == StationAction.Heat ? HeatUpLimit + TimeSpan.FromSeconds(command.Seconds ?? 0) : WorkLimit;
+
+        using var finished = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var working = gateway.ExecuteAsync(work.StationId, command, finished.Token);
+        var first = await Task.WhenAny(working, clock.DelayAsync(limit, finished.Token));
+        await finished.CancelAsync();   // beendet den, der noch läuft
+        ct.ThrowIfCancellationRequested();
+
+        var result = first == working
+            ? await working
+            : new StationResult(command.Id, false, $"Nach {limit.TotalMinutes:0} Minuten immer noch nicht fertig.");
+
+        // Auch wenn die Station selbst einen Fehler meldet: sicherstellen, dass sie wirklich aus ist.
+        if (!result.Succeeded)
+            await TryAsync(() => gateway.SendAsync(work.StationId, StationCommand.New(StationAction.Stop), ct));
+        return result;
+    }
+
+    private async Task<bool> TryAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Küche: Aktion fehlgeschlagen.");
+            return false;
+        }
+    }
+
+    // Beim Beenden der Api. Die Stationen schalten selbst ab, sobald die Api "offline" ist.
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        await _cooking;
+        _stop.Dispose();
+        _starting.Dispose();
+    }
+}

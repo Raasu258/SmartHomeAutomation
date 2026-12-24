@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Application.Cooking;
 using SmartHomeAutomation.Kitchen.Application.Services;
 using SmartHomeAutomation.Kitchen.Data;
 
@@ -24,7 +25,15 @@ public static class KitchenModule
         services.AddScoped<IRecipeSeeder, RecipeSeeder>();
 
         // Kitchen beantwortet Inventorys Frage "Wird das Produkt noch verwendet?" (für das Löschen von Produkten).
-        services.AddScoped<IProductUsageCheck, RecipeProductUsageCheck>();
+        services.AddScoped<IProductUsageCheck, KitchenProductUsageCheck>();
+
+        // Kochen auf den Stationen. Singletons, weil es weiterläuft, wenn der Request längst beantwortet ist.
+        // Den echten Draht zu den Stationen (MQTT) liefert die Api, sie überschreibt das NoStationGateway.
+        services.AddSingleton<KitchenClock>();
+        services.AddSingleton<IStationGateway, NoStationGateway>();
+        services.AddSingleton<IKitchenRunner, KitchenRunner>();
+        services.AddScoped<RunPreparation>();
+        services.AddScoped<IStationService, StationService>();
 
         return services;
     }

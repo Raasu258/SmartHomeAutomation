@@ -14,6 +14,7 @@ public interface IJobService
     // Statuswechsel. null = Job unbekannt, ConflictException = in diesem Status nicht erlaubt.
     // Start reserviert die Zutaten (ConflictException, wenn etwas fehlt), Complete bucht sie ab,
     // Fail bucht nur die Verluste ab und gibt den Rest frei. Cancel geht nur vor dem Start.
+    // Complete und Fail gehen nicht, solange die Küche daran kocht (IKitchenRunner).
     Task<JobDto?> StartAsync(Guid id, CancellationToken ct = default);
     Task<JobDto?> CompleteAsync(Guid id, CancellationToken ct = default);
     Task<JobDto?> FailAsync(Guid id, FailJobRequest request, CancellationToken ct = default);
