@@ -81,6 +81,31 @@
     z-index: 2000;
 }
 
+/* Hinweis auf eine neue Version (Web/wwwroot/update.js). Oben, weil unten die Navigation des Handys sitzt. */
+#update-notice {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 0.8rem 1.25rem;
+    text-align: center;
+    background: #2e7d32;
+    color: #fff;
+    z-index: 2000;
+}
+
+#update-notice button {
+    margin-left: 0.5rem;
+    padding: 0.2rem 0.8rem;
+    border: 1px solid;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 #blazor-error-ui .dismiss {
     cursor: pointer;
     position: absolute;

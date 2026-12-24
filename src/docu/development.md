@@ -102,4 +102,5 @@ Mehr dazu: [`languages.md`](languages.md).
 | `address already in use` | Container und Rider wollen denselben Port, oder die Api läuft noch | alten Prozess beenden |
 | `More than one DbContext was found` | `--context` fehlt | `KitchenDbContext` oder `InventoryDbContext` angeben |
 | Änderung ist im Container nicht zu sehen | altes Image | `podman compose up -d --build` |
+| Seite bleibt auf einem anderen Gerät bei "Lädt…", Konsole: `crypto.subtle` | Blazor in .NET 11 braucht HTTPS | [`TODO.md`](TODO.md), Punkt 0 |
 | Beim Start: `Auth:ApiKey ist gesetzt, aber Auth:Password fehlt` | nur der Schlüssel ist eingetragen | beide setzen oder keinen |

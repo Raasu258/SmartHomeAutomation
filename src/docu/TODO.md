@@ -1,6 +1,11 @@
 # TODO — offene Punkte
 
-Stand: 2026-12-24. Reihenfolge = Vorschlag. Legende: 🟡 wichtig · ⚪ später
+Stand: 2026-12-24. Reihenfolge = Vorschlag. Legende: 🔴 kaputt · 🟡 wichtig · ⚪ später
+
+## 0. 🔴 App startet auf dem Handy nicht
+
+Seit .NET 11 verlangt Blazor `crypto.subtle`, und das gibt es im Browser nur über HTTPS oder auf `localhost`. Entweder HTTPS
+einrichten (Reverse-Proxy mit Zertifikat vor nginx) oder zurück auf .NET 10: `git revert 50ee90b`.
 
 ## 1. 🟡 Mit echten Bons und Barcodes ausprobieren
 

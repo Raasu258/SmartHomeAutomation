@@ -30,6 +30,11 @@
         <a href="." class="reload" data-t>Neu laden</a>
         <span class="dismiss">🗙</span>
     </div>
+
+    <div id="update-notice" hidden>
+        <span data-t>Es gibt eine neue Version.</span>
+        <button data-t>Neu laden</button>
+    </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script type="module">
@@ -38,7 +43,7 @@
         translatePage();
         Blazor.start({ applicationCulture: culture });
     </script>
-    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+    <script type="module" src="update.js"></script>
 </body>
 
 </html>

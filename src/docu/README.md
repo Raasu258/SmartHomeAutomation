@@ -47,7 +47,10 @@ cp .env.example .env            # Passwort und Extras eintragen, alles optional
 podman compose up -d --build    # beim ersten Mal dauert das ein paar Minuten
 ```
 
-Dann `http://localhost:8081` öffnen, vom Handy `http://<IP des Rechners>:8081`.
+Dann `http://localhost:8081` öffnen.
+
+> **Von anderen Geräten geht es mit .NET 11 noch nicht.** Blazor startet dort nur über HTTPS, `http://<IP>:8081` bleibt bei
+> "Lädt…" stehen. Siehe [`TODO.md`](TODO.md), Punkt 0.
 
 **Beispieldaten** (11 Produkte, 5 Rezepte mit Maschinenrezept). Darf man mehrfach aufrufen, es wird nichts doppelt angelegt:
 
@@ -111,6 +114,12 @@ Nach einer Änderung noch einmal `podman compose up -d`.
 | Anhalten, Daten bleiben | `podman compose down` |
 | **Alles löschen, auch die Datenbank** | `podman compose down -v` |
 | Sicherung zurückspielen | Befehle stehen oben in `docker/backup.sh` |
+
+**`--build` nicht vergessen.** `podman compose up` allein startet das alte Image, auch wenn sich der Code geändert hat.
+
+**Neue Version im Browser.** Die App liegt zum schnellen Start im Browser. Er fragt bei jedem Öffnen, beim Zurückkehren in den Tab
+und alle 5 Minuten nach einer neuen. Gibt es eine, lädt sich die Seite neu, oder oben erscheint "Es gibt eine neue Version", falls
+man schon etwas angeklickt hat. Wie das geht, steht in `Web/wwwroot/update.js`.
 
 ## Sicherheit
 
