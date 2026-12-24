@@ -1,6 +1,6 @@
 # Guide: Vorrat im Inventory-Modul
 
-Stand: 2026-10-12. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barcodes pro Artikel, Standardkatalog.
+Stand: 2026-12-24. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barcodes pro Artikel, Standardkatalog.
 
 ## Entscheidungen (fest)
 
@@ -44,8 +44,9 @@ Stand: 2026-10-12. Ziel: Lagerorte, Bestand (Chargen mit MHD), Verbrauchen, Barc
 | 1 | ✅ `Store` + `ProductBarcode` + Migration + `GET /api/inventory/barcodes/lookup/{code}` | Claude, du reviewst |
 | 2 | `StorageLocation` anlegen, auflisten, ändern, löschen | ✅ Claude als Musterlösung, du liest nach |
 | 3 | ✅ `StockEntry` einlagern + auflisten, Umrechnung der Einheiten, Seite „Bestand“ | Claude, du reviewst |
-| 4 | **Verbrauchen (zuerst ablaufende Charge zuerst) + Unit-Tests** | ✍️ du |
-| 5 | Entsorgen, Korrigieren, Standardkatalog (Seeder), UI-Seiten | Claude, du reviewst |
+| 4 | ✅ Verbrauchen (zuerst ablaufende Charge zuerst) + Unit-Tests | fertig |
+| 5 | ✅ Entsorgen, Korrigieren, Standardkatalog (Seeder), UI-Seiten | Claude, du reviewst |
+| 6 | ✅ Reservieren für laufende Jobs | Claude, du reviewst |
 
 Review heißt: Diff lesen, zu jeder unklaren Stelle „warum?“ fragen, erst dann committen.
 
@@ -107,9 +108,8 @@ Nur das kommt rein. Eine Property später zu ergänzen kostet eine kleine Migrat
 Fertig und getestet. Lies die Dateien in der Reihenfolge der Checkliste oben und vergleiche jede mit der
 Produkt-Variante. Die Punkte unten beschreiben, was drinsteckt.
 
-**✍️ Deine Übung danach:** Sobald es `StockEntry` gibt, soll `DeleteAsync` eine `ConflictException` werfen,
-wenn an dem Ort noch Bestand liegt (Kommentar im `StorageLocationService`). Das ist eine kleine Änderung,
-die du selbst durch Service und Endpunkt verfolgst (welcher Statuscode kommt an, und warum?).
+**Zum Nachverfolgen:** `DeleteAsync` wirft eine `ConflictException`, wenn an dem Ort noch Bestand liegt. Verfolge sie
+durch Service und Endpunkt: Welcher Statuscode kommt an, und wo wird er festgelegt?
 
 Das ist ein kleines Feature ohne Beziehungen. Es geht darum, das Muster einmal selbst durch alle Schichten zu bauen.
 
@@ -138,11 +138,9 @@ Das ist ein kleines Feature ohne Beziehungen. Es geht darum, das Muster einmal s
 
 **Fehlerfälle zum Testen:** leerer Name → 400, doppelter Name → 409, unbekannte Id → 404.
 
-**Denkfrage:** Was soll `DELETE` tun, wenn noch Bestand an diesem Ort liegt? (Das kommt nach Aufgabe 3 dazu.)
-
 ---
 
-## ✍️ Aufgabe 4: Verbrauchen, zuerst ablaufende Charge zuerst
+## ✅ Aufgabe 4: Verbrauchen, zuerst ablaufende Charge zuerst
 
 Das ist die eigentliche Domänenlogik. Nach Aufgabe 3 gibt es `StockEntry` mit `Amount`, `BestBefore` (`DateOnly?`)
 und `StockedAt`. (`Amount` statt `Quantity`, weil eine Property `Quantity` die Klasse `Quantity` aus dem SharedKernel verdecken würde.)
@@ -177,17 +175,61 @@ Tipp: Schreib zuerst die Tests, dann den Code. Die Fälle oben sind deine Spezif
 
 ---
 
+## ✅ Aufgabe 6: Reservieren für laufende Jobs
+
+**Idee.** Startet ein Job, gehören ihm seine Zutaten. Sie liegen noch im Regal, aber niemand anderes darf sie nehmen.
+Abgebucht wird erst am Ende.
+
+```
+            Start                    Fertig
+Geplant ───────────► Läuft ───────────────────► Fertig        alles Reservierte abbuchen
+   │              reserviert │
+   │ Absagen                 │ Abbrechen (was ist verloren?)
+   ▼                         ▼
+Abgesagt                 Abgebrochen                          nur Verluste abbuchen, Rest ist wieder frei
+```
+
+**Beispiel.** 1000 g Mehl, der Job braucht 300 g.
+
+| Schritt | Bestand | reserviert | frei |
+|---|---|---|---|
+| vorher | 1000 | 0 | 1000 |
+| gestartet | 1000 | 300 | 700 |
+| fertig | 700 | 0 | 700 |
+| *oder* abgebrochen, 50 g verloren | 950 | 0 | 950 |
+
+**Wo steht was?** In dieser Reihenfolge lesen:
+
+1. `Kitchen/Domain/Entities/Job.cs` → `ChangeStatus`: alle erlaubten Wechsel an einer Stelle.
+2. `Kitchen/Application/Services/JobService.cs` → `ChangeStatusAsync`: erst Status prüfen, dann Bestand, dann speichern.
+3. `Inventory/Application/Contracts/IStockReservationService.cs` → was Inventory anderen Modulen anbietet.
+4. `Inventory/Application/Services/StockReservationService.cs` → reservieren und auflösen.
+5. `Inventory/Domain/StockConsumption.cs` → `EnsureFree`: die eine Regel, die Reserviertes schützt.
+6. `tests/…Api.Tests/Integration/StockAndJobTests.cs` → jeder Fall als Beispiel.
+
+**Entscheidungen**
+
+- **Reserviert wird eine Menge, keine Charge.** Welche Charge es trifft, entscheidet sich beim Abbuchen (früheres MHD zuerst).
+- **Fehlt etwas, startet der Job nicht** (409). Die Meldung nennt alles, was fehlt. Prisen zählen nicht.
+- **Lager ausgeschaltet** (Einstellungen): Jobs laufen ohne Bestand, es wird nichts reserviert.
+- **Inventory kennt keine Jobs**, nur eine `OwnerId`. Sonst würden sich die Module gegenseitig brauchen.
+- **Zwei Module, zwei Transaktionen.** Fällt der Server genau dazwischen aus, drückt man den Knopf noch einmal. Ohne
+  Reservierung gibt es nichts mehr abzubuchen, deshalb wird nichts doppelt gezählt (Test `SettlingTwice_ConsumesOnlyOnce`).
+- **`StockLock`**: Alles, was Bestand verringert, läuft nacheinander. Sonst nehmen zwei Handys gleichzeitig dieselbe letzte Packung.
+  Der Test `ConcurrentConsume_NeverTakesMoreThanAvailable` schlägt ohne die Sperre fehl.
+- **Nur geplante Jobs lassen sich ändern.** Laufende muss man erst beenden, bevor man sie löschen kann.
+
+---
+
 ## Parkplatz: Ideen für später
 
 Frage vor jeder neuen Idee: **Ändert sie die Daten, die ich *jetzt* speichere?** Nein → hierher.
 
 - Räume und Positionen (Küche → Kühlschrank → Gemüsefach). Bis dahin reicht der Name, z. B. „Keller – Regal“.
 - Lagerbedingungen (Temperatur, Beschreibung) pro Lagerort
-- Scan-UI (Textfeld, Handscanner tippt den Code), danach Kamera-Scan
 - OpenFoodFacts als lokaler Cache: Lookup erst lokal, nur bei Fehltreffer die API (max. 15 Abfragen/min, User-Agent Pflicht)
-- Standardkatalog per Seeder
 - Supermarkt / Preis beim Einlagern
 - Historie aller Bestandsbewegungen (`StockMovement`)
 - Live-Updates zwischen Geräten (SignalR): Produkt auf dem Handy angelegt → Liste am Tablet aktualisiert sich von selbst.
   Bis dahin lädt jede Seite beim Öffnen und nach jedem Dialog neu.
-- Läden auf eine eigene Seite verschieben, sobald es eine Barcode-UI gibt (Läden gehören zu Barcodes, nicht zum Lager)
+- Läden auf eine eigene Seite verschieben (Läden gehören zu Barcodes, nicht zum Lager)

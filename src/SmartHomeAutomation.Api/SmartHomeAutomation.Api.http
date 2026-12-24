@@ -179,7 +179,22 @@ Content-Type: application/json
   "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"] }
 }
 
-### Fehlerfall: Lagerort mit Bestand löschen → bisher 500 (FK Restrict). Deine Übung: vorher prüfen → 409
+### Einen Teil einer Charge entsorgen. entryId aus der Liste oben eintragen
+POST {{host}}/api/inventory/stock/{{entryId}}/discard
+Content-Type: application/json
+
+{ "amount": 50, "unit": "Gram" }
+
+### Charge korrigieren (nachgezählt). Ersetzt Menge und MHD
+PUT {{host}}/api/inventory/stock/{{entryId}}
+Content-Type: application/json
+
+{ "amount": 120, "unit": "Gram", "bestBefore": "2026-12-15" }
+
+### Was laufende Jobs gerade reserviert haben
+GET {{host}}/api/inventory/stock/reserved
+
+### Fehlerfall: Lagerort mit Bestand löschen → 409
 DELETE {{host}}/api/inventory/locations/{{pantryId}}
 
 ### ---------- Inventory: Einstellungen ----------
@@ -264,8 +279,8 @@ Content-Type: application/json
 {
   "storeId": null,
   "lines": [
-    { "text": "PARMESAN 200G", "productId": "{{cheeseId}}", "amount": 200, "unit": "Gram", "storageLocationId": "{{locationId}}", "pieces": 1 },
-    { "text": "SPRITE 2L", "newProduct": { "name": "Sprite", "unit": "Liter", "isFood": true }, "amount": 4, "unit": "Liter", "storageLocationId": "{{locationId}}", "pieces": 2 }
+    { "text": "PARMESAN 200G", "productId": "{{cheeseId}}", "amount": 200, "unit": "Gram", "storageLocationId": "{{pantryId}}", "pieces": 1 },
+    { "text": "SPRITE 2L", "newProduct": { "name": "Sprite", "unit": "Liter", "isFood": true }, "amount": 4, "unit": "Liter", "storageLocationId": "{{pantryId}}", "pieces": 2 }
   ]
 }
 
@@ -403,5 +418,26 @@ Content-Type: application/json
   "items": [ { "recipeId": "{{recipeId}}", "servings": 6 } ]
 }
 
-### Job löschen
+### Reicht der Vorrat für alle Rezepte des Jobs?
+GET {{host}}/api/kitchen/jobs/{{jobId}}/availability
+
+### Starten: reserviert die Zutaten. Fehlt etwas → 409, die Meldung nennt alles, was fehlt
+POST {{host}}/api/kitchen/jobs/{{jobId}}/start
+
+### Was hat der Job reserviert?
+GET {{host}}/api/kitchen/jobs/{{jobId}}/reserved
+
+### Fertig: bucht das Reservierte ab
+POST {{host}}/api/kitchen/jobs/{{jobId}}/complete
+
+### Oder abbrechen: bucht nur Verluste ab, der Rest ist wieder frei. Leere Liste = nichts verloren
+POST {{host}}/api/kitchen/jobs/{{jobId}}/fail
+Content-Type: application/json
+
+{ "lost": [ { "productId": "{{cheeseId}}", "amount": 20, "unit": "Gram" } ] }
+
+### Absagen (geht nur vor dem Start)
+POST {{host}}/api/kitchen/jobs/{{jobId}}/cancel
+
+### Job löschen (geht nicht, solange er läuft → 409)
 DELETE {{host}}/api/kitchen/jobs/{{jobId}}

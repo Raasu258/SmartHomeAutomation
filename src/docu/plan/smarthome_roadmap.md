@@ -467,8 +467,8 @@ Kitchen sieht jetzt **nur** das, was Inventory `public` gemacht hat: `IStockServ
 
 ### Checkpoint Phase 5
 
-- [ ] Verfügbarkeits-Endpunkt liefert korrekte fehlende Zutaten
-- [ ] Integrationstest mit beiden Modulen
+- [x] Verfügbarkeits-Endpunkt liefert korrekte fehlende Zutaten
+- [x] Integrationstest mit beiden Modulen
 
 ---
 
