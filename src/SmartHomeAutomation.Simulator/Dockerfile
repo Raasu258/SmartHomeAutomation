@@ -1,6 +1,6 @@
 # Build-Kontext ist das Repo-Root (siehe docker-compose.yml). Aufbau wie beim Dockerfile der Api, dort steht mehr dazu.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /repo
 
 COPY Directory.Build.props Directory.Packages.props ./
@@ -15,7 +15,7 @@ RUN dotnet publish src/SmartHomeAutomation.Simulator/SmartHomeAutomation.Simulat
     --configuration Release --no-restore --output /app
 
 # Kein Webserver, deshalb reicht "runtime" statt "aspnet".
-FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/runtime:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID

@@ -1,7 +1,7 @@
 # Build-Kontext ist das Repo-Root (siehe docker-compose.yml), damit die Directory.*.props mitkommen.
 
 # --- Stage 1: bauen (großes SDK-Image) ---
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /repo
 
 # Erst nur Projektdateien kopieren und restoren. Solange sich keine .csproj/.props ändern,
@@ -26,7 +26,7 @@ RUN dotnet publish src/SmartHomeAutomation.Api/SmartHomeAutomation.Api.csproj \
     --configuration Release --no-restore -a $(cat /tmp/arch) --self-contained false --output /app
 
 # --- Stage 2: ausführen (kleines Runtime-Image, ohne SDK und Quellcode) ---
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 

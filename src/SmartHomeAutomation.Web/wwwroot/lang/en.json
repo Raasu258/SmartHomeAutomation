@@ -140,6 +140,7 @@
   "Datum": "Date",
   "Dauer (min)": "Duration (min)",
   "Der Behälter ist leer.": "The container is empty.",
+  "Der Browser lässt das Speichern der Sprache nicht zu.": "The browser does not allow saving the language.",
   "Der Code '{0}' gehört bereits zu '{1} ({2})'.": "The code '{0}' already belongs to '{1} ({2})'.",
   "Der Job hat keine Schritte.": "The job has no steps.",
   "Der Kassenzettel hat keine Zeilen.": "The receipt has no lines.",
