@@ -13,6 +13,8 @@ public interface IStationService
     Task<StationDto?> UpdateAsync(Guid id, StationRequest request, CancellationToken ct = default);
     Task<bool> DeleteAsync(Guid id, CancellationToken ct = default);
 
+    Task DeleteAllAsync(CancellationToken ct = default);
+
     // Legt eine Beispielküche an. ConflictException, wenn schon etwas steht. productIds: Schlüssel aus products.json → Id.
     Task CreateExampleAsync(IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct = default);
 

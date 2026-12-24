@@ -34,7 +34,8 @@ internal static class KitchenPlanner
 
     // Was vor dem Start noch im Weg ist. Lieber vorher alles auf einmal nennen als mitten im Kochen stehen bleiben.
     public static IReadOnlyList<string> FindProblems(
-        IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations, Func<Guid, StationState?> getState)
+        IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products,
+        Func<Guid, StationState?> getState)
     {
         if (plan.Count == 0)
             return [T("Der Job hat keine Schritte.")];
@@ -53,8 +54,33 @@ internal static class KitchenPlanner
                 problems.Add(T($"'{station.Name}' hat keinen Wasserdruck. Ist der Absperrhahn auf?"));
             else if (state.Level < needed)
                 problems.Add(T($"'{station.Name}' reicht nicht: {state.Level:0.###} von {needed:0.###} da. Auffüllen."));
+
+            problems.AddRange(FindMissingContents(station, work, products));
+            problems.AddRange(FindOutOfReach(station, work, stations));
         }
         return problems;
+    }
+
+    // Was in den Schränken liegt, weiß die Steuerung selbst, nicht das Gerät.
+    private static IEnumerable<string> FindMissingContents(
+        Station storage, IEnumerable<UseStation> work, IReadOnlyDictionary<Guid, ProductDto> products) =>
+        from step in work
+        where step.Command.Action == StationAction.Fetch
+        group step.Command.Amount!.Value by step.Command.ProductId!.Value into fetched
+        let needed = fetched.Sum()
+        let there = storage.AmountOf(fetched.Key)
+        where there < needed
+        select T($"In '{storage.Name}' fehlt {RecipeMappings.NameOf(fetched.Key, products)}: {there:0.###} von {needed:0.###} da.");
+
+    private static IEnumerable<string> FindOutOfReach(Station belt, IEnumerable<UseStation> work, IReadOnlyList<Station> stations)
+    {
+        if (belt.Kind != StationKind.Transporter)
+            return [];
+        var (place, targets) = (belt.Placement, work.SelectMany(s => new[] { s.Command.TargetStationId, s.Command.FromStationId }).ToHashSet());
+        var track = new BeltTrack(place.X, place.Z, place.Width, place.Rotation);
+        return stations
+            .Where(s => targets.Contains(s.Id) && !track.Reaches(s.Placement.X, s.Placement.Z))
+            .Select(s => T($"'{belt.Name}' kommt nicht bis '{s.Name}'. Höchstens {BeltTrack.Reach} m neben das Band stellen."));
     }
 
     // Plant ein Rezept. Eigene Klasse, weil sich die Methoden merken müssen, wo der Topf steht.
@@ -168,10 +194,8 @@ internal static class KitchenPlanner
 
         private bool TryDose(MachineStep step, Func<string> note)
         {
-            var doser = stations.FirstOrDefault(s => s.Kind.Doses() && s.ProductId == step.ProductId);
-
             // Umrechnen kann scheitern: 1 EL Mehl lässt sich nicht in Gramm sagen.
-            if (doser is null || products.GetValueOrDefault(step.ProductId!.Value) is not { } product
+            if (products.GetValueOrDefault(step.ProductId!.Value) is not { } product
                 || !MeasuringUnitConversion.TryConvert(Scale(step.Amount!.Value), step.Unit!.Value, product.DefaultUnit, out var amount))
                 return false;
 
@@ -179,9 +203,38 @@ internal static class KitchenPlanner
             if (amount <= 0)
                 return false;
 
+            var doser = stations.FirstOrDefault(s => s.Kind.Doses() && s.ProductId == product.Id);
+            if (doser is null)
+                return TryFetch(product, amount, note);
+
             BringPotTo(doser);
             Use(doser, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} dosieren") + note(),
                 StationCommand.New(StationAction.Dose, amount: amount));
+            return true;
+        }
+
+        // Kein eigener Dosierer, aber in einem Schrank vorhanden: Die Zutat kommt in einer Dose zum Topf. Der bleibt stehen.
+        private bool TryFetch(ProductDto product, decimal amount, Func<string> note)
+        {
+            // Eine ganze Zwiebel in den Topf zu kippen hilft niemandem, die muss erst jemand schneiden.
+            if (product.Food?.Dosing is null or DosingKind.NotDosable)
+                return false;
+
+            // Liegt sie in mehreren, dann aus dem mit dem größten Vorrat.
+            var storage = stations.Where(s => s.AmountOf(product.Id) > 0).MaxBy(s => s.AmountOf(product.Id));
+            if (_transporter is null || storage is null)
+                return false;
+
+            if (_potAt is null)
+            {
+                if ((Find(StationKind.Hob) ?? Find(StationKind.Mixer) ?? Find(StationKind.Serving)) is not { } place)
+                    return false;
+                BringPotTo(place);
+            }
+            Use(storage, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
+                StationCommand.New(StationAction.Fetch, amount: amount, productId: product.Id, unit: product.DefaultUnit));
+            Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
+                StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: storage.Id));
             return true;
         }
 

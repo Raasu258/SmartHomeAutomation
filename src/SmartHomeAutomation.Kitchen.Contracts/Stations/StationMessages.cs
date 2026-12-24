@@ -41,6 +41,8 @@ public enum StationAction
     Mix,        // Seconds lang rühren
     TakePot,    // leeren Topf holen
     MovePot,    // Topf zu TargetStationId bringen
+    Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen
+    EmptyBox,   // Band: die Dose von FromStationId in den Topf bei TargetStationId kippen, dann leer zurückbringen
 
     // Wirkt sofort, ohne StationResult.
     Stop,       // sofort alles aus. Ein laufender Befehl endet mit Succeeded = false.
@@ -62,12 +64,15 @@ public sealed record StationCommand(
     int? TargetTemperature = null,
     int? Seconds = null,
     Guid? TargetStationId = null,
-    int? Power = null)
+    int? Power = null,
+    Guid? FromStationId = null,
+    Guid? ProductId = null,
+    MeasuringUnit? Unit = null)
 {
     public static StationCommand New(
         StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null,
-        Guid? targetStationId = null, int? power = null) =>
-        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power);
+        Guid? targetStationId = null, int? power = null, Guid? fromStationId = null, Guid? productId = null, MeasuringUnit? unit = null) =>
+        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit);
 }
 
 // Dosed: Wie viel beim Dosieren wirklich im Topf gelandet ist, auch wenn es schiefging. Nur dann darf man wiederholen.
@@ -75,7 +80,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 
 // CommandId: woran die Station gerade arbeitet. Null = frei. Daran merkt die Steuerung, wenn ein Gerät neu gestartet ist
 // und seinen Befehl vergessen hat.
-// Temperature (Herd), Level (Dosierer: Füllstand), PotX/PotZ (Transport: wo der Topf gerade ist),
+// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotZ und Box (Band: wo Topf und Dose gerade sind),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 public sealed record StationState(
     Guid? CommandId = null,
@@ -85,10 +90,15 @@ public sealed record StationState(
     double? PotX = null,
     double? PotZ = null,
     double? Pressure = null,
-    double? Flow = null);
+    double? Flow = null,
+    BoxState? Box = null);
 
+public sealed record BoxState(double X, double Z, bool IsFull, bool IsTipping);
+
+// Width und Rotation braucht das Band, um seinen Weg zu kennen (BeltTrack).
 // Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
 public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);
 
 public sealed record LayoutStation(
-    Guid Id, string Name, StationKind Kind, bool IsSimulated, double X, double Z, MeasuringUnit? Unit, decimal? Capacity);
+    Guid Id, string Name, StationKind Kind, bool IsSimulated, double X, double Z, double Width, int Rotation,
+    MeasuringUnit? Unit, decimal? Capacity);

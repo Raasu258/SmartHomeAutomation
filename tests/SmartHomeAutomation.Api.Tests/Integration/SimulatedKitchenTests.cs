@@ -9,6 +9,7 @@ using Simulator::SmartHomeAutomation.Simulator;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
@@ -75,15 +76,70 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await WaitUntilAsync(async () => (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status == JobStatus.Done);
         Assert.Equal(before - 160, await StockOfAsync(oats));
 
-        // Der Dosierer war mit 1000 g voll, und der Topf steht in der Ausgabe. Stationen melden sich nur alle halbe Sekunde,
+        // Im Vorratsschrank waren 1000 g, und der Topf steht in der Ausgabe. Stationen melden sich nur alle halbe Sekunde,
         // deshalb kann der Stand kurz nach dem Ende noch der alte sein.
         await WaitUntilAsync(async () =>
         {
             var stations = (await GetLiveAsync()).Stations;
             var serving = stations.Single(s => s.Station.Kind == StationKind.Serving).Station.Placement;
-            return stations.Single(s => s.Station.Name == "Haferflocken").State!.Level == 840
+            return ContentOf(stations, "Vorratsschrank", "Haferflocken") == 840 && ContentOf(stations, "Kühlschrank", "Milch") == 1400
                    && stations.Single(s => s.Station.Kind == StationKind.Transporter).State!.PotX == serving.X;
         });
+    }
+
+    // Alle Rezepte aus recipes.json. Von Hand ist nur, was Handarbeit sein soll.
+    [Fact]
+    public async Task ExampleKitchen_CanCookEverySeededRecipe()
+    {
+        var job = await PrepareExampleAsync(_ => true);
+
+        var plan = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!;
+
+        Assert.Empty(plan.Problems);
+        Assert.All(plan.Steps.Where(s => s.IsByHand), s => Assert.True(s.Text.Contains("Topf entnehmen") || s.Text.Contains("Teller"), s.Text));
+    }
+
+    // Wasser aus der Leitung, Gefrorenes aus dem Gefrierschrank, Trockenes aus dem Schrank.
+    [Fact]
+    public async Task ExampleKitchen_CooksFrozenPeas_WithoutAnyRealStock()
+    {
+        var job = await PrepareExampleAsync(r => r.Name == "Couscous mit Erbsen");
+        await StartAsync(job.Id, isTest: true);
+
+        var run = await WaitForRunAsync(r => r.Status != RunStatus.Cooking);
+
+        Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
+        Assert.Contains(run.Steps, s => s.Text == "150 g Erbsen, tiefgekühlt aus 'Gefrierschrank' holen");
+        Assert.Equal(1350, ContentOf((await GetLiveAsync()).Stations, "Gefrierschrank", "Erbsen, tiefgekühlt"));
+    }
+
+    [Fact]
+    public async Task StorageContents_AreCopiedFromTheRealStock_AndInventedItemsStay()
+    {
+        var (real, invented) = (await CreateFoodAsync(), await CreateFoodAsync());
+        await AddStockAsync(real, 300);
+        var response = await SendAsync(HttpMethod.Post, Stations, new StationRequest("Schrank", StationKind.Cupboard, Somewhere));
+        var url = $"{Stations}/{(await ReadAsync<StationDto>(response)).Id}/contents";
+        var location = (await GetAsync<List<StockEntryDto>>($"{Inventory}/stock?productId={real.Id}"))[0].StorageLocationId;
+        await AssertStatusAsync(await PostAsync($"{Inventory}/stock", new AddToStockRequest(real.Id, location, 200, MeasuringUnit.Gram)), HttpStatusCode.OK, HttpStatusCode.Created);
+
+        await SendAsync(HttpMethod.Put, $"{url}/{invented.Id}", new ChangeStoredItemRequest(1000));
+        await SendAsync(HttpMethod.Put, $"{url}/{real.Id}", new ChangeStoredItemRequest(1));
+        await SendAsync(HttpMethod.Post, $"{url}/copy", new CopyStockRequest(location));
+
+        Assert.Equal((500, 1000), (await AmountAsync(real), await AmountAsync(invented)));
+        await SendAsync(HttpMethod.Put, $"{url}/{real.Id}", new ChangeStoredItemRequest(0));
+        Assert.Null(await AmountAsync(real));
+        Assert.Equal(500, await GetFreeAsync(real.Id));
+
+        await AssertStatusAsync(await _http.PutAsJsonAsync($"{url}/{Guid.NewGuid()}", new ChangeStoredItemRequest(1), Json), HttpStatusCode.BadRequest);
+        var hob = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, new StationRequest("Herd", StationKind.Hob, Somewhere)));
+        await AssertStatusAsync(await _http.PutAsJsonAsync($"{Stations}/{hob.Id}/contents/{real.Id}", new ChangeStoredItemRequest(1), Json), HttpStatusCode.Conflict);
+
+        await SendAsync(HttpMethod.Delete, Stations, null);
+        Assert.Empty((await GetLiveAsync()).Stations);
+
+        async Task<decimal?> AmountAsync(ProductDto product) => ContentOf((await GetLiveAsync()).Stations, "Schrank", product.Name);
     }
 
     [Fact]
@@ -199,11 +255,34 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
 
     // ---- Hilfen ----
 
+    private static readonly Placement Somewhere = new(0, 0, 0, 0, 1, 1, 1);
+
+    private static decimal? ContentOf(IReadOnlyList<LiveStationDto> stations, string station, string product) =>
+        stations.Single(s => s.Station.Name == station).Station.Contents.SingleOrDefault(i => i.ProductName == product)?.Amount;
+
+    private Task<ProductDto> CreateFoodAsync() =>
+        CreateAsync<ProductDto>($"{Inventory}/products", new CreateProductRequest(Unique("Reis"), MeasuringUnit.Gram,
+            new FoodDetailsInput(FoodCategory.Grain, DietType.Vegan, [], DosingKind.Granular)));
+
+    // Beispielküche und ein Job mit den passenden Beispielrezepten, jedes für seine übliche Zahl an Portionen.
+    private async Task<JobDto> PrepareExampleAsync(Func<RecipeSummaryDto, bool> filter)
+    {
+        await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
+        await SendAsync(HttpMethod.Post, $"{Stations}/example", null);
+        var recipes = new List<RecipeSummaryDto>();
+        foreach (var recipe in (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).Where(filter))
+            if ((await GetAsync<RecipeDto>($"{Kitchen}/recipes/{recipe.Id}")).Creator == "Seed")   // andere Tests legen auch welche an
+                recipes.Add(recipe);
+        Assert.NotEmpty(recipes);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.All(s => !s.IsDevice || s.State is not null));
+        return await CreateAsync<JobDto>($"{Kitchen}/jobs",
+            new CreateJobRequest("Test", null, DateTimeOffset.UtcNow, recipes.Select(r => new JobItemInput(r.Id, r.Servings)).ToList()));
+    }
+
     // Ein Dosierer und ein Job, dessen einziger Schritt daraus dosiert.
     private async Task<(StationDto Doser, JobDto Job)> PrepareDoserAsync(decimal capacity, decimal amount)
     {
-        var rice = await CreateAsync<ProductDto>($"{Inventory}/products", new CreateProductRequest(Unique("Reis"), MeasuringUnit.Gram,
-            new FoodDetailsInput(FoodCategory.Grain, DietType.Vegan, [], DosingKind.Granular)));
+        var rice = await CreateFoodAsync();
         await AddStockAsync(rice, 5000);
         var recipe = await CreateAsync<RecipeDto>($"{Kitchen}/recipes", new CreateRecipeRequest(Unique("Reis"), null, 1, "Test",
             [new IngredientInput(rice.Id, amount, MeasuringUnit.Gram, null)],

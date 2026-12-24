@@ -53,7 +53,7 @@ Dann `http://localhost:8081` öffnen.
 Von anderen Geräten geht es nur verschlüsselt, über `https://<Name oder IP>:8443`. Dafür braucht nginx ein Zertifikat:
 [`https.md`](https.md).
 
-**Beispieldaten** (11 Produkte, 5 Rezepte mit Maschinenrezept). Darf man mehrfach aufrufen, es wird nichts doppelt angelegt:
+**Beispieldaten** (16 Produkte, 8 Rezepte mit Maschinenrezept). Darf man mehrfach aufrufen, es wird nichts doppelt angelegt:
 
 ```bash
 curl -X POST http://localhost:8081/api/dev/seed

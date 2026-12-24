@@ -9,11 +9,12 @@ export const KINDS = {
     Water:       { label: t('Wasseranschluss'), device: true, y: COUNTER, size: [0.32, 0.6, 0.4] },
     Hob:         { label: t('Herd'),          device: true,  y: COUNTER, size: [0.32, 0.06, 0.4] },
     Mixer:       { label: t('Rührer'),        device: true,  y: COUNTER, size: [0.32, 0.6, 0.4] },
-    Transporter: { label: t('Transport'),     device: true,  y: COUNTER, size: [2, 0.05, 0.06] },
+    Transporter: { label: t('Band'),          device: true,  y: COUNTER, size: [2, 0.05, 0.2] },
+    Cupboard:    { label: t('Schrank'),       device: true,  y: 1.7,     size: [0.6, 0.65, 0.35] },
+    Fridge:      { label: t('Kühlschrank'),   device: true,  y: 0,       size: [0.6, 1.9, 0.65] },
+    Freezer:     { label: t('Gefrierschrank'), device: true, y: 0,       size: [0.6, COUNTER, 0.65] },
     Serving:     { label: t('Ausgabe'),       device: false, y: COUNTER, size: [0.32, 0.03, 0.4] },
     Counter:     { label: t('Arbeitsplatte'), device: false, y: 0,       size: [1.2, COUNTER, 0.65] },
-    Cupboard:    { label: t('Schrank'),       device: false, y: 1.5,     size: [0.6, 0.7, 0.35] },
-    Fridge:      { label: t('Kühlschrank'),   device: false, y: 0,       size: [0.6, 1.9, 0.65] },
     Sink:        { label: t('Spüle'),         device: false, y: 0,       size: [0.8, COUNTER, 0.65] },
     Wall:        { label: t('Wand'),          device: false, y: 0,       size: [3, 2.5, 0.1] },
 };
@@ -21,7 +22,8 @@ export const KINDS = {
 const UNITS = { Gram: 'g', Kilogram: 'kg', Milliliter: 'ml', Liter: 'l', Piece: t('Stück'), Tablespoon: t('EL'), Teaspoon: t('TL') };
 const number = new Intl.NumberFormat(culture, { maximumFractionDigits: 1 });
 
-export const formatAmount = (amount, unit) => `${number.format(amount)} ${UNITS[unit] ?? ''}`.trim();
+export const unitLabel = unit => UNITS[unit] ?? '';
+export const formatAmount = (amount, unit) => `${number.format(amount)} ${unitLabel(unit)}`.trim();
 
 // Ein kurzer Satz über den Zustand eines Geräts. tone: '' | 'busy' | 'bad'
 export function describeState({ station, state }) {

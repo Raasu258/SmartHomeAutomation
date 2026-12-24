@@ -33,13 +33,13 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
             return new Plan(job.Name, [], outdated);
 
         // Gibt es zwei Herde, nimmt der Planer den ersten. Sortiert, damit es immer derselbe ist.
-        var stations = await db.Stations.AsNoTracking().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
+        var stations = await db.Stations.AsNoTracking().Include(s => s.Contents).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
         var products = await catalog.GetByIdsAsync(job.Items.SelectMany(i => i.Recipe.Ingredients).Select(i => i.ProductId), ct);
 
         var steps = KitchenPlanner.Plan(job, stations, products);
         var problems = !gateway.IsConnected && steps.OfType<UseStation>().Any()
             ? [T("Keine Verbindung zu den Stationen (MQTT-Broker). Siehe src/docu/simulated-kitchen.md.")]
-            : KitchenPlanner.FindProblems(steps, stations, gateway.GetState);
+            : KitchenPlanner.FindProblems(steps, stations, products, gateway.GetState);
         var used = steps.OfType<UseStation>().Select(s => s.StationId).ToHashSet();
         return new Plan(job.Name, steps, problems, stations.FirstOrDefault(s => used.Contains(s.Id) && !s.IsSimulated)?.Name);
     }

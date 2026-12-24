@@ -21,8 +21,13 @@ Browser (3D-Ansicht) ── HTTP ──► Api ── MQTT ──► Broker ─�
    ```
    Läuft schon ein Broker in Home Assistant: nur `simulation`, und `MQTT_HOST` bleibt dessen Adresse.
 2. `podman compose up -d --build`, dann `http://localhost:8081` → Jobs → **Küche**.
-3. Reiter **Bauen** → "Beispielküche aufstellen".
-4. Einen Job anlegen, Reiter **Kochen** → Zeitraffer wählen → "Kochen".
+3. Reiter **Bauen** → "Beispielküche aufstellen". Steht dort noch eine alte Küche: vorher "Ganze Küche abbauen".
+4. Beispieldaten einspielen (`POST /api/dev/seed`, siehe [`README.md`](README.md)). Zum Anfangen eignen sich **Grießbrei**, dann
+   **Couscous mit Erbsen**.
+5. Einen Job anlegen, Reiter **Kochen** → Zeitraffer wählen → "Kochen".
+
+**Probelauf** ist an, solange alle Geräte simuliert sind: Der echte Bestand ändert sich nicht, und der Job bleibt geplant. Ohne
+Probelauf reserviert und verbraucht der Job die echten Zutaten.
 
 **Alles ist Handarbeit?** Dann hat das Rezept noch kein Maschinenrezept. Auf der Rezeptseite "Anlegen", den Vorschlag prüfen,
 speichern. Wie das zusammenhängt: [`machine-recipes.md`](machine-recipes.md).
@@ -41,6 +46,54 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 - **Beim Dosieren zählt, was schon im Topf ist.** Nach einer Störung wird nur der Rest dosiert. Weiß niemand, wie viel drin
   ist (Gerät weg), gibt es kein "Wiederholen".
 - **Nach dem Not-Aus** läuft der Job weiter als "läuft", bis man auf seiner Seite einträgt, was verloren ist.
+
+## Wie die Zutaten in den Topf kommen
+
+```
+              [ Vorratsschrank ]                      Dose: Schrank → Band → Topf → leer zurück
+Spüle ─Rohr─ Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Gefrierschrank  Kühlschrank
+             ═══════════════ Band ═════════════════════════════
+```
+
+| Woher | Wofür | Was simuliert wird |
+|---|---|---|
+| **Dosierer** | was fast jedes Rezept braucht (Salz, Öl) | eigener Behälter, wird leer |
+| **Wasseranschluss** | Wasser | Druck, Ventil, Durchflussmesser, Leck |
+| **Schrank, Kühlschrank, Gefrierschrank** | alles andere | füllt die Menge in eine Dose. Gekühltes und Gefrorenes kühlt den Topf ab, Gefrorenes muss erst auftauen |
+
+- **Der Planer nimmt zuerst einen Dosierer**, sonst den Schrank mit dem größten Vorrat, sonst fragt er einen Menschen. Aus dem Schrank
+  kommt nur, was als dosierbar eingetragen ist: Eine ganze Zwiebel gehört nicht in den Topf.
+- **Das Band trägt immer nur eins**, den Topf oder eine Dose. Zum Arbeiten schiebt es den Topf auf die Station, dadurch ist es für
+  die Dosen frei.
+- **Das Band kommt 0,6 m weit** (bis zur Mitte der Station, `BeltTrack.Reach`). Steht etwas zu weit weg, sagt die Küche das vor dem
+  Start. So merkt man beim Planen, ob es auch in echt passen würde.
+
+### Inhalt der Schränke
+
+Schrank unter **Bauen** antippen. Der Inhalt gehört nur zur 3D-Küche und liegt in der Datenbank (`StoredItems`).
+
+- **Echten Bestand übernehmen** kopiert die Mengen eines Lagerorts. Produkte, die dort nicht liegen, bleiben im Schrank. Bei denselben
+  Produkten gilt danach die echte Menge.
+- **Hineinlegen** legt dazu, was es in echt nicht gibt. Beim Kochen wird nur dieser Inhalt weniger.
+
+### Wasser
+
+```
+Hausanschluss → Absperrhahn → Magnetventil → Durchflussmesser → Auslauf
+```
+
+**Eine Pumpe braucht es nicht**, in der Leitung sind etwa 3 bar Druck. Nötig wäre sie nur bei Wasser aus einem Kanister. Der
+Durchflussmesser ist der wichtigste Teil: Das Ventil weiß nur, dass es offen sein *soll*, nicht, ob etwas fließt.
+
+| Knopf unter "Bauen" | Was passiert |
+|---|---|
+| Wasser abdrehen | Kein Druck. Beim Dosieren fließt 3 s lang nichts → Störung. Hahn zu und Druck weg sehen für den Sensor gleich aus |
+| Leck auslösen | Es fließt, obwohl das Ventil zu ist. Nach 2 s wird abgesperrt, auch wenn niemand kocht |
+
+Nach "Störung beheben" und "Wiederholen" kommt nur noch der Rest in den Topf.
+
+> In echt: ein Magnetventil, das **ohne Strom zu** ist, und zusätzlich ein eigenes Absperrventil mit Lecksensor. Den Anschluss an die
+> Trinkwasserleitung macht ein Installateur.
 
 ## Eine echte Station bauen
 
@@ -64,7 +117,9 @@ Befehle je Gerät:
 | Dosierer, Wasseranschluss | `Dose` | `amount` in der Einheit des Produkts |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
-| Transport | `TakePot`, `MovePot` | `targetStationId`, dessen Position steht im `layout` |
+| Schrank | `Fetch` | `productId`, `amount`, `unit`. Füllt eine Dose und stellt sie aufs Band |
+| Band | `TakePot`, `MovePot` | `targetStationId`, dessen Position steht im `layout` |
+| Band | `EmptyBox` | `fromStationId` (Schrank), `targetStationId` (Topf). Eine Wiederholung macht dort weiter, wo die Dose steht |
 | alle | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
 
 Regeln, die jedes Gerät einhalten muss:
@@ -87,9 +142,9 @@ Regeln, die jedes Gerät einhalten muss:
    soll, *was* die Küche tut.
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
-5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik.
+5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
-   `models.js` (Formen), `cookPanel.js`, `buildPanel.js` (Bedienung).
+   `models.js` (Formen), `cookPanel.js`, `buildPanel.js`, `contentsEditor.js` (Bedienung).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.
 
@@ -111,6 +166,8 @@ Regeln, die jedes Gerät einhalten muss:
 - Ein Topf und ein Job gleichzeitig. Schritte laufen nacheinander, auch wenn zwei Stationen parallel arbeiten könnten.
 - Der Stand eines laufenden Jobs liegt nur im Speicher. Startet die Api mitten im Kochen neu, schalten die Geräte ab, und der Job
   muss von Hand beendet werden.
+- Das Band ist eine gerade Strecke. Eine Küche über Eck bräuchte ein zweites und eine Übergabe dazwischen.
+- Dosen sind immer sauber und immer da, und es gibt keine Größe, ab der eine zu klein wäre.
 - Der Simulator weiß nicht, was jemand von Hand in den Topf gibt. Fast alles zählt für ihn als Wasser, verdampft wird nichts.
-- Füllstand im Dosierer und Bestand im Lager sind zwei verschiedene Zahlen. Auffüllen bucht nichts um.
+- Füllstand im Dosierer, Inhalt der Schränke und Bestand im Lager sind verschiedene Zahlen. Auffüllen bucht nichts um.
 - Die Werte (Leistung, Dosiertempo) sind geschätzt, nicht gemessen. Mit echten Geräten in `Simulator/Model` anpassen.

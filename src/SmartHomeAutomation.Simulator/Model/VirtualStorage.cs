@@ -1,0 +1,43 @@
+using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
+
+namespace SmartHomeAutomation.Simulator.Model;
+
+// Schrank, Kühlschrank oder Gefrierschrank: füllt die gewünschte Menge in eine Dose und stellt sie aufs Band.
+// Wie viel noch da ist, weiß die Steuerung (Station.Contents), hier zählt nur, wie kalt es ist und wie lange es dauert.
+internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
+{
+    private const double GramsPerSecond = 20;
+    private const double SecondsToFind = 5;   // Greifer fährt zum richtigen Fach
+
+    private TimeSpan _worked;
+
+    protected override bool NeedsPot => false;
+
+    private double Temperature => Layout.Kind switch
+    {
+        StationKind.Fridge => 5,
+        StationKind.Freezer => -18,
+        _ => Pot.RoomTemperature
+    };
+
+    public override StationState GetState() =>
+        base.GetState() with { Temperature = Layout.Kind == StationKind.Cupboard ? null : Temperature };
+
+    protected override bool CanDo(StationCommand command) =>
+        command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null };
+
+    protected override void Start(StationCommand command) => _worked = TimeSpan.Zero;
+
+    protected override void Work(StationCommand command, TimeSpan time)
+    {
+        var grams = (double)command.Amount!.Value * Weight.GramsPer(command.Unit);
+        _worked += time;
+        if (_worked.TotalSeconds < SecondsToFind + grams / GramsPerSecond)
+            return;
+
+        var position = Kitchen.Belt?.ClosestTo(Layout.X, Layout.Z) ?? (Layout.X, Layout.Z);
+        Kitchen.Box = new Box(Layout.Id, grams, Temperature, position);
+        Finish();
+    }
+}

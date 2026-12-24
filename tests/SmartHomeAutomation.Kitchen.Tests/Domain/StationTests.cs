@@ -49,8 +49,23 @@ public class StationTests
     public void Rotation_IsNormalized(int rotation, int expected) =>
         Assert.Equal(expected, new Station("Herd", StationKind.Hob, Somewhere with { Rotation = rotation }).Placement.Rotation);
 
-    // Ein Schrank hat keine Steuerung, die jemand simulieren könnte.
+    // Eine Arbeitsplatte hat keine Steuerung, die jemand simulieren könnte.
     [Fact]
     public void Furniture_IsNeverSimulated() =>
-        Assert.False(new Station("Schrank", StationKind.Cupboard, Somewhere, isSimulated: true).IsSimulated);
+        Assert.False(new Station("Arbeitsplatte", StationKind.Counter, Somewhere, isSimulated: true).IsSimulated);
+
+    [Fact]
+    public void Storage_KnowsTheNewestAmount_AndZeroTakesItOut()
+    {
+        var (fridge, milk) = (new Station("Kühlschrank", StationKind.Fridge, Somewhere), Guid.NewGuid());
+
+        fridge.Store(milk, 1000);
+        fridge.Store(milk, 400);
+        Assert.Equal(400, fridge.AmountOf(milk));
+        Assert.Throws<ArgumentOutOfRangeException>(() => fridge.Store(milk, -1));
+
+        fridge.Store(milk, 0);
+        Assert.Empty(fridge.Contents);
+        Assert.Throws<InvalidOperationException>(() => new Station("Herd", StationKind.Hob, Somewhere).Store(milk, 1));
+    }
 }

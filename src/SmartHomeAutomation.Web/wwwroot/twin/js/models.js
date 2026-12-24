@@ -17,6 +17,75 @@ function cylinder(rTop, rBottom, h, mat, x = 0, y = 0, z = 0, open = false) {
     return mesh;
 }
 
+const STRIPE = 0.1;   // Abstand der Streifen auf dem Band, Meter
+
+function createBeltTexture(length) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 4;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#2f3438';
+    g.fillRect(0, 0, 32, 4);
+    g.fillStyle = '#4b5359';
+    g.fillRect(0, 0, 4, 4);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.repeat.x = length / STRIPE;
+    return texture;
+}
+
+// Schrank mit Glastür. Im Regal steht pro Produkt ein Behälter, je nach Menge verschieden voll.
+function createStorage(group, w, h, d, { color, inside, shelves }) {
+    const wall = 0.02;
+    const body = material(color);
+    group.add(box(w, h, wall, material(inside), 0, 0, -d / 2 + wall / 2));
+    for (const side of [-1, 1])
+        group.add(box(wall, h, d, body, side * (w - wall) / 2));
+    group.add(box(w, wall, d, body), box(w, wall, d, body, 0, h - wall));
+    group.add(box(w - 2 * wall, h - 2 * wall, 0.006, material(0xffffff, { transparent: true, opacity: 0.18, depthWrite: false }), 0, wall, d / 2));
+    group.add(box(0.015, h * 0.25, 0.025, material(0x6b747c, STEEL), w * 0.42, h * 0.37, d / 2 + 0.012));
+
+    const shelfHeight = (h - 2 * wall) / shelves;
+    const perShelf = Math.max(2, Math.floor(w / 0.14));
+    const slotWidth = (w - 2 * wall) / perShelf;
+    const jarHeight = Math.min(0.2, shelfHeight * 0.65);
+    const slots = [];
+    for (let shelf = 0; shelf < shelves; shelf++) {
+        const y = h - wall - (shelf + 1) * shelfHeight;   // von oben, auf Augenhöhe
+        if (shelf < shelves - 1)
+            group.add(box(w - 2 * wall, 0.008, d * 0.85, body, 0, y));
+        for (let i = 0; i < perShelf; i++) {
+            const x = -w / 2 + wall + (i + 0.5) * slotWidth;
+            const jar = box(slotWidth * 0.8, jarHeight, d * 0.45, material(0xffffff, { transparent: true, opacity: 0.2, depthWrite: false }), x, y + 0.01, d * 0.12);
+            const fill = box(slotWidth * 0.74, 1, d * 0.4, material(0xffffff), x, 0, d * 0.12);   // Höhe 1, wird unten skaliert
+            group.add(jar, fill);
+            slots.push({ jar, fill, y: y + 0.012 });
+        }
+    }
+
+    return ({ station }) => slots.forEach(({ jar, fill, y }, i) => {
+        const item = station.contents[i];
+        jar.visible = fill.visible = Boolean(item);
+        if (!item)
+            return;
+        fill.material.color.setHSL(hueOf(item.productId), 0.7, 0.5);
+        fill.scale.y = jarHeight * 0.95 * Math.max(0.06, fillLevel(item));
+        fill.position.y = y + fill.scale.y / 2;
+    });
+}
+
+// Voll sind 1 kg, 1 l oder 10 Stück. Nur fürs Bild.
+const fillLevel = ({ amount, unit }) => Math.min(1, amount / ({ Kilogram: 1, Liter: 1, Piece: 10 }[unit] ?? 1000));
+
+// Jedes Produkt behält seine Farbe, egal in welchem Schrank es steht.
+function hueOf(id) {
+    let hash = 0;
+    for (const char of id)
+        hash = (hash * 31 + char.charCodeAt(0)) % 360;
+    return hash / 360;
+}
+
 // Jede Funktion bekommt die leere Gruppe und die Maße, und gibt optional update(live, seconds) zurück.
 const SHAPES = {
     Doser(group, w, h, d, station) {
@@ -100,8 +169,36 @@ const SHAPES = {
         };
     },
 
-    Transporter(group, w, h, d) {
-        group.add(box(w, h, d, material(0x5c6770, STEEL)));
+    // Das Gummi läuft in die Richtung, in die sich Topf oder Dose gerade bewegen.
+    Transporter(group, w, h, d, station) {
+        const steel = material(0x7d878f, STEEL);
+        const texture = createBeltTexture(w);
+        const belt = material(0xffffff, { map: texture, roughness: 0.9, metalness: 0 });
+        group.add(box(w, h * 0.96, d * 0.86, belt));
+        for (const side of [-1, 1]) {
+            group.add(box(w, h * 1.3, d * 0.05, steel, 0, 0, side * d * 0.46));
+            const roller = cylinder(h / 2, h / 2, d * 0.86, steel);
+            roller.rotation.x = Math.PI / 2;
+            roller.position.set(side * w / 2, h / 2, 0);
+            group.add(roller);
+        }
+
+        const angle = THREE.MathUtils.degToRad(station.placement.rotation);
+        let last = null;
+        let speed = 0;
+        return ({ state }, seconds) => {
+            const x = state?.box?.x ?? state?.potX;
+            const z = state?.box?.z ?? state?.potZ;
+            if (x != null) {
+                const along = x * Math.cos(angle) - z * Math.sin(angle);
+                if (last !== null && Math.abs(along - last) > 0.005)
+                    speed = Math.sign(along - last) * 0.25;
+                last = along;
+            }
+            if (!state?.commandId)
+                speed = 0;
+            texture.offset.x -= speed * seconds / STRIPE;
+        };
     },
 
     Serving(group, w, h, d) {
@@ -114,16 +211,9 @@ const SHAPES = {
         group.add(box(w, top, d, material(0x8a6b4f), 0, h - top));
     },
 
-    Cupboard(group, w, h, d) {
-        group.add(box(w, h, d, material(0xe4e0d8)));
-        group.add(box(0.015, h * 0.25, 0.02, material(0x6b747c, STEEL), w * 0.35, h * 0.1, d / 2 + 0.01));
-    },
-
-    Fridge(group, w, h, d) {
-        group.add(box(w, h, d, material(0xcfd6db, STEEL)));
-        group.add(box(w, 0.01, 0.005, material(0x6b747c), 0, h * 0.35, d / 2));
-        group.add(box(0.02, h * 0.3, 0.03, material(0x6b747c, STEEL), -w * 0.4, h * 0.45, d / 2 + 0.015));
-    },
+    Cupboard: (group, w, h, d) => createStorage(group, w, h, d, { color: 0xe4e0d8, inside: 0xf5efe2, shelves: 2 }),
+    Fridge: (group, w, h, d) => createStorage(group, w, h, d, { color: 0xcfd6db, inside: 0xf2f8fb, shelves: 4 }),
+    Freezer: (group, w, h, d) => createStorage(group, w, h, d, { color: 0xb8c9d6, inside: 0xd9ecf7, shelves: 2 }),
 
     Sink(group, w, h, d) {
         group.add(box(w, h, d, material(0xe4e0d8)));
@@ -155,6 +245,54 @@ export function createPot() {
     pot.add(box(0.28, 0.012, 0.025, material(0x2b2f33), 0, 0.1));
     pot.traverse(child => { child.castShadow = child.isMesh; });
     return pot;
+}
+
+// Die Dose, in der eine Zutat zum Topf fährt.
+export function createBox() {
+    const group = new THREE.Group();
+    const wall = material(0xf5f5f5, { side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+    const size = 0.13;
+    const height = 0.09;
+    group.add(box(size, 0.005, size, wall));
+    for (const side of [-1, 1])
+        group.add(box(0.004, height, size, wall, side * size / 2), box(size, height, 0.004, wall, 0, 0, side * size / 2));
+    const fill = box(size * 0.92, height * 0.7, size * 0.92, material(0xd9a441), 0, 0.006);
+    group.add(fill);
+    return { group, setFull: isFull => { fill.visible = isFull; } };
+}
+
+// Wasserleitung von der Spüle an der Rückwand entlang bis zum Auslauf. points: Eckpunkte.
+// Der rote Hebel ist der Absperrhahn. Wie bei echten: längs zum Rohr = offen, quer = zu.
+export function createPipe(points) {
+    const group = new THREE.Group();
+    const copper = material(0xb87333, { ...STEEL, emissive: 0x2196f3, emissiveIntensity: 0 });
+    for (let i = 1; i < points.length; i++) {
+        const [from, to] = [points[i - 1], points[i]];
+        const length = from.distanceTo(to);
+        if (length < 0.001)
+            continue;
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, length, 16), copper);
+        pipe.position.copy(from).lerp(to, 0.5);
+        pipe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+        group.add(pipe);
+        const joint = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 12), copper);
+        joint.position.copy(to);
+        group.add(joint);
+    }
+
+    const tap = new THREE.Group();
+    tap.position.copy(points[0]).lerp(points[1], 0.5);
+    tap.add(box(0.05, 0.04, 0.04, material(0x9aa3ab, STEEL), 0, -0.02));
+    const lever = box(0.018, 0.1, 0.012, material(0xd32f2f), 0, 0, 0.03);
+    tap.add(lever);
+    group.add(tap);
+    return {
+        group,
+        update(state) {
+            copper.emissiveIntensity = state?.flow > 0 ? 0.5 : 0;
+            lever.rotation.z = state?.pressure === 0 ? Math.PI / 2 : 0;
+        },
+    };
 }
 
 // Schild, das immer zur Kamera schaut. Der Text ist ein kleines Bild auf einer Canvas.

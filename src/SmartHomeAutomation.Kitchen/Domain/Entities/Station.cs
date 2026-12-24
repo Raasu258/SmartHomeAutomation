@@ -24,6 +24,10 @@ internal sealed class Station
     public Guid? ProductId { get; private set; }
     public decimal? Capacity { get; private set; }   // nur Dosierer, in der Einheit des Produkts
 
+    // Nur Schränke. Reicht zum Ausprobieren, mit dem echten Bestand hat das nichts zu tun.
+    private readonly List<StoredItem> _contents = [];
+    public IReadOnlyCollection<StoredItem> Contents => _contents;
+
     private Station() { }  // für EF Core
 
     public Station(string name, StationKind kind, Placement placement, bool isSimulated = true, Guid? productId = null, decimal? capacity = null)
@@ -58,6 +62,25 @@ internal sealed class Station
         IsSimulated = Kind.IsDevice() && isSimulated;
         ProductId = productId;
         Capacity = capacity;
+    }
+
+    public decimal AmountOf(Guid productId) => _contents.FirstOrDefault(i => i.ProductId == productId)?.Amount ?? 0;
+
+    // Ab jetzt liegt so viel davon hier. 0 = nichts mehr.
+    public void Store(Guid productId, decimal amount)
+    {
+        if (!Kind.IsStorage())
+            throw new InvalidOperationException($"{Kind} ist kein Schrank.");
+        if (amount != 0)
+            Quantity.ThrowIfInvalid(amount, nameof(amount));
+
+        var item = _contents.FirstOrDefault(i => i.ProductId == productId);
+        if (amount == 0)
+            _contents.RemoveAll(i => i.ProductId == productId);
+        else if (item is not null)
+            item.Amount = amount;
+        else
+            _contents.Add(new StoredItem(Id, productId, amount));
     }
 
     private static void ThrowIfInvalid(Placement placement)

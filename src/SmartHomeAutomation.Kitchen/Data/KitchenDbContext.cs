@@ -15,6 +15,7 @@ internal sealed class KitchenDbContext(DbContextOptions<KitchenDbContext> option
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<ShoppingItem> ShoppingItems => Set<ShoppingItem>();
     public DbSet<Station> Stations => Set<Station>();
+    public DbSet<StoredItem> StoredItems => Set<StoredItem>();
     public DbSet<StoredImage> Images => Set<StoredImage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -1,0 +1,15 @@
+namespace SmartHomeAutomation.Kitchen.Application.Contracts;
+
+// Was in den Schränken der 3D-Küche liegt. Ändert nie den echten Bestand.
+// false = Station unbekannt. ConflictException, wenn sie kein Schrank ist oder gerade gekocht wird.
+public interface IStorageContentService
+{
+    // 0 = herausnehmen
+    Task<bool> ChangeAsync(Guid stationId, Guid productId, decimal amount, CancellationToken ct = default);
+
+    // Übernimmt die Mengen eines echten Lagerorts. Was es nur in der 3D-Küche gibt, bleibt liegen.
+    Task<bool> CopyStockAsync(Guid stationId, Guid storageLocationId, CancellationToken ct = default);
+
+    // Für den KitchenRunner: Das Gerät hat diese Menge gerade herausgegeben.
+    Task TakeAsync(Guid stationId, Guid productId, decimal amount, CancellationToken ct = default);
+}

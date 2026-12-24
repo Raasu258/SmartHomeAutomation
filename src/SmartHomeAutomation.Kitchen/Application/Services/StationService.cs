@@ -27,7 +27,8 @@ internal sealed class StationService(
     public async Task<KitchenLayout> GetLayoutAsync(CancellationToken ct = default)
     {
         var stations = (await LoadAsync(ct))
-            .Select(s => new LayoutStation(s.Id, s.Name, s.Kind, s.IsSimulated, s.Placement.X, s.Placement.Z, s.Unit, s.Capacity))
+            .Select(s => new LayoutStation(s.Id, s.Name, s.Kind, s.IsSimulated, s.Placement.X, s.Placement.Z,
+                s.Placement.Width, s.Placement.Rotation, s.Unit, s.Capacity))
             .ToList();
         return new KitchenLayout(clock.Speed, stations);
     }
@@ -47,7 +48,7 @@ internal sealed class StationService(
     public async Task<StationDto?> UpdateAsync(Guid id, StationRequest request, CancellationToken ct = default)
     {
         EnsureNotCooking();
-        var station = await db.Stations.FirstOrDefaultAsync(s => s.Id == id, ct);
+        var station = await db.Stations.Include(s => s.Contents).FirstOrDefaultAsync(s => s.Id == id, ct);
         if (station is null)
             return null;
         if (station.Kind != request.Kind)
@@ -64,6 +65,12 @@ internal sealed class StationService(
     {
         EnsureNotCooking();
         return await db.Stations.Where(s => s.Id == id).ExecuteDeleteAsync(ct) > 0;
+    }
+
+    public async Task DeleteAllAsync(CancellationToken ct = default)
+    {
+        EnsureNotCooking();
+        await db.Stations.ExecuteDeleteAsync(ct);
     }
 
     public async Task CreateExampleAsync(IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct = default)
@@ -138,19 +145,27 @@ internal sealed class StationService(
 
     private async Task<IReadOnlyList<StationDto>> LoadAsync(CancellationToken ct)
     {
-        var stations = await db.Stations.AsNoTracking().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
-        var products = await catalog.GetByIdsAsync(stations.Select(s => s.ProductId).OfType<Guid>(), ct);
+        var stations = await db.Stations.AsNoTracking().Include(s => s.Contents).OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
+        var products = await catalog.GetByIdsAsync(stations.SelectMany(ProductsIn), ct);
         return stations.Select(s => ToDto(s, products)).ToList();
     }
 
     private async Task<StationDto> ToDtoAsync(Station station, CancellationToken ct) =>
-        ToDto(station, await catalog.GetByIdsAsync(station.ProductId is { } id ? [id] : [], ct));
+        ToDto(station, await catalog.GetByIdsAsync(ProductsIn(station), ct));
+
+    private static IEnumerable<Guid> ProductsIn(Station station) =>
+        station.Contents.Select(i => i.ProductId).Concat(station.ProductId is { } id ? [id] : []);
 
     private static StationDto ToDto(Station station, IReadOnlyDictionary<Guid, ProductDto> products)
     {
         var product = station.ProductId is { } id ? products.GetValueOrDefault(id) : null;
-        var productName = station.ProductId is null ? null : product?.Name ?? RecipeMappings.UnknownProductName;
+        var productName = station.ProductId is { } known ? RecipeMappings.NameOf(known, products) : null;
+        var contents = station.Contents
+            .Select(i => new StoredItemDto(
+                i.ProductId, RecipeMappings.NameOf(i.ProductId, products), products.GetValueOrDefault(i.ProductId)?.DefaultUnit, i.Amount))
+            .OrderBy(i => i.ProductName)
+            .ToList();
         return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
-            station.ProductId, productName, product?.DefaultUnit, station.Capacity);
+            station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents);
     }
 }

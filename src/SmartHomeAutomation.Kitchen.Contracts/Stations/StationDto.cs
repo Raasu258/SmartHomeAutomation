@@ -2,7 +2,8 @@ using SmartHomeAutomation.Inventory.Contracts;
 
 namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 
-// ProductId und Unit gibt es nur bei Dosierer und Wasseranschluss, Capacity nur beim Dosierer.
+// ProductId und Unit gibt es nur bei Dosierer und Wasseranschluss, Capacity nur beim Dosierer,
+// Contents nur bei Schränken (StationKinds.IsStorage).
 // IsSimulated: Den Zustand spielt der Simulator vor. Aus, sobald ein echtes Gerät dahintersteckt.
 public sealed record StationDto(
     Guid Id,
@@ -13,4 +14,5 @@ public sealed record StationDto(
     Guid? ProductId,
     string? ProductName,
     MeasuringUnit? Unit,
-    decimal? Capacity);
+    decimal? Capacity,
+    IReadOnlyList<StoredItemDto> Contents);

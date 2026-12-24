@@ -134,7 +134,11 @@ internal sealed class KitchenRunner(
                 case UseStation work:
                     var result = await ExecuteAsync(work, ct);
                     if (result.Succeeded)
+                    {
+                        if (work.Command is { Action: StationAction.Fetch, ProductId: { } productId, Amount: { } amount })
+                            await TakeFromStorageAsync(work.StationId, productId, amount);
                         return;
+                    }
 
                     var retry = PlanRetry(work, result);
                     if (await run.AskAsync(RunStatus.Faulted, () => Explain(result, canRetry: retry is not null), canRetry: retry is not null, ct) == RunDecision.Done)
@@ -146,6 +150,13 @@ internal sealed class KitchenRunner(
             }
         }
     }
+
+    // Der Schrank hat die Dose gefüllt, also liegt jetzt weniger darin.
+    private Task<bool> TakeFromStorageAsync(Guid stationId, Guid productId, decimal amount) => TryAsync(async () =>
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IStorageContentService>().TakeAsync(stationId, productId, amount, CancellationToken.None);
+    });
 
     // Stationen melden Fehler auf Deutsch, übersetzt wird erst hier.
     private static string Explain(StationResult result, bool canRetry)

@@ -2,13 +2,17 @@
 import { api } from './api.js';
 import { el } from './dom.js';
 import { KINDS } from './kinds.js';
+import { ContentsEditor, isStorage } from './contentsEditor.js';
 import { t } from '../../lang/language.js';
 
 export class BuildPanel {
     onSelect = () => {};   // (id oder null)
 
-    #act; #scene; #form; #example;
-    #foods = [];
+    #act; #scene; #form; #example; #clear;
+    #contents = null;      // nur, wenn ein Schrank ausgewählt ist
+    #foods = [];           // alles Essbare
+    #dosable = [];         // davon das, was ein Dosierer abmessen kann
+    #locations = [];
     #stations = new Map();
     #selectedId = null;
 
@@ -20,22 +24,36 @@ export class BuildPanel {
             el('p', {}, t('Die Küche ist leer. Mit der Beispielküche lassen sich alle Beispielrezepte kochen.')),
             el('button', { className: 'primary', textContent: t('Beispielküche aufstellen'), onclick: () => act(api.createExample()) }));
 
+        this.#clear = el('div', { className: 'buttons' }, el('button', {
+            className: 'small', textContent: t('Ganze Küche abbauen'),
+            onclick: () => confirm(t('Wirklich alles löschen? Danach lässt sich die Beispielküche neu aufstellen.')) && act(api.deleteAll()),
+        }));
+
         container.append(
             this.#example,
             el('h2', {}, t('Hinzufügen')),
             el('div', { className: 'buttons' }, ...Object.entries(KINDS).map(([kind, { label }]) =>
                 el('button', { className: 'small', textContent: label, onclick: () => this.#add(kind) }))),
-            this.#form);
+            this.#form,
+            this.#clear);
         this.select(null);
     }
 
     setFoods(foods) {
-        this.#foods = foods.filter(p => p.food?.dosing && p.food.dosing !== 'NotDosable');
+        this.#foods = foods;
+        this.#dosable = foods.filter(p => p.food?.dosing && p.food.dosing !== 'NotDosable');
+    }
+
+    setLocations(locations) {
+        this.#locations = locations;
     }
 
     show(live) {
         this.#stations = new Map(live.stations.map(s => [s.station.id, s.station]));
         this.#example.hidden = live.stations.length > 0;
+        this.#clear.hidden = live.stations.length === 0;
+        if (this.#stations.has(this.#selectedId))
+            this.#contents?.show(this.#stations.get(this.#selectedId));
         if (this.#selectedId && !this.#stations.has(this.#selectedId))
             this.onSelect(null);   // auf einem anderen Gerät gelöscht
     }
@@ -44,6 +62,7 @@ export class BuildPanel {
     select(id) {
         this.#selectedId = id;
         const station = this.#stations.get(id);
+        this.#contents = station && isStorage(station.kind) ? new ContentsEditor(station, this.#foods, this.#locations, this.#act) : null;
         this.#form.replaceChildren(...station ? this.#createForm(station) : [
             el('p', { className: 'muted' },
                 t('Etwas im Modell antippen, um es zu ändern. Ausgewähltes lässt sich mit der Maus verschieben.'))]);
@@ -58,11 +77,11 @@ export class BuildPanel {
     #add(kind) {
         const { label, y, size: [width, height, depth] } = KINDS[kind];
         const doses = kind === 'Doser' || kind === 'Water';
-        if (doses && this.#foods.length === 0) {
+        if (doses && this.#dosable.length === 0) {
             this.#act(Promise.reject(new Error(t('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).'))));
             return;
         }
-        const food = !doses ? null : kind === 'Doser' ? this.#foods[0] : this.#foods.find(f => f.name === 'Wasser') ?? this.#foods[0];
+        const food = !doses ? null : kind === 'Doser' ? this.#dosable[0] : this.#dosable.find(f => f.name === 'Wasser') ?? this.#dosable[0];
         this.#act(api.createStation({
             name: food?.name ?? label, kind, productId: food?.id ?? null, capacity: kind === 'Doser' ? 1000 : null, isSimulated: true,
             placement: { ...this.#scene?.focus ?? { x: 0, z: 0 }, y, rotation: 0, width, height, depth },
@@ -103,6 +122,7 @@ export class BuildPanel {
                 isDevice ? el('label', { className: 'wide' },
                     el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
                     t('Simuliert (aus, wenn ein echtes Gerät dahintersteckt)')) : null),
+            this.#contents?.element ?? '',
             isDevice ? el('p', { className: 'muted' }, t`Id für ein echtes Gerät: ${station.id}`) : '',
             el('div', { className: 'buttons' },
                 isDevice && station.isSimulated ? action(t('Störung auslösen'), 'break') : null,
@@ -119,11 +139,11 @@ export class BuildPanel {
     #createProductSelect(station, save) {
         // Heißt der Dosierer wie sein Produkt, zieht der Name mit um.
         const change = id => {
-            const food = this.#foods.find(f => f.id === id);
+            const food = this.#dosable.find(f => f.id === id);
             save(station.name === station.productName ? { productId: id, name: food.name } : { productId: id });
         };
-        const options = this.#foods.map(f => el('option', { value: f.id, textContent: f.name, selected: f.id === station.productId }));
-        if (!this.#foods.some(f => f.id === station.productId))
+        const options = this.#dosable.map(f => el('option', { value: f.id, textContent: f.name, selected: f.id === station.productId }));
+        if (!this.#dosable.some(f => f.id === station.productId))
             options.unshift(el('option', { value: station.productId, textContent: station.productName, selected: true }));
         return el('label', { className: 'wide' }, t('Produkt'), el('select', { onchange: e => change(e.target.value) }, ...options));
     }

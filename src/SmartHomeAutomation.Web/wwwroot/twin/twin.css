@@ -82,3 +82,10 @@ ol.steps li.now::before { content: "▸"; position: absolute; left: 8px; }
 .station .state.busy { color: var(--amber); }
 
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, 92vw); padding: 12px 18px; border-radius: 8px; background: var(--red); color: var(--on-color); box-shadow: 0 4px 16px #0006; }
+
+/* Inhalt eines Schranks: Name | Menge | Einheit | Knopf */
+.content { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.content > span:first-child, .content > select { flex: 1; min-width: 0; }
+.content input { width: 84px; }
+.content input, .content select { padding: 5px 8px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.content.add { margin-top: 8px; flex-wrap: wrap; }

@@ -8,30 +8,35 @@ internal sealed class Pot
     private const double BoilingPoint = 100;
 
     private const double WaterHeat = 4.18;       // J pro Gramm und Grad
+    private const double IceHeat = 2.1;          // dasselbe, solange es gefroren ist
+    private const double MeltHeat = 334;         // J pro Gramm: Auftauen braucht so viel Wärme wie Wasser um 80 Grad zu erwärmen
     private const double PotHeat = 500;          // J pro Grad: etwa 1 kg Edelstahl
     private const double HeatLoss = 1.5;         // W pro Grad über Raumtemperatur
 
+    // Wärme im Topf, ausgedrückt in Grad. Unter 0 heißt: So viel fehlt noch, bis alles aufgetaut ist.
+    private double _heat = RoomTemperature;
+
     public double Grams { get; private set; }
-    public double Temperature { get; private set; } = RoomTemperature;
+    public double Temperature => Math.Max(0, _heat);   // Eis im Wasser hält es bei 0 °C
 
     // Kaltes in Heißes: Die Temperatur mischt sich nach Wärmemenge. Deshalb hört Nudelwasser kurz auf zu kochen.
-    public void Add(double grams)
+    public void Add(double grams, double temperature = RoomTemperature)
     {
+        var joule = temperature < 0 ? grams * (IceHeat * temperature - MeltHeat) : grams * WaterHeat * temperature;
         var before = HeatCapacity;
         Grams += grams;
-        Temperature = (before * Temperature + grams * WaterHeat * RoomTemperature) / HeatCapacity;
+        _heat = (before * _heat + joule) / HeatCapacity;
     }
 
     // watt = Leistung, die im Topf ankommt. 0 = steht nur da und kühlt ab.
     public void Advance(double watt, double seconds)
     {
         var netWatt = watt - HeatLoss * (Temperature - RoomTemperature);
-        Temperature += netWatt * seconds / HeatCapacity;
+        _heat += netWatt * seconds / HeatCapacity;
 
         // Über 100 °C verdampft das Wasser, statt heißer zu werden. (Dass es dabei weniger wird, fehlt hier.)
         if (Grams > 0)
-            Temperature = Math.Min(Temperature, BoilingPoint);
-        Temperature = Math.Max(Temperature, RoomTemperature);
+            _heat = Math.Min(_heat, BoilingPoint);
     }
 
     private double HeatCapacity => PotHeat + Grams * WaterHeat;

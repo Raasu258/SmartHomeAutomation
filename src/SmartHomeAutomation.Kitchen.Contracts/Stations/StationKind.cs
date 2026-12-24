@@ -7,12 +7,15 @@ public enum StationKind
     Water,         // dasselbe mit Wasser aus der Leitung: wird nie leer, hat dafür Ventil und Durchflussmesser
     Hob,           // erhitzt den Topf und hält die Temperatur
     Mixer,         // rührt
-    Transporter,   // bewegt den Topf zwischen den Stationen
+    Transporter,   // Band: bringt den Topf zu den Stationen und Dosen mit Zutaten zum Topf
+
+    // Lager mit Ausgabe: füllen eine Menge in eine Dose und stellen sie aufs Band (IsStorage)
+    Cupboard,      // Trockenes, Raumtemperatur
+    Fridge,
+    Freezer,
 
     Serving,       // Ausgabe: hier landet der fertige Topf
     Counter,
-    Cupboard,
-    Fridge,
     Sink,
     Wall
 }
@@ -21,8 +24,11 @@ public static class StationKinds
 {
     // Hat eine Steuerung, bekommt Befehle und meldet ihren Zustand.
     public static bool IsDevice(this StationKind kind) =>
-        kind.Doses() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter;
+        kind.Doses() || kind.IsStorage() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter;
 
     // Gibt genau ein bestimmtes Produkt in den Topf.
     public static bool Doses(this StationKind kind) => kind is StationKind.Doser or StationKind.Water;
+
+    // Enthält verschiedene Produkte (Station.Contents).
+    public static bool IsStorage(this StationKind kind) => kind is StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer;
 }

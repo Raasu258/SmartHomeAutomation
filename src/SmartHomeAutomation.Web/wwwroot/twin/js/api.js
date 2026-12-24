@@ -33,6 +33,9 @@ export const api = {
     createStation: station => send('POST', 'kitchen/stations', station),
     updateStation: (id, station) => send('PUT', `kitchen/stations/${id}`, station),
     deleteStation: id => send('DELETE', `kitchen/stations/${id}`),
+    deleteAll: () => send('DELETE', 'kitchen/stations'),
+    changeContent: (id, productId, amount) => send('PUT', `kitchen/stations/${id}/contents/${productId}`, { amount }),
+    copyStock: (id, storageLocationId) => send('POST', `kitchen/stations/${id}/contents/copy`, { storageLocationId }),
     createExample: () => send('POST', 'kitchen/stations/example'),
     stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break, cut-water, leak
 
@@ -41,5 +44,6 @@ export const api = {
     stop: () => send('POST', 'kitchen/run/stop'),
 
     jobs: () => send('GET', 'kitchen/jobs'),
+    locations: () => send('GET', 'inventory/locations'),
     foods: () => send('GET', 'inventory/products?foodOnly=true'),
 };

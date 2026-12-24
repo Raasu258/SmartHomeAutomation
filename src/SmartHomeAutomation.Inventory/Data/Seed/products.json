@@ -30,5 +30,20 @@
     "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
   { "key": "vegetable_stock", "name": "Gemüsebrühe", "defaultUnit": "Milliliter",
-    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } }
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
+
+  { "key": "couscous", "name": "Couscous", "defaultUnit": "Gram",
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
+
+  { "key": "semolina", "name": "Weichweizengrieß", "defaultUnit": "Gram",
+    "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
+
+  { "key": "sugar", "name": "Zucker", "defaultUnit": "Gram",
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
+
+  { "key": "red_lentils", "name": "Rote Linsen", "defaultUnit": "Gram",
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
+
+  { "key": "frozen_peas", "name": "Erbsen, tiefgekühlt", "defaultUnit": "Gram",
+    "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [], "dosing": "Granular" } }
 ]

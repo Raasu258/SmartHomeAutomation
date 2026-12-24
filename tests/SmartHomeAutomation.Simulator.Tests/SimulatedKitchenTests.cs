@@ -9,10 +9,11 @@ public class SimulatedKitchenTests
     private readonly LayoutStation _water = Device("Wasser", StationKind.Water, x: 0, MeasuringUnit.Milliliter);
     private readonly LayoutStation _pasta = Device("Nudeln", StationKind.Doser, x: 1, MeasuringUnit.Gram, capacity: 300);
     private readonly LayoutStation _hob = Device("Herd", StationKind.Hob, x: 2);
-    private readonly LayoutStation _transporter = Device("Schiene", StationKind.Transporter, x: 0);
+    private readonly LayoutStation _transporter = Device("Band", StationKind.Transporter, x: 1, z: 0.3, width: 4);
+    private readonly LayoutStation _freezer = Device("Gefrierschrank", StationKind.Freezer, x: 3);
     private readonly SimulatedKitchen _kitchen = new();
 
-    public SimulatedKitchenTests() => _kitchen.Apply(new KitchenLayout(1, [_water, _pasta, _hob, _transporter]));
+    public SimulatedKitchenTests() => _kitchen.Apply(new KitchenLayout(1, [_water, _pasta, _hob, _transporter, _freezer]));
 
     [Fact]
     public void WaterTakesMinutesToBoil_AndDoesNotGetHotterThan100Degrees()
@@ -203,11 +204,105 @@ public class SimulatedKitchenTests
         Assert.Equal(3, State(_water).Pressure);
     }
 
+    [Fact]
+    public void Box_BringsTheIngredientToThePot_AndGoesBackEmpty()
+    {
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        FetchPeas(300);
+        Assert.Equal(new BoxState(3, 0.3, IsFull: true, IsTipping: false), State(_transporter).Box);   // auf dem Band, vor dem Schrank
+
+        var duration = Run(_transporter, EmptyBox()).Duration;
+
+        Assert.Equal(300, _kitchen.Pot.Grams, 3);
+        Assert.Null(State(_transporter).Box);
+        Assert.InRange(duration.TotalSeconds, 13, 16);   // zweimal 1 m mit 0,2 m/s, dazu 4 s kippen
+    }
+
+    // Not-Aus oder Störung unterwegs: Die Wiederholung macht dort weiter und kippt nichts doppelt hinein.
+    [Fact]
+    public void StoppedBox_ContinuesWhereItWas()
+    {
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        FetchPeas(300);
+        _kitchen.Receive(_transporter.Id, EmptyBox());
+        _kitchen.Advance(TimeSpan.FromSeconds(11));   // schon ausgekippt, auf dem Rückweg
+        _kitchen.StopAll();
+        Assert.False(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
+        Assert.False(State(_transporter).Box!.IsFull);
+
+        Assert.True(Run(_transporter, EmptyBox()).Result.Succeeded);
+
+        Assert.Equal(300, _kitchen.Pot.Grams, 3);
+        Assert.Contains("keine Dose", Run(_transporter, EmptyBox()).Result.Error);
+    }
+
+    // Auftauen kostet viel Wärme. Wer das vergisst, wundert sich in der echten Küche, warum es so lange dauert.
+    [Fact]
+    public void FrozenFood_CoolsMuchMoreThanTheSameAmountFromTheCupboard()
+    {
+        var (warm, frozen) = (BoilingPot(), BoilingPot());
+
+        warm.Add(200);
+        frozen.Add(200, temperature: -18);
+
+        Assert.InRange(warm.Temperature - frozen.Temperature, 12, 25);
+
+        var icy = new Pot();
+        icy.Add(500, temperature: -18);
+        Assert.Equal(0, icy.Temperature);
+        icy.Advance(1600, seconds: 60);
+        Assert.Equal(0, icy.Temperature);   // taut noch
+        icy.Advance(1600, seconds: 120);
+        Assert.True(icy.Temperature > 5);
+    }
+
+    // Ein Topf fährt nicht quer durch die Küche, sondern zum Band, daran entlang und wieder herunter.
+    [Fact]
+    public void Pot_TravelsAlongTheBelt()
+    {
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_water);
+        _kitchen.Receive(_transporter.Id, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id));
+
+        _kitchen.Advance(TimeSpan.FromSeconds(6.5));   // 0,3 m aufs Band, 1 m entlang
+
+        Assert.Equal((1, 0.3), (Math.Round(State(_transporter).PotX!.Value, 2), State(_transporter).PotZ));
+    }
+
+    [Theory]
+    [InlineData(0, 1.5, 0.5, 1, 0)]     // längs zu X: am Ende ist Schluss
+    [InlineData(90, 0.5, -0.7, 0, -0.7)]   // gedreht läuft es nach hinten
+    public void BeltTrack_FindsTheClosestPoint(int rotation, double x, double z, double expectedX, double expectedZ)
+    {
+        var (beltX, beltZ) = new BeltTrack(0, 0, Width: 2, rotation).ClosestTo(x, z);
+
+        Assert.Equal(expectedX, beltX, 6);
+        Assert.Equal(expectedZ, beltZ, 6);
+    }
+
     // ---- Hilfen ----
 
+    private static Pot BoilingPot()
+    {
+        var pot = new Pot();
+        pot.Add(1000);
+        while (pot.Temperature < 100)
+            pot.Advance(1600, 1);
+        return pot;
+    }
+
+    private void FetchPeas(decimal grams) => Assert.True(Run(_freezer,
+        StationCommand.New(StationAction.Fetch, amount: grams, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram)).Result.Succeeded);
+
+    private StationCommand EmptyBox() =>
+        StationCommand.New(StationAction.EmptyBox, targetStationId: _hob.Id, fromStationId: _freezer.Id);
+
+
     private static LayoutStation Device(
-        string name, StationKind kind, double x, MeasuringUnit? unit = null, decimal? capacity = null) =>
-        new(Guid.NewGuid(), name, kind, IsSimulated: true, x, Z: 0, unit, capacity);
+        string name, StationKind kind, double x, MeasuringUnit? unit = null, decimal? capacity = null, double z = 0, double width = 0.4) =>
+        new(Guid.NewGuid(), name, kind, IsSimulated: true, x, z, width, Rotation: 0, unit, capacity);
 
     private StationState State(LayoutStation station) => _kitchen.GetStates()[station.Id];
 

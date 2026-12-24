@@ -92,7 +92,7 @@ Store: Laden, für Laden-Barcodes und Bon-Texte
 Recipe ── Ingredient (ProductId) , CookingStep ── StepIngredient
    └── MachineRecipe ── MachineStep
 Job ── JobItem (Rezept + Portionen)
-ShoppingItem: Zeile der Einkaufsliste        Station: Gerät oder Möbel im Bauplan der Küche
+ShoppingItem: Zeile der Einkaufsliste        Station: Gerät oder Möbel im Bauplan der Küche ─1:n─ StoredItem (Inhalt eines Schranks, nur 3D-Küche)
 ```
 
 Drei Dinge, die man beim Lesen wissen sollte:

@@ -19,7 +19,11 @@ internal static class StationEndpoints
         stations.MapPost("/", Create);
         stations.MapPut("/{id:guid}", Update);
         stations.MapDelete("/{id:guid}", Delete);
+        stations.MapDelete("/", DeleteAll);
         stations.MapPost("/example", CreateExample);
+
+        stations.MapPut("/{id:guid}/contents/{productId:guid}", ChangeContent);
+        stations.MapPost("/{id:guid}/contents/copy", CopyStock);
 
         stations.MapPost("/{id:guid}/refill", Refill);
         stations.MapPost("/{id:guid}/reset", Reset);
@@ -50,6 +54,20 @@ internal static class StationEndpoints
 
     private static async Task<Results<NoContent, NotFound>> Delete(Guid id, IStationService service, CancellationToken ct) =>
         await service.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<NoContent> DeleteAll(IStationService service, CancellationToken ct)
+    {
+        await service.DeleteAllAsync(ct);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, NotFound>> ChangeContent(
+        Guid id, Guid productId, ChangeStoredItemRequest request, IStorageContentService service, CancellationToken ct) =>
+        await service.ChangeAsync(id, productId, request.Amount, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> CopyStock(
+        Guid id, CopyStockRequest request, IStorageContentService service, CancellationToken ct) =>
+        await service.CopyStockAsync(id, request.StorageLocationId, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     // Legt auch die Beispielprodukte an, falls sie fehlen: Ohne Nudeln kein Nudel-Dosierer.
     private static async Task<NoContent> CreateExample(IProductSeeder products, IStationService service, CancellationToken ct)

@@ -17,7 +17,7 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224223618_WaterStation";
+    public override string LastMigrationId => "20261224223946_StorageContents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -369,6 +369,25 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("StepIngredients", "kitchen");
             });
 
+        modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.StoredItem", b =>
+            {
+                b.Property<Guid>("StationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uuid");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(10, 3)
+                    .HasColumnType("numeric(10,3)");
+
+                b.HasKey("StationId", "ProductId");
+
+                b.HasIndex("ProductId");
+
+                b.ToTable("StoredItems", "kitchen");
+            });
+
         modelBuilder.Entity("SmartHomeAutomation.SharedKernel.Images.StoredImage", b =>
             {
                 b.Property<Guid>("Id")
@@ -477,6 +496,15 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.StoredItem", b =>
+            {
+                b.HasOne("SmartHomeAutomation.Kitchen.Domain.Entities.Station", null)
+                    .WithMany("Contents")
+                    .HasForeignKey("StationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.CookingStep", b =>
             {
                 b.Navigation("UsedIngredients");
@@ -499,6 +527,11 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ingredients");
 
                 b.Navigation("MachineRecipe");
+            });
+
+        modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Station", b =>
+            {
+                b.Navigation("Contents");
             });
 #pragma warning restore 612, 618
     }

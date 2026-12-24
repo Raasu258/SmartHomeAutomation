@@ -159,7 +159,7 @@ public class KitchenPlannerTests
         Add("Herd", StationKind.Hob);
 
         // 150 reichen für jeden Schritt einzeln, aber nicht für beide zusammen.
-        var problems = KitchenPlanner.FindProblems(Plan(), _stations, id =>
+        var problems = KitchenPlanner.FindProblems(Plan(), _stations, _products, id =>
             id == doser.Id ? new StationState(Level: 150) : id == mixer.Id ? new StationState(Error: "klemmt") : null);
 
         Assert.Equal(3, problems.Count);
@@ -178,8 +178,64 @@ public class KitchenPlannerTests
         var plan = Plan();
 
         Assert.Equal((tap.Id, 1000m), plan.OfType<UseStation>().Select(s => (s.StationId, s.Command.Amount!.Value)).Single());
-        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _ => new StationState(Pressure: 3)));
-        Assert.Contains("keinen Wasserdruck", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _ => new StationState(Pressure: 0))));
+        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Pressure: 3)));
+        Assert.Contains("keinen Wasserdruck", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Pressure: 0))));
+    }
+
+    // Der Topf bleibt auf dem Herd, die Zutat kommt zu ihm.
+    [Fact]
+    public void IngredientFromAStorage_ComesInABox()
+    {
+        var cheese = AddIngredient("Käse", 0.1m, MeasuringUnit.Kilogram, defaultUnit: MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Heat(80, 60), Dose(cheese, 0.1m)]);
+        var belt = Add("Band", StationKind.Transporter);
+        var hob = Add("Herd", StationKind.Hob);
+        Add("Kleiner Kühlschrank", StationKind.Fridge).Store(cheese.ProductId, 150);
+        var fridge = Add("Kühlschrank", StationKind.Fridge);
+        fridge.Store(cheese.ProductId, 500);
+
+        var plan = Plan();
+
+        Assert.Empty(plan.OfType<AskPerson>());
+        var commands = plan.OfType<UseStation>().TakeLast(2).ToList();
+        Assert.Equal((fridge.Id, StationAction.Fetch), (commands[0].StationId, commands[0].Command.Action));   // der mit mehr
+        Assert.Equal((cheese.ProductId, 100m, MeasuringUnit.Gram),
+            (commands[0].Command.ProductId, commands[0].Command.Amount, commands[0].Command.Unit));
+        Assert.Equal((belt.Id, StationAction.EmptyBox, fridge.Id, hob.Id),
+            (commands[1].StationId, commands[1].Command.Action, commands[1].Command.FromStationId, commands[1].Command.TargetStationId));
+        Assert.Equal("100 g Käse aus 'Kühlschrank' holen", commands[0].Text);
+    }
+
+    [Theory]
+    [InlineData(true, DosingKind.NotDosable)]   // eine ganze Zwiebel gehört nicht in den Topf
+    [InlineData(false, DosingKind.Granular)]    // ohne Band bringt niemand die Dose
+    public void WhatTheBeltCannotBring_IsAddedByHand(bool hasBelt, DosingKind dosing)
+    {
+        var onion = AddIngredient("Zwiebel", 1, MeasuringUnit.Piece, dosing: dosing);
+        _recipe.ChangeMachineRecipe([Dose(onion, 1)]);
+        Add("Herd", StationKind.Hob);
+        Add("Kühlschrank", StationKind.Fridge).Store(onion.ProductId, 5);
+        if (hasBelt)
+            Add("Band", StationKind.Transporter);
+
+        Assert.Contains("Zwiebel", Assert.Single(Plan().OfType<AskPerson>()).Text);
+    }
+
+    // Beides fällt vor dem Kochen auf, nicht mittendrin.
+    [Fact]
+    public void Problems_NameEmptyStorage_AndStationsTheBeltDoesNotReach()
+    {
+        var cheese = AddIngredient("Käse", 200, MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Dose(cheese, 100), Dose(cheese, 100)]);
+        Add("Band", StationKind.Transporter);
+        Add("Herd", StationKind.Hob);
+        Add("Kühlschrank", StationKind.Fridge, placement: new Placement(3, 0, 0, 0, 1, 1, 1)).Store(cheese.ProductId, 150);
+
+        var problems = KitchenPlanner.FindProblems(Plan(), _stations, _products, _ => new StationState());
+
+        Assert.Equal(2, problems.Count);
+        Assert.Contains("In 'Kühlschrank' fehlt Käse: 150 von 200 da.", problems);
+        Assert.Contains(problems, p => p.Contains("'Band' kommt nicht bis 'Kühlschrank'"));
     }
 
     // ---- Hilfen ----
@@ -199,18 +255,19 @@ public class KitchenPlannerTests
         return KitchenPlanner.Plan(job, _stations, _products);
     }
 
-    private Ingredient AddIngredient(string name, decimal amount, MeasuringUnit unit, MeasuringUnit? defaultUnit = null)
+    private Ingredient AddIngredient(string name, decimal amount, MeasuringUnit unit, MeasuringUnit? defaultUnit = null,
+        DosingKind dosing = DosingKind.Granular)
     {
         var id = Guid.NewGuid();
-        _products[id] = TestProducts.Food(name, defaultUnit ?? unit, DosingKind.Granular) with { Id = id };
+        _products[id] = TestProducts.Food(name, defaultUnit ?? unit, dosing) with { Id = id };
         return _recipe.AddIngredient(id, amount, unit);
     }
 
     private Station AddDoser(Ingredient ingredient) => Add("Dosierer", StationKind.Doser, ingredient.ProductId);
 
-    private Station Add(string name, StationKind kind, Guid? productId = null)
+    private Station Add(string name, StationKind kind, Guid? productId = null, Placement? placement = null)
     {
-        var station = new Station(name, kind, new Placement(0, 0, 0, 0, 1, 1, 1), productId: productId,
+        var station = new Station(name, kind, placement ?? new Placement(0, 0, 0, 0, 1, 1, 1), productId: productId,
             capacity: kind == StationKind.Doser ? 5000 : null);
         _stations.Add(station);
         return station;

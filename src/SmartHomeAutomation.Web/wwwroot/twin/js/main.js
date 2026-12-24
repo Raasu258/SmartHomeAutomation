@@ -124,6 +124,7 @@ for (let round = 0; ; round++) {
     if (round % JOBS_EVERY === 0) {
         await refreshJobs();
         api.foods().then(foods => build.setFoods(foods)).catch(() => {});
+        api.locations().then(locations => build.setLocations(locations)).catch(() => {});
     }
     await refresh();
     await new Promise(resolve => setTimeout(resolve, POLL_MS));

@@ -65,6 +65,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     public virtual StationState GetState() => new(CommandId: Current?.Id, Error: _error);
 
     protected abstract bool CanDo(StationCommand command);
+    protected virtual string? Missing(StationCommand command) => null;   // kann es, aber gerade fehlt etwas
     protected virtual void Start(StationCommand command) { }
     protected abstract void Work(StationCommand command, TimeSpan time);   // ruft am Ende Finish oder Fail auf
     protected virtual void Idle(TimeSpan time) { }                         // gerade kein Befehl
@@ -103,6 +104,8 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             return Mark("Die Station arbeitet noch.");
         if (!CanDo(command))
             return Mark("Diesen Befehl kennt die Station nicht.");
+        if (Missing(command) is { } missing)
+            return missing;
         if (NeedsPot && kitchen.KnowsPotPosition && kitchen.PotAt != Layout.Id)
             return Mark("Hier steht kein Topf.");
         return null;

@@ -146,5 +146,91 @@
       { "kind": "Mix", "step": 2, "seconds": 60, "power": 40 },
       { "kind": "Wait", "step": 3, "seconds": 300 }
     ]
+  },
+  {
+    "name": "Grießbrei",
+    "creator": "Seed",
+    "servings": 1,
+    "description": "Ganz einfach: ein Topf, drei Zutaten, zehn Minuten.",
+    "ingredients": [
+      { "ref": "milk", "productKey": "milk", "amount": 300, "unit": "Milliliter" },
+      { "ref": "semolina", "productKey": "semolina", "amount": 35, "unit": "Gram" },
+      { "ref": "sugar", "productKey": "sugar", "amount": 15, "unit": "Gram" }
+    ],
+    "steps": [
+      { "name": "Milch mit Zucker erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "milk", "amount": 300 }, { "ref": "sugar", "amount": 15 } ] },
+      { "name": "Grieß einrühren", "durationMinutes": 1, "usedIngredients": [ { "ref": "semolina", "amount": 35 } ], "description": "Langsam einrieseln lassen, sonst gibt es Klumpen." },
+      { "name": "Quellen lassen", "durationMinutes": 5, "usedIngredients": [] }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "milk", "amount": 300 },
+      { "kind": "Dose", "step": 1, "ref": "sugar", "amount": 15 },
+      { "kind": "Heat", "step": 1, "temperature": 92, "power": 50, "instruction": "Milch brennt leicht an, deshalb halbe Leistung" },
+      { "kind": "Dose", "step": 2, "ref": "semolina", "amount": 35 },
+      { "kind": "Mix", "step": 2, "seconds": 60, "power": 50 },
+      { "kind": "Wait", "step": 3, "seconds": 240 },
+      { "kind": "Mix", "step": 3, "seconds": 20, "power": 40 }
+    ]
+  },
+  {
+    "name": "Couscous mit Erbsen",
+    "creator": "Seed",
+    "servings": 2,
+    "description": "Einfach: Wasser aufkochen, Couscous quellen lassen, fertig.",
+    "ingredients": [
+      { "ref": "water", "productKey": "water", "amount": 350, "unit": "Milliliter" },
+      { "ref": "salt", "productKey": "salt", "amount": 3, "unit": "Gram" },
+      { "ref": "peas", "productKey": "frozen_peas", "amount": 150, "unit": "Gram" },
+      { "ref": "couscous", "productKey": "couscous", "amount": 200, "unit": "Gram" },
+      { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" }
+    ],
+    "steps": [
+      { "name": "Erbsen in Salzwasser aufkochen", "durationMinutes": 7, "usedIngredients": [ { "ref": "water", "amount": 350 }, { "ref": "salt", "amount": 3 }, { "ref": "peas", "amount": 150 } ], "description": "Die Erbsen müssen vorher nicht auftauen." },
+      { "name": "Couscous quellen lassen", "durationMinutes": 6, "usedIngredients": [ { "ref": "couscous", "amount": 200 } ] },
+      { "name": "Auflockern", "durationMinutes": 1, "usedIngredients": [ { "ref": "oil", "amount": 10 } ] }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "water", "amount": 350 },
+      { "kind": "Dose", "step": 1, "ref": "salt", "amount": 3 },
+      { "kind": "Dose", "step": 1, "ref": "peas", "amount": 150 },
+      { "kind": "Heat", "step": 1, "temperature": 100, "seconds": 120 },
+      { "kind": "Dose", "step": 2, "ref": "couscous", "amount": 200 },
+      { "kind": "Mix", "step": 2, "seconds": 15, "power": 30 },
+      { "kind": "Wait", "step": 2, "seconds": 360 },
+      { "kind": "Dose", "step": 3, "ref": "oil", "amount": 10 },
+      { "kind": "Mix", "step": 3, "seconds": 20, "power": 30 }
+    ]
+  },
+  {
+    "name": "Rote-Linsen-Suppe",
+    "creator": "Seed",
+    "servings": 2,
+    "description": "Einfach und sättigend. Rote Linsen müssen nicht eingeweicht werden.",
+    "ingredients": [
+      { "ref": "water", "productKey": "water", "amount": 600, "unit": "Milliliter" },
+      { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" },
+      { "ref": "lentils", "productKey": "red_lentils", "amount": 150, "unit": "Gram" },
+      { "ref": "sauce", "productKey": "tomato_sauce", "amount": 250, "unit": "Milliliter" },
+      { "ref": "salt", "productKey": "salt", "amount": 5, "unit": "Gram" }
+    ],
+    "steps": [
+      { "name": "Linsen aufkochen", "durationMinutes": 7, "usedIngredients": [ { "ref": "water", "amount": 600 }, { "ref": "oil", "amount": 10 }, { "ref": "lentils", "amount": 150 } ], "description": "Das Öl dämpft den Schaum." },
+      { "name": "Linsen weich kochen", "durationMinutes": 12, "usedIngredients": [], "description": "Zwischendurch umrühren." },
+      { "name": "Tomaten zugeben und abschmecken", "durationMinutes": 5, "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "salt", "amount": 5 } ], "description": "Salz erst zum Schluss, sonst brauchen die Linsen länger." }
+    ],
+    "machineSteps": [
+      { "kind": "Dose", "step": 1, "ref": "water", "amount": 600 },
+      { "kind": "Dose", "step": 1, "ref": "oil", "amount": 10 },
+      { "kind": "Dose", "step": 1, "ref": "lentils", "amount": 150 },
+      { "kind": "Mix", "step": 1, "seconds": 15, "power": 30 },
+      { "kind": "Heat", "step": 1, "temperature": 100 },
+      { "kind": "Heat", "step": 2, "temperature": 96, "seconds": 360, "power": 40 },
+      { "kind": "Mix", "step": 2, "seconds": 30, "power": 40 },
+      { "kind": "Heat", "step": 2, "temperature": 96, "seconds": 360, "power": 40 },
+      { "kind": "Dose", "step": 3, "ref": "sauce", "amount": 250 },
+      { "kind": "Dose", "step": 3, "ref": "salt", "amount": 5 },
+      { "kind": "Mix", "step": 3, "seconds": 60, "power": 60 },
+      { "kind": "Heat", "step": 3, "temperature": 85, "seconds": 120, "power": 50 }
+    ]
   }
 ]

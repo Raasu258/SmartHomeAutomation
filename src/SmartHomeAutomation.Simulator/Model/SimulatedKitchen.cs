@@ -18,6 +18,13 @@ internal sealed class SimulatedKitchen
     // Wo der Topf steht. null = unterwegs oder noch keiner geholt.
     public Guid? PotAt { get; set; }
 
+    // Die Dose, die gerade auf dem Band steht.
+    public Box? Box { get; set; }
+
+    public BeltTrack? Belt => _layout.FirstOrDefault(s => s.Kind == StationKind.Transporter) is { } belt
+        ? new BeltTrack(belt.X, belt.Z, belt.Width, belt.Rotation)
+        : null;
+
     // Fährt ein Mensch oder ein echtes Gerät den Topf, weiß der Simulator nicht, wo er ist, und glaubt der Steuerung.
     public bool KnowsPotPosition => _stations.Values.Any(s => s is VirtualTransporter);
 
@@ -89,6 +96,7 @@ internal sealed class SimulatedKitchen
         StationKind.Hob => new VirtualHob(layout, this),
         StationKind.Mixer => new VirtualMixer(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),
+        StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer => new VirtualStorage(layout, this),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout.Kind, "Kein Gerät.")
     };
 }

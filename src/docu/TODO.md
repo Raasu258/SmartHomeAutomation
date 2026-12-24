@@ -48,6 +48,9 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
 
 - **Erste echte Station.** Am einfachsten ein Dosierer (ESP32, Waage, Schnecke): kein Strom am Herd, Fehler sind harmlos.
   Nachrichten und Regeln stehen in [`simulated-kitchen.md`](simulated-kitchen.md).
+- **Die eigene Küche nachbauen.** Maße eintragen und schauen, ob das Band überall hinkommt. Bei einer Küche über Eck fehlt noch ein
+  zweites Band mit Übergabe.
+- **Vorbereiten:** Was erst geschnitten werden muss, bringt das Band zu einem Platz für den Menschen und danach zum Topf.
 - **Gleichzeitig arbeiten:** Sauce wärmen, während die Nudeln kochen. Braucht mehrere Töpfe im `KitchenPlanner`.
 - **Laufenden Job speichern**, damit er einen Neustart der Api übersteht.
 
@@ -63,6 +66,9 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
+  Rezepte → [`simulated-kitchen.md`](simulated-kitchen.md).
+- ✅ HTTPS in nginx mit eigenem Zertifikat → [`https.md`](https.md).
 - ✅ Umstieg auf .NET 11.
 - ✅ Nur noch nginx ist von außen erreichbar, drei getrennte Netze für Oberfläche, Geräte und Datenbank → [`README.md`](README.md), "Sicherheit".
 - ✅ Dokumentation: Einstieg in [`README.md`](README.md), dazu [`architecture.md`](architecture.md) und [`development.md`](development.md).
