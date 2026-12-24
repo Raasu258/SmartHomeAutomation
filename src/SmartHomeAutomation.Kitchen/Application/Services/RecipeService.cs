@@ -164,7 +164,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
                     return (ingredients[u.IngredientIndex].Id, u.Amount);
                 });
 
-            recipe.AddStep(input.Name, input.Description, input.Duration, used);
+            recipe.AddStep(input.Name, input.Description, input.Duration, used, input.Kind, input.TargetTemperature);
         }
     }
 }

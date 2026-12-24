@@ -37,7 +37,8 @@ internal static class RecipeMappings
             knownFoods.SelectMany(f => f.Allergens).Distinct().Order().ToList(),   // mindestens diese, bei hasUnknown evtl. mehr
             hasUnknown,
             recipe.Ingredients.Select(i => i.ToDto(products)).ToList(),
-            recipe.CookingSteps.OrderBy(s => s.Order).Select(s => s.ToDto(ingredientsById, products)).ToList());
+            recipe.CookingSteps.OrderBy(s => s.Order).Select(s => s.ToDto(ingredientsById, products)).ToList(),
+            RecipeAutomation.FindIssues(recipe, products));
     }
 
     // Die "schwächste" Zutat bestimmt die Ernährungsform (DietType ist aufsteigend sortiert).
@@ -70,5 +71,7 @@ internal static class RecipeMappings
                 var name = products.GetValueOrDefault(ingredient.ProductId)?.Name ?? UnknownProductName;
                 return new StepIngredientDto(u.IngredientId, name, u.Amount, ingredient.Unit);
             })
-            .ToList());
+            .ToList(),
+        step.Kind,
+        step.TargetTemperature);
 }

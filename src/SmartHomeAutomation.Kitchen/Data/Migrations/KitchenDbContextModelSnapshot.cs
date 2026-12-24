@@ -35,6 +35,11 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
                     b.Property<TimeSpan>("Duration")
                         .HasColumnType("interval");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -45,6 +50,9 @@ namespace SmartHomeAutomation.Kitchen.Data.Migrations
 
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("TargetTemperature")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

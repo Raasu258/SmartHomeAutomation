@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
 namespace SmartHomeAutomation.Kitchen.Data.Seed;
 
@@ -21,7 +22,9 @@ internal sealed record CookingStepSeedEntry(
     string Name,
     int DurationMinutes,
     IReadOnlyList<StepIngredientSeedEntry> UsedIngredients,
-    string? Description = null);
+    string? Description = null,
+    CookingStepKind Kind = CookingStepKind.Manual,
+    int? TargetTemperature = null);
 
 // Die Einheit ist immer die der Zutat, deshalb hier nur die Menge.
 internal sealed record StepIngredientSeedEntry(string Ref, decimal Amount);

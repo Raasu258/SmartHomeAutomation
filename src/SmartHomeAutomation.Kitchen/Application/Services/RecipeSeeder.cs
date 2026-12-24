@@ -54,7 +54,7 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
         foreach (var step in entry.Steps)
         {
             var used = step.UsedIngredients.Select(u => (ResolveRef(step.Name, u.Ref), u.Amount));
-            recipe.AddStep(step.Name, step.Description, TimeSpan.FromMinutes(step.DurationMinutes), used);
+            recipe.AddStep(step.Name, step.Description, TimeSpan.FromMinutes(step.DurationMinutes), used, step.Kind, step.TargetTemperature);
         }
 
         return recipe;

@@ -116,6 +116,20 @@ else
                             <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="() => _steps.Remove(step)"
                                            aria-label="Schritt entfernen" />
                         </MudItem>
+                        <MudItem xs="7" sm="4">
+                            <MudSelect T="CookingStepKind" @bind-Value="step.Kind" Label="Art" ToStringFunc="k => k.ToLabel()">
+                                @foreach (var kind in Enum.GetValues<CookingStepKind>())
+                                {
+                                    <MudSelectItem T="CookingStepKind" Value="kind">@kind.ToLabel()</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        @if (step.Kind == CookingStepKind.Heat)
+                        {
+                            <MudItem xs="5" sm="4">
+                                <MudNumericField T="int?" @bind-Value="step.Temperature" Label="Temperatur (°C)" Min="30" Max="250" Clearable="true" />
+                            </MudItem>
+                        }
                         <MudItem xs="12">
                             <MudTextField @bind-Value="step.Description" Label="Beschreibung" Lines="2" MaxLength="1000" />
                         </MudItem>
@@ -238,6 +252,8 @@ else
             Name = s.Name,
             Description = s.Description,
             Minutes = (int)Math.Round(s.Duration.TotalMinutes),
+            Kind = s.Kind,
+            Temperature = s.TargetTemperature,
             Usages = s.UsedIngredients
                 .Select(u => new UsageRow { Ingredient = rowsByIngredientId.GetValueOrDefault(u.IngredientId), Amount = u.Amount })
                 .ToList()
@@ -308,7 +324,9 @@ else
                 s.Usages
                     .Where(u => u.Ingredient is not null && ingredientRows.Contains(u.Ingredient))
                     .Select(u => new StepIngredientInput(ingredientRows.IndexOf(u.Ingredient!), u.Amount))
-                    .ToList()))
+                    .ToList(),
+                s.Kind,
+                s.Kind == CookingStepKind.Heat ? s.Temperature : null))
             .ToList();
 
         _saving = true;
@@ -363,6 +381,8 @@ else
         public string? Name { get; set; }
         public string? Description { get; set; }
         public int Minutes { get; set; } = 5;
+        public CookingStepKind Kind { get; set; } = CookingStepKind.Manual;
+        public int? Temperature { get; set; }
         public List<UsageRow> Usages { get; set; } = [];
     }
 

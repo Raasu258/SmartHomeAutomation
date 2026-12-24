@@ -91,7 +91,16 @@ else
                     <div class="d-flex gap-3 py-2">
                         <MudAvatar Color="Color.Primary" Size="Size.Small">@step.Order</MudAvatar>
                         <div style="flex: 1;">
-                            <MudText><b>@step.Name</b> · @step.Duration.ToLabel()</MudText>
+                            <MudText>
+                                <b>@step.Name</b>
+                                @if (step.Duration > TimeSpan.Zero)
+                                {
+                                    <text>· @step.Duration.ToLabel()</text>
+                                }
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @step.Kind.ToLabel()@(step.TargetTemperature is { } temperature ? $" auf {temperature} °C" : "")
+                            </MudText>
                             @if (step.Description is not null)
                             {
                                 <MudText Typo="Typo.body2">@step.Description</MudText>
@@ -104,6 +113,23 @@ else
                             }
                         </div>
                     </div>
+                }
+            </MudPaper>
+
+            @* Vorschau auf die automatische Küche: Was müsste sich ändern, damit eine Maschine das Rezept kochen kann? *@
+            <MudPaper Outlined="true" Class="pa-4 mt-3">
+                <MudText Typo="Typo.h6" Class="mb-1">Automatisch kochbar?</MudText>
+                @if (_recipe.AutomationIssues.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Success">Ja, alle Schritte und Zutaten sind maschinentauglich.</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">Noch nicht:</MudText>
+                    @foreach (var issue in _recipe.AutomationIssues)
+                    {
+                        <MudText Typo="Typo.body2">• @issue</MudText>
+                    }
                 }
             </MudPaper>
         </MudItem>

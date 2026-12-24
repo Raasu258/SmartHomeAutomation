@@ -1,5 +1,6 @@
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Stock;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
@@ -114,9 +115,11 @@ internal sealed class Recipe
         string name,
         string? description,
         TimeSpan duration,
-        IEnumerable<(Guid IngredientId, decimal Amount)>? usedIngredients = null)
+        IEnumerable<(Guid IngredientId, decimal Amount)>? usedIngredients = null,
+        CookingStepKind kind = CookingStepKind.Manual,
+        int? targetTemperature = null)
     {
-        var step = new CookingStep(_cookingSteps.Count + 1, name, description, duration);
+        var step = new CookingStep(_cookingSteps.Count + 1, name, description, duration, kind, targetTemperature);
 
         foreach (var (ingredientId, amount) in usedIngredients ?? [])
         {

@@ -1,5 +1,6 @@
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 
 namespace SmartHomeAutomation.UI;
 
@@ -86,6 +87,17 @@ public static class Labels
         DosingKind.Liquid => "flüssig",
         DosingKind.Paste => "pastös",
         _ => dosing.ToString()
+    };
+
+    public static string ToLabel(this CookingStepKind kind) => kind switch
+    {
+        CookingStepKind.Manual => "Handarbeit",
+        CookingStepKind.Dose => "Dosieren",
+        CookingStepKind.Heat => "Erhitzen",
+        CookingStepKind.Wait => "Warten",
+        CookingStepKind.Transport => "Transportieren",
+        CookingStepKind.Mix => "Rühren",
+        _ => kind.ToString()
     };
 
     public static string ToLabel(this StockMovementKind kind) => kind switch
