@@ -60,6 +60,9 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
 
     public async Task<ProductDto?> UpdateAsync(Guid id, UpdateProductRequest request, CancellationToken ct = default)
     {
+        // Eine neue Einheit rechnet den Bestand um. Dabei darf niemand dazwischen verbrauchen oder reservieren.
+        await using var transaction = await db.LockStockAsync(ct);
+
         var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
         if (product is null)
             return null;
@@ -85,6 +88,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
         await ConvertStockAsync(product.Id, oldUnit, product.DefaultUnit, ct);
         await ConvertVariantPackageSizesAsync(product.Id, oldUnit, product.DefaultUnit, ct);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return product.ToDto();
     }
 
@@ -205,6 +209,9 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
     {
         if (from == to)
             return;
+
+        if (await db.StockReservations.AnyAsync(r => r.ProductId == productId, ct))
+            throw new ConflictException("Das Produkt ist gerade für einen laufenden Job reserviert. Die Einheit lässt sich erst danach ändern.");
 
         var entries = await db.StockEntries.Where(e => e.ProductId == productId).ToListAsync(ct);
         if (entries.Count > 0 && !from.CanConvertTo(to))

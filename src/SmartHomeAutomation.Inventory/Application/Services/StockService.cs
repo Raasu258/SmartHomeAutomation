@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Application.Mappings;
 using SmartHomeAutomation.Inventory.Contracts;
@@ -62,6 +63,8 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
     // Archivierte und zum Löschen vorgemerkte Produkte dürfen verbraucht werden, genau dafür ist der Restbestand ja da.
     public async Task<bool> ConsumeAsync(Guid productId, ConsumeStockRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await db.LockStockAsync(ct);
+
         var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId, ct);
         if (product is null)
             return false;
@@ -70,28 +73,90 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
         var entries = await db.StockEntries.Where(e => e.ProductId == productId).ToListAsync(ct);
 
         // Wirft bei zu wenig Bestand, bevor irgendeine Charge geändert wurde. Dann wird auch nichts gespeichert.
-        StockConsumption.Consume(entries, amount);
+        StockConsumption.Consume(entries, amount, await GetReservedAsync(productId, ct));
 
-        db.StockEntries.RemoveRange(entries.Where(e => e.IsEmpty));
-        await db.SaveChangesAsync(ct);
-
-        await PurgeIfFreedAsync(product, ct);
+        await SaveDecreaseAsync(product, entries, transaction, ct);
         return true;
     }
 
-    public async Task<bool> RemoveAsync(Guid id, CancellationToken ct = default)
+    public Task<bool> RemoveAsync(Guid id, CancellationToken ct = default) =>
+        DecreaseEntryAsync(id, (entry, _) => entry.Amount, ct);
+
+    public Task<bool> DiscardAsync(Guid id, DiscardStockRequest request, CancellationToken ct = default) =>
+        DecreaseEntryAsync(id, (_, product) => ToDefaultUnit(request.Amount, request.Unit, product.DefaultUnit), ct);
+
+    public async Task<StockEntryDto?> CorrectAsync(Guid id, CorrectStockEntryRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await db.LockStockAsync(ct);
+
+        var entry = await db.StockEntries.FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (entry is null)
+            return null;
+
+        var product = await db.Products.AsNoTracking().FirstAsync(p => p.Id == entry.ProductId, ct);
+        var amount = ToDefaultUnit(request.Amount, request.Unit, product.DefaultUnit);
+        if (amount < entry.Amount)
+            await EnsureFreeAsync(product.Id, entry.Amount - amount, ct);
+
+        entry.Correct(amount, request.BestBefore);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return entry.ToDto(product.DefaultUnit);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, decimal>> GetFreeAmountsAsync(IEnumerable<Guid> productIds, CancellationToken ct = default)
+    {
+        var ids = productIds.Distinct().ToList();
+        var inStock = await db.StockEntries.Where(e => ids.Contains(e.ProductId))
+            .GroupBy(e => e.ProductId)
+            .Select(g => new { g.Key, Amount = g.Sum(e => e.Amount) })
+            .ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+        var reserved = await db.StockReservations.Where(r => ids.Contains(r.ProductId))
+            .GroupBy(r => r.ProductId)
+            .Select(g => new { g.Key, Amount = g.Sum(r => r.Amount) })
+            .ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+
+        return ids.ToDictionary(id => id, id => inStock.GetValueOrDefault(id) - reserved.GetValueOrDefault(id));
+    }
+
+    // Gemeinsamer Ablauf für Entsorgen und Ausbuchen: Beide betreffen genau eine Charge.
+    private async Task<bool> DecreaseEntryAsync(Guid id, Func<StockEntry, Product, decimal> getAmount, CancellationToken ct)
+    {
+        await using var transaction = await db.LockStockAsync(ct);
+
         var entry = await db.StockEntries.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (entry is null)
             return false;
 
-        db.StockEntries.Remove(entry);
-        await db.SaveChangesAsync(ct);
-
         var product = await db.Products.AsNoTracking().FirstAsync(p => p.Id == entry.ProductId, ct);
-        await PurgeIfFreedAsync(product, ct);
+        var amount = getAmount(entry, product);
+
+        // Erst die Charge selbst (passt die Menge überhaupt?), dann die Reservierungen.
+        entry.Discard(amount);
+        await EnsureFreeAsync(product.Id, amount, ct);
+
+        await SaveDecreaseAsync(product, [entry], transaction, ct);
         return true;
     }
+
+    private async Task SaveDecreaseAsync(Product product, IReadOnlyList<StockEntry> entries, IDbContextTransaction transaction, CancellationToken ct)
+    {
+        db.StockEntries.RemoveRange(entries.Where(e => e.IsEmpty));
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        await PurgeIfFreedAsync(product, ct);
+    }
+
+    // Fragt die Datenbank, dort steht noch der Stand vor der Änderung.
+    private async Task EnsureFreeAsync(Guid productId, decimal amount, CancellationToken ct)
+    {
+        var available = await db.StockEntries.Where(e => e.ProductId == productId).SumAsync(e => e.Amount, ct);
+        StockConsumption.EnsureFree(available, amount, await GetReservedAsync(productId, ct));
+    }
+
+    private Task<decimal> GetReservedAsync(Guid productId, CancellationToken ct) =>
+        db.StockReservations.Where(r => r.ProductId == productId).SumAsync(r => r.Amount, ct);
 
     // Unbekanntes Ziel ist eine ungültige Eingabe im Body (→ 400), die Charge selbst gibt es ja.
     public async Task<StockEntryDto?> MoveAsync(Guid id, MoveStockEntryRequest request, CancellationToken ct = default)

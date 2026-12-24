@@ -106,4 +106,40 @@ public class StockConsumptionTests
     [InlineData(-1)]
     public void Consume_RejectsNonPositiveAmount(decimal amount) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => StockConsumption.Consume([Batch(1m)], amount));
+
+    // 1 l da, 0,4 l davon gehören einem laufenden Job: Frei sind 0,6 l.
+    [Fact]
+    public void Consume_LeavesReservedAmountUntouched()
+    {
+        var entry = Batch(1m);
+
+        Assert.Throws<ConflictException>(() => StockConsumption.Consume([entry], 0.7m, reserved: 0.4m));
+        Assert.Equal(1m, entry.Amount);
+
+        StockConsumption.Consume([entry], 0.6m, reserved: 0.4m);
+        Assert.Equal(0.4m, entry.Amount);
+    }
+
+    [Fact]
+    public void Entry_Discard_CannotTakeMoreThanTheBatchHas()
+    {
+        var entry = Batch(1m);
+
+        entry.Discard(0.25m);
+        Assert.Equal(0.75m, entry.Amount);
+
+        Assert.Throws<ConflictException>(() => entry.Discard(1m));
+        Assert.Equal(0.75m, entry.Amount);
+    }
+
+    [Fact]
+    public void Entry_Correct_ReplacesAmountAndBestBefore()
+    {
+        var entry = Batch(1m, new DateOnly(2027, 1, 1));
+
+        entry.Correct(2.5m, bestBefore: null);
+
+        Assert.Equal((2.5m, null), (entry.Amount, entry.BestBefore));
+        Assert.Throws<ArgumentOutOfRangeException>(() => entry.Correct(0, null));
+    }
 }

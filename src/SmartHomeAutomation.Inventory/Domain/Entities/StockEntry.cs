@@ -60,6 +60,23 @@ internal sealed class StockEntry
         return taken;
     }
 
+    // Aus genau dieser Charge etwas wegwerfen. Mehr als da ist, geht nicht: Das wäre ein Tippfehler.
+    public void Discard(decimal amount)
+    {
+        Quantity.ThrowIfInvalid(amount);
+        if (amount > Amount)
+            throw new ConflictException($"In dieser Charge sind nur {Amount:0.###}, {amount:0.###} lassen sich nicht entsorgen.");
+        Amount -= amount;
+    }
+
+    // Nachgezählt: So viel ist wirklich da. Für "nichts mehr da" gibt es Entsorgen.
+    public void Correct(decimal amount, DateOnly? bestBefore)
+    {
+        Quantity.ThrowIfInvalid(amount);
+        Amount = amount;
+        BestBefore = bestBefore;
+    }
+
     // Ändert sich die DefaultUnit des Produkts, wandert die Menge mit: 1500 g → 1,5 kg.
     // Anders als die Packungsgröße am Barcode darf Bestand dabei nicht verschwinden. Geht die Umrechnung nicht,
     // fliegt eine Exception. Der ProductCatalog prüft das vorher und lehnt die Einheitenänderung dann ganz ab.

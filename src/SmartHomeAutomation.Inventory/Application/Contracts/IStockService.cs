@@ -10,11 +10,20 @@ public interface IStockService
     Task<StockEntryDto> AddAsync(AddToStockRequest request, CancellationToken ct = default);
 
     // Verbrauchen über alle Chargen des Produkts. false = Produkt unbekannt.
-    // Zu wenig Bestand: ConflictException, dann wird nichts abgezogen.
+    // Zu wenig freier Bestand: ConflictException, dann wird nichts abgezogen.
     Task<bool> ConsumeAsync(Guid productId, ConsumeStockRequest request, CancellationToken ct = default);
+
+    // Frei = Bestand minus Reservierungen, in der DefaultUnit. Enthält jede angefragte Id, unbekannte mit 0.
+    Task<IReadOnlyDictionary<Guid, decimal>> GetFreeAmountsAsync(IEnumerable<Guid> productIds, CancellationToken ct = default);
+
+    // Einen Teil einer bestimmten Charge wegwerfen. false = Charge unbekannt.
+    Task<bool> DiscardAsync(Guid id, DiscardStockRequest request, CancellationToken ct = default);
 
     // Eine Charge komplett ausbuchen (weggeworfen, verschenkt). false = Charge unbekannt.
     Task<bool> RemoveAsync(Guid id, CancellationToken ct = default);
+
+    // Menge und MHD einer Charge richtigstellen. null = Charge unbekannt.
+    Task<StockEntryDto?> CorrectAsync(Guid id, CorrectStockEntryRequest request, CancellationToken ct = default);
 
     // Eine Charge an einen anderen Lagerort umbuchen. null = Charge unbekannt.
     Task<StockEntryDto?> MoveAsync(Guid id, MoveStockEntryRequest request, CancellationToken ct = default);

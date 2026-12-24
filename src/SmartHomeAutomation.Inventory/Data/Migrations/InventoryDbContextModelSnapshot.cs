@@ -19,7 +19,7 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
             modelBuilder
                 .HasDefaultSchema("inventory")
                 .HasAnnotation("Npgsql:CollationDefinition:public.case_insensitive", "und-u-ks-level2,und-u-ks-level2,icu,False")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -294,6 +294,31 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.ToTable("StockEntries", "inventory");
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("OwnerId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("StockReservations", "inventory");
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StorageLocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -472,6 +497,15 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.StorageLocation", null)
                         .WithMany()
                         .HasForeignKey("StorageLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockReservation", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

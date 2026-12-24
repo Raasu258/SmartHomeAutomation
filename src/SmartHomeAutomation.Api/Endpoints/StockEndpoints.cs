@@ -16,7 +16,10 @@ internal static class StockEndpoints
         group.MapGet("/{id:guid}", GetById).WithName(GetStockEntryById);
         group.MapPost("/", Add);
         group.MapPost("/{id:guid}/move", Move);
+        group.MapPut("/{id:guid}", Correct);
+        group.MapPost("/{id:guid}/discard", Discard);
         group.MapDelete("/{id:guid}", Remove);
+        group.MapGet("/reserved", GetReserved);
 
         // Verbrauchen gehört zum Produkt, nicht zu einer Charge: Welche Chargen es trifft, entscheidet der Server.
         app.MapPost("/api/inventory/products/{id:guid}/consume", Consume).WithTags("Inventory: Bestand");
@@ -44,6 +47,21 @@ internal static class StockEndpoints
     private static async Task<Results<NoContent, NotFound>> Consume(
         Guid id, ConsumeStockRequest request, IStockService stock, CancellationToken ct) =>
         await stock.ConsumeAsync(id, request, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // Nachgezählt: Menge und MHD richtigstellen.
+    private static async Task<Results<Ok<StockEntryDto>, NotFound>> Correct(
+        Guid id, CorrectStockEntryRequest request, IStockService stock, CancellationToken ct) =>
+        await stock.CorrectAsync(id, request, ct) is { } entry ? TypedResults.Ok(entry) : TypedResults.NotFound();
+
+    // Einen Teil einer Charge wegwerfen.
+    private static async Task<Results<NoContent, NotFound>> Discard(
+        Guid id, DiscardStockRequest request, IStockService stock, CancellationToken ct) =>
+        await stock.DiscardAsync(id, request, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    // Was laufende Jobs gerade zurückgelegt haben, pro Produkt.
+    private static async Task<Ok<IReadOnlyList<ProductAmount>>> GetReserved(
+        IStockReservationService reservations, CancellationToken ct) =>
+        TypedResults.Ok(await reservations.GetTotalsAsync(ct));
 
     // Charge komplett ausbuchen (weggeworfen, verschenkt).
     private static async Task<Results<NoContent, NotFound>> Remove(

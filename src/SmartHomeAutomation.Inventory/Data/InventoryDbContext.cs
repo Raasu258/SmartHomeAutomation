@@ -20,6 +20,7 @@ internal sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> op
     public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
     public DbSet<StockEntry> StockEntries => Set<StockEntry>();
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
 
     // Nur die Definitionen. Die Werte hängen an Product und werden über Products geladen.
     public DbSet<CustomField> CustomFields => Set<CustomField>();
