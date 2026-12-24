@@ -79,6 +79,15 @@ public static class Labels
         _ => status.ToString()
     };
 
+    public static string ToLabel(this StockMovementKind kind) => kind switch
+    {
+        StockMovementKind.Added => "eingelagert",
+        StockMovementKind.Consumed => "verbraucht",
+        StockMovementKind.Discarded => "weggeworfen",
+        StockMovementKind.Corrected => "korrigiert",
+        _ => kind.ToString()
+    };
+
     // Kommt noch etwas, oder ist der Job erledigt?
     public static bool IsOpen(this JobStatus status) => status is JobStatus.Pending or JobStatus.Running;
 

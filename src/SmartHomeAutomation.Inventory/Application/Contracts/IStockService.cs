@@ -27,4 +27,7 @@ public interface IStockService
 
     // Eine Charge an einen anderen Lagerort umbuchen. null = Charge unbekannt.
     Task<StockEntryDto?> MoveAsync(Guid id, MoveStockEntryRequest request, CancellationToken ct = default);
+
+    // Verlauf, neueste zuerst. productId null = alle Produkte, take = höchstens so viele Zeilen.
+    Task<IReadOnlyList<StockMovementDto>> GetMovementsAsync(Guid? productId = null, int take = 100, CancellationToken ct = default);
 }

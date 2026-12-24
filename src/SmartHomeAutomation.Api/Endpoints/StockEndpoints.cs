@@ -20,6 +20,7 @@ internal static class StockEndpoints
         group.MapPost("/{id:guid}/discard", Discard);
         group.MapDelete("/{id:guid}", Remove);
         group.MapGet("/reserved", GetReserved);
+        group.MapGet("/movements", GetMovements);
 
         // Verbrauchen gehört zum Produkt, nicht zu einer Charge: Welche Chargen es trifft, entscheidet der Server.
         app.MapPost("/api/inventory/products/{id:guid}/consume", Consume).WithTags("Inventory: Bestand");
@@ -62,6 +63,11 @@ internal static class StockEndpoints
     private static async Task<Ok<IReadOnlyList<ProductAmount>>> GetReserved(
         IStockReservationService reservations, CancellationToken ct) =>
         TypedResults.Ok(await reservations.GetTotalsAsync(ct));
+
+    // Verlauf: was wann eingelagert, verbraucht, weggeworfen oder korrigiert wurde. Neueste zuerst.
+    private static async Task<Ok<IReadOnlyList<StockMovementDto>>> GetMovements(
+        IStockService stock, CancellationToken ct, Guid? productId = null, int take = 100) =>
+        TypedResults.Ok(await stock.GetMovementsAsync(productId, take, ct));
 
     // Charge komplett ausbuchen (weggeworfen, verschenkt).
     private static async Task<Results<NoContent, NotFound>> Remove(

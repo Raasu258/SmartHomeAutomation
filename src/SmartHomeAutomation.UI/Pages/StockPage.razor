@@ -157,6 +157,10 @@ else
                     <MudIconButton Icon="@(_expanded.Contains(context.Product.Id) ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
                                    Size="Size.Small" aria-label="Chargen anzeigen" OnClick="() => ToggleExpanded(context.Product.Id)" />
                 </MudTooltip>
+                <MudTooltip Text="Verlauf">
+                    <MudIconButton Icon="@Icons.Material.Filled.History" Size="Size.Small" aria-label="Verlauf"
+                                   OnClick="() => OpenHistoryDialogAsync(context.Product)" />
+                </MudTooltip>
                 <MudTooltip Text="Entnehmen">
                     <MudIconButton Icon="@Icons.Material.Filled.RemoveCircleOutline" Size="Size.Small" aria-label="Entnehmen"
                                    OnClick="() => OpenConsumeDialogAsync(context.Product)" />
@@ -367,6 +371,12 @@ else
 
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
+    }
+
+    private Task OpenHistoryDialogAsync(ProductDto product)
+    {
+        var parameters = new DialogParameters<StockHistoryDialog> { { d => d.ProductId, product.Id } };
+        return DialogService.ShowAsync<StockHistoryDialog>($"{product.Name}: Verlauf", parameters, Dialogs.Options);
     }
 
     private async Task OpenCorrectDialogAsync(ProductDto product, StockEntryDto entry)

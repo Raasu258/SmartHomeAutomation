@@ -12,6 +12,8 @@ namespace SmartHomeAutomation.Inventory.Application.Services;
 
 internal sealed class StockService(InventoryDbContext db, IProductCatalog catalog) : IStockService
 {
+    private const int MaxMovements = 500;
+
     public async Task<IReadOnlyList<StockEntryDto>> GetAllAsync(Guid? productId = null, Guid? locationId = null, CancellationToken ct = default)
     {
         IQueryable<StockEntry> entries = db.StockEntries.AsNoTracking();
@@ -56,6 +58,7 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
         var entry = new StockEntry(product.Id, request.StorageLocationId, amount, request.BestBefore);
 
         db.StockEntries.Add(entry);
+        db.StockMovements.Add(StockMovement.Added(product, amount));
         await db.SaveChangesAsync(ct);
         return entry.ToDto(product.DefaultUnit);
     }
@@ -74,6 +77,7 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
 
         // Wirft bei zu wenig Bestand, bevor irgendeine Charge geändert wurde. Dann wird auch nichts gespeichert.
         StockConsumption.Consume(entries, amount, await GetReservedAsync(productId, ct));
+        db.StockMovements.Add(StockMovement.Consumed(product, amount));
 
         await SaveDecreaseAsync(product, entries, transaction, ct);
         return true;
@@ -98,6 +102,9 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
         if (amount < entry.Amount)
             await EnsureFreeAsync(product.Id, entry.Amount - amount, ct);
 
+        // Wurde nur das MHD geändert, ist am Bestand nichts passiert.
+        if (amount != entry.Amount)
+            db.StockMovements.Add(StockMovement.Corrected(product, amount - entry.Amount));
         entry.Correct(amount, request.BestBefore);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -134,6 +141,7 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
         // Erst die Charge selbst (passt die Menge überhaupt?), dann die Reservierungen.
         entry.Discard(amount);
         await EnsureFreeAsync(product.Id, amount, ct);
+        db.StockMovements.Add(StockMovement.Discarded(product, amount));
 
         await SaveDecreaseAsync(product, [entry], transaction, ct);
         return true;
@@ -173,6 +181,24 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
 
         var unit = await db.Products.AsNoTracking().Where(p => p.Id == entry.ProductId).Select(p => p.DefaultUnit).FirstAsync(ct);
         return entry.ToDto(unit);
+    }
+
+    public async Task<IReadOnlyList<StockMovementDto>> GetMovementsAsync(Guid? productId = null, int take = 100, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(take, MaxMovements);
+
+        IQueryable<StockMovement> movements = db.StockMovements;
+        if (productId is { } id)
+            movements = movements.Where(m => m.ProductId == id);
+
+        return await movements
+            .Join(db.Products, m => m.ProductId, p => p.Id, (m, p) => new { m, p.Name })
+            .OrderByDescending(x => x.m.OccurredAt)
+            .Take(take)
+            .Select(x => new StockMovementDto(
+                x.m.Id, x.m.ProductId, x.Name, x.m.Kind, x.m.Amount, x.m.Unit, x.m.OccurredAt, x.m.OwnerId))
+            .ToListAsync(ct);
     }
 
     // War die letzte Charge eines vorgemerkten Produkts weg, gleich löschen statt auf den stündlichen Worker zu warten.

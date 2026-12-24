@@ -294,6 +294,41 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                     b.ToTable("StockEntries", "inventory");
                 });
 
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "OccurredAt");
+
+                    b.ToTable("StockMovements", "inventory");
+                });
+
             modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockReservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -498,6 +533,15 @@ namespace SmartHomeAutomation.Inventory.Data.Migrations
                         .WithMany()
                         .HasForeignKey("StorageLocationId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartHomeAutomation.Inventory.Domain.Entities.StockMovement", b =>
+                {
+                    b.HasOne("SmartHomeAutomation.Inventory.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

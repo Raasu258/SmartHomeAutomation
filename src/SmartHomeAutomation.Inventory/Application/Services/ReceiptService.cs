@@ -66,6 +66,7 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
             var product = FindOrCreateProduct(line, products);
             var amount = StockService.ToDefaultUnit(line.Amount, line.Unit, product.DefaultUnit);
             db.StockEntries.Add(new StockEntry(product.Id, line.StorageLocationId, amount, line.BestBefore));
+            db.StockMovements.Add(StockMovement.Added(product, amount));
 
             Learn(line, product, amount, request.StoreId, variants, aliases);
         }

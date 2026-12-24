@@ -61,10 +61,10 @@ internal sealed class StockReservationService(
             .ToListAsync(ct);
 
     public Task ConsumeAsync(Guid ownerId, CancellationToken ct = default) =>
-        SettleAsync(ownerId, (reserved, _) => reserved, ct);
+        SettleAsync(ownerId, StockMovement.Consumed, (reserved, _) => reserved, ct);
 
     public Task ReleaseAsync(Guid ownerId, IReadOnlyList<ProductAmount> lost, CancellationToken ct = default) =>
-        SettleAsync(ownerId, (reserved, products) =>
+        SettleAsync(ownerId, StockMovement.Discarded, (reserved, products) =>
         {
             foreach (var productId in lost.Select(l => l.ProductId).Where(id => !reserved.ContainsKey(id)))
                 throw new ArgumentException($"Produkt {productId} ist für diesen Vorgang nicht reserviert.");
@@ -76,8 +76,10 @@ internal sealed class StockReservationService(
         }, ct);
 
     // Reservierungen auflösen und abbuchen, was chooseTaken bestimmt. Beides in einer Transaktion.
+    // createMovement: ob das Abgebuchte im Verlauf als verbraucht oder als verloren steht.
     private async Task SettleAsync(
         Guid ownerId,
+        Func<Product, decimal, Guid?, StockMovement> createMovement,
         Func<Dictionary<Guid, decimal>, Dictionary<Guid, Product>, Dictionary<Guid, decimal>> chooseTaken,
         CancellationToken ct)
     {
@@ -92,7 +94,10 @@ internal sealed class StockReservationService(
 
         var entries = await db.StockEntries.Where(e => taken.Keys.Contains(e.ProductId)).ToListAsync(ct);
         foreach (var (productId, amount) in taken)
+        {
             StockConsumption.Consume(entries.Where(e => e.ProductId == productId).ToList(), amount);
+            db.StockMovements.Add(createMovement(products[productId], amount, ownerId));
+        }
 
         db.StockEntries.RemoveRange(entries.Where(e => e.IsEmpty));
         db.StockReservations.RemoveRange(reservations);

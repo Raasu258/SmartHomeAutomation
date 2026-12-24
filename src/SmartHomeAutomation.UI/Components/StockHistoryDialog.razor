@@ -1,0 +1,67 @@
+@inject StockApi StockApi
+
+@* Was mit einem Produkt passiert ist, neueste zuerst. *@
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <LoadError Message="@_error" OnRetry="LoadAsync" />
+        }
+        else if (_movements is null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (_movements.Count == 0)
+        {
+            <MudText Color="Color.Secondary">Noch nichts passiert.</MudText>
+        }
+        else
+        {
+            @foreach (var movement in _movements)
+            {
+                <div class="d-flex align-center gap-2 py-1">
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Style="min-width: 130px;">
+                        @movement.OccurredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                    </MudText>
+                    <MudText Typo="Typo.body2" Style="flex: 1;">
+                        @movement.Kind.ToLabel()
+                        @if (movement.JobId is { } jobId)
+                        {
+                            <MudLink Href="@($"jobs/{jobId}")" Typo="Typo.body2">(Job)</MudLink>
+                        }
+                    </MudText>
+                    <MudText Typo="Typo.body2" Color="@(movement.Amount > 0 ? Color.Success : Color.Default)">
+                        @movement.Amount.ToString("+0.###;-0.###") @movement.Unit.ToLabel()
+                    </MudText>
+                </div>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Close()">Schließen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid ProductId { get; set; }
+
+    private IReadOnlyList<StockMovementDto>? _movements;   // null = lädt noch
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            _movements = await StockApi.GetMovementsAsync(ProductId);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

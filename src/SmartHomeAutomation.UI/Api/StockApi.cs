@@ -29,6 +29,10 @@ public sealed class StockApi(IHttpClientFactory factory) : ApiClientBase(factory
     public Task<IReadOnlyList<ProductAmount>> GetReservedAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ProductAmount>>($"{Base}/reserved", ct);
 
+    // Verlauf eines Produkts, neueste zuerst.
+    public Task<IReadOnlyList<StockMovementDto>> GetMovementsAsync(Guid productId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<StockMovementDto>>($"{Base}/movements?productId={productId}", ct);
+
     // Eine Charge komplett ausbuchen.
     public Task RemoveAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"{Base}/{id}", ct);
 
