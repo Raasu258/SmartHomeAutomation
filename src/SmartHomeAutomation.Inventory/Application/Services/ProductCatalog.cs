@@ -44,13 +44,15 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
     }
 
     public async Task<IReadOnlyList<ProductDto>> GetAllAsync(
-        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, ProductOrigin? origin = null,  CancellationToken ct = default)
+        bool foodOnly = false, bool includeArchived = false, Guid? categoryId = null, ProductOrigin? origin = null, CancellationToken ct = default)
     {
         IQueryable<Product> query = foodOnly ? db.Products.OfType<FoodProduct>() : db.Products;
         if (!includeArchived)
             query = query.Where(p => !p.IsArchived);
         if (categoryId is { } id)
             query = query.Where(p => p.CategoryId == id);
+        if (origin is { } wanted)
+            query = query.Where(p => p.Origin == wanted);
 
         var products = await query.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
         return products.Select(p => p.ToDto()).ToList();

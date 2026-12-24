@@ -46,13 +46,18 @@ internal sealed class StorageLocationService(InventoryDbContext db) : IStorageLo
         return location.ToDto();
     }
 
-    // Sobald es Bestand (StockEntry) gibt: Löschen verweigern (ConflictException), wenn dort noch etwas liegt.
+    // Liegt dort noch Bestand, wird nicht gelöscht (409). Der FK (Restrict) würde das auch verhindern,
+    // aber nur mit einem unlesbaren Datenbankfehler (500).
     // Produkte mit diesem Ort als Standard verlieren ihn nur (FK mit ON DELETE SET NULL, siehe ProductConfiguration).
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var location = await db.StorageLocations.FirstOrDefaultAsync(l => l.Id == id, ct);
         if (location is null)
             return false;
+
+        var entries = await db.StockEntries.CountAsync(e => e.StorageLocationId == id, ct);
+        if (entries > 0)
+            throw new ConflictException($"In '{location.Name}' liegen noch {entries} Chargen. Erst umlagern oder verbrauchen.");
 
         db.StorageLocations.Remove(location);
         await db.SaveChangesAsync(ct);

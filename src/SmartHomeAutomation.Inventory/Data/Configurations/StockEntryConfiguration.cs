@@ -16,8 +16,7 @@ internal sealed class StockEntryConfiguration : IEntityTypeConfiguration<StockEn
         // Keine Navigation-Properties: Die Charge verweist auf Produkt und Lagerort, nicht umgekehrt.
         // Beide Restrict, damit Bestand nie still verschwindet. Produkte mit Bestand löscht der ProductCatalog nicht,
         // er merkt sie nur vor. Restrict ist die Absicherung dahinter.
-        // Lagerort: Eine verständliche Meldung (409) statt des Datenbankfehlers liefert der StorageLocationService,
-        // sobald er vorher prüft (Übung im inventory_stock_guide.md).
+        // Lagerorte mit Bestand lehnt der StorageLocationService vorher mit einer verständlichen Meldung ab (409).
         builder.HasOne<Product>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StorageLocation>().WithMany().HasForeignKey(e => e.StorageLocationId).OnDelete(DeleteBehavior.Restrict);
     }
