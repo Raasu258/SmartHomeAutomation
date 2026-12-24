@@ -1,14 +1,14 @@
 @* Zutaten mit "genug da?". Für die Rezept- und die Job-Seite. *@
 <MudPaper Outlined="true" Class="pa-4">
-    <MudText Typo="Typo.h6" Class="mb-1">Vorrat</MudText>
+    <MudText Typo="Typo.h6" Class="mb-1">@T("Vorrat")</MudText>
     @if (Items.Count == 0)
     {
-        <MudText Typo="Typo.body2" Color="Color.Secondary">Keine Zutaten mit fester Menge.</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@T("Keine Zutaten mit fester Menge.")</MudText>
     }
     else
     {
         <MudText Typo="Typo.body2" Class="mb-2" Color="@(Missing == 0 ? Color.Success : Color.Warning)">
-            @(Missing == 0 ? "Alles da." : $"{Missing} von {Items.Count} Zutaten fehlen oder reichen nicht.")
+            @(Missing == 0 ? T("Alles da.") : T($"{Missing} von {Items.Count} Zutaten fehlen oder reichen nicht."))
         </MudText>
         @foreach (var item in Items)
         {
@@ -16,7 +16,7 @@
                 <MudIcon Size="Size.Small" Color="@(item.IsEnough ? Color.Success : Color.Warning)"
                          Icon="@(item.IsEnough ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.ErrorOutline)" />
                 <MudText Typo="Typo.body2" Style="flex: 1;">@item.ProductName</MudText>
-                <MudText Typo="Typo.body2">@item.Required.ToString("0.###") @item.Unit.ToLabel() (frei: @item.Available.ToString("0.###"))</MudText>
+                <MudText Typo="Typo.body2">@item.Required.ToString("0.###") @item.Unit.ToLabel() (@T($"frei: {item.Available:0.###}"))</MudText>
             </div>
         }
     }

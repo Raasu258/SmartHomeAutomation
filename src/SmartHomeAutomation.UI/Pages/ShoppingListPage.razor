@@ -4,15 +4,15 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Einkaufsliste</PageTitle>
+<PageTitle>@T("Einkaufsliste")</PageTitle>
 
-<PageHeader Title="Einkaufsliste" BackHref="" />
+<PageHeader Title="@T("Einkaufsliste")" BackHref="" />
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-    <MudTextField @bind-Value="_newText" Placeholder="Noch etwas? z. B. 4 Batterien AA" MaxLength="200" Immediate="true"
+    <MudTextField @bind-Value="_newText" Placeholder="@T("Noch etwas? z. B. 4 Batterien AA")" MaxLength="200" Immediate="true"
                   Variant="Variant.Outlined" Margin="Margin.Dense" OnKeyDown="AddOnEnterAsync" />
     <MudIconButton Icon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" OnClick="AddAsync"
-                   Disabled="@string.IsNullOrWhiteSpace(_newText)" aria-label="Hinzufügen" />
+                   Disabled="@string.IsNullOrWhiteSpace(_newText)" aria-label="@T("Hinzufügen")" />
 </MudStack>
 
 @if (_error is not null)
@@ -25,7 +25,7 @@ else if (_items is null)
 }
 else if (_items.Count == 0)
 {
-    <MudText Color="Color.Secondary">Nichts zu kaufen.</MudText>
+    <MudText Color="Color.Secondary">@T("Nichts zu kaufen.")</MudText>
 }
 else
 {
@@ -34,7 +34,7 @@ else
         {
             <div class="d-flex align-center gap-2" @key="item.Id">
                 <MudCheckBox T="bool" Value="item.IsDone" ValueChanged="done => SetDoneAsync(item, done)" Color="Color.Primary"
-                             aria-label="@($"{item.Text} abhaken")" />
+                             aria-label="@T($"{item.Text} abhaken")" />
                 <MudText Style="@($"flex: 1;{(item.IsDone ? " text-decoration: line-through; opacity: .6;" : "")}")">@item.Text</MudText>
                 @if (item.Amount is { } amount)
                 {
@@ -42,20 +42,20 @@ else
                 }
                 @if (item.ProductId is null)
                 {
-                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => DeleteAsync(item)" aria-label="Löschen" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => DeleteAsync(item)" aria-label="@T("Löschen")" />
                 }
                 else if (Features.StorageEnabled)
                 {
-                    <MudTooltip Text="Einlagern">
-                        <MudIconButton Icon="@Icons.Material.Filled.Kitchen" Size="Size.Small" OnClick="() => StockAsync(item)" aria-label="Einlagern" />
+                    <MudTooltip Text="@T("Einlagern")">
+                        <MudIconButton Icon="@Icons.Material.Filled.Kitchen" Size="Size.Small" OnClick="() => StockAsync(item)" aria-label="@T("Einlagern")" />
                     </MudTooltip>
                 }
             </div>
         }
     </MudPaper>
     <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
-        Zeilen mit Menge berechnet die App aus Mindestbestand und geplanten Jobs der nächsten zwei Wochen. Sie verschwinden,
-        sobald genug eingelagert ist, z. B. über den Kassenzettel unter <MudLink Href="stock" Typo="Typo.caption">Bestand</MudLink>.
+        @T("Zeilen mit Menge berechnet die App aus Mindestbestand und geplanten Jobs der nächsten zwei Wochen. Sie verschwinden, sobald genug eingelagert ist, z. B. über den Kassenzettel:")
+        <MudLink Href="stock" Typo="Typo.caption">@T("Bestand")</MudLink>
     </MudText>
 }
 
@@ -100,7 +100,7 @@ else
             { d => d.ProductId, item.ProductId },
             { d => d.PrefilledAmount, item.Amount },
         };
-        var dialog = await DialogService.ShowAsync<AddToStockDialog>("Einlagern", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<AddToStockDialog>(T("Einlagern"), parameters, Dialogs.Options);
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
     }

@@ -111,7 +111,7 @@ public abstract class ApiClientBase(IHttpClientFactory factory)
         }
         catch (HttpRequestException ex)
         {
-            throw new ApiException($"Server nicht erreichbar ({ex.Message}).", statusCode: 0);
+            throw new ApiException(T($"Server nicht erreichbar ({ex.Message})."), statusCode: 0);
         }
 
         if (response.IsSuccessStatusCode || (allowNotFound && response.StatusCode == HttpStatusCode.NotFound))
@@ -120,14 +120,14 @@ public abstract class ApiClientBase(IHttpClientFactory factory)
         using (response)
         {
             var problem = await TryReadProblemAsync(response);
-            var message = problem?.Detail ?? problem?.Title ?? $"Fehler {(int)response.StatusCode} ({response.ReasonPhrase}).";
+            var message = problem?.Detail ?? problem?.Title ?? T($"Fehler {(int)response.StatusCode} ({response.ReasonPhrase}).");
             throw new ApiException(message, (int)response.StatusCode);
         }
     }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) =>
-        await response.Content.ReadFromJsonAsync<T>(Json, ct)
-        ?? throw new ApiException("Leere Antwort vom Server.", (int)response.StatusCode);
+    private static async Task<TBody> ReadAsync<TBody>(HttpResponseMessage response, CancellationToken ct) =>
+        await response.Content.ReadFromJsonAsync<TBody>(Json, ct)
+        ?? throw new ApiException(T("Leere Antwort vom Server."), (int)response.StatusCode);
 
     private static async Task<ProblemBody?> TryReadProblemAsync(HttpResponseMessage response)
     {

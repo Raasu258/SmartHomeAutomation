@@ -3,13 +3,13 @@
 
 <MudDialog>
     <DialogContent>
-        <MudTextField @bind-Value="_name" Label="Name" Placeholder="z. B. Putzmittel" MaxLength="50"
+        <MudTextField @bind-Value="_name" Label="@T("Name")" Placeholder="@T("z. B. Putzmittel")" MaxLength="50"
                       AutoFocus="true" Immediate="true" />
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Abbrechen")</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">Speichern</MudButton>
+                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">@T("Speichern")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -33,7 +33,7 @@
                 ? await CategoriesApi.CreateAsync(new CreateProductCategoryRequest(_name!))
                 : await CategoriesApi.UpdateAsync(Category.Id, new UpdateProductCategoryRequest(_name!));
 
-            Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);
+            Snackbar.Add(T($"'{saved.Name}' gespeichert."), Severity.Success);
             MudDialog.Close(DialogResult.Ok(saved));
         }
         catch (ApiException ex)

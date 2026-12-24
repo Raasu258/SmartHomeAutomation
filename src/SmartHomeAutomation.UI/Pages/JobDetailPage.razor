@@ -5,23 +5,23 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
-<PageTitle>@(_job?.Name ?? "Job")</PageTitle>
+<PageTitle>@(_job?.Name ?? T("Job"))</PageTitle>
 
 @if (_error is not null)
 {
-    <PageHeader Title="Job" BackHref="jobs" />
+    <PageHeader Title="@T("Job")" BackHref="jobs" />
     <LoadError Message="@_error" OnRetry="LoadAsync" />
 }
 else if (_job is null)
 {
-    <PageHeader Title="Job" BackHref="jobs" />
+    <PageHeader Title="@T("Job")" BackHref="jobs" />
     @if (_loading)
     {
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
     }
     else
     {
-        <MudText>Diesen Job gibt es nicht (mehr).</MudText>
+        <MudText>@T("Diesen Job gibt es nicht (mehr).")</MudText>
     }
 }
 else
@@ -30,11 +30,11 @@ else
         <Actions>
             @if (_job.Status == JobStatus.Pending)
             {
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"jobs/{Id}/edit")" aria-label="Bearbeiten" />
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"jobs/{Id}/edit")" aria-label="@T("Bearbeiten")" />
             }
             @if (_job.Status != JobStatus.Running)
             {
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="Löschen" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="@T("Löschen")" />
             }
         </Actions>
     </PageHeader>
@@ -42,7 +42,7 @@ else
     <div class="mb-3">
         <JobStatusChip Status="_job.Status" />
         <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Event">@_job.DueDate.ToLocalLabel()</MudChip>
-        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer">ca. @_job.EstimatedDuration.ToLabel()</MudChip>
+        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Timer">@T($"ca. {_job.EstimatedDuration.ToLabel()}")</MudChip>
     </div>
 
     @if (_job.Description is not null)
@@ -56,7 +56,7 @@ else
             {
                 <MudListItem T="JobItemDto" Href="@($"recipes/{item.RecipeId}")" Icon="@Icons.Material.Filled.MenuBook"
                              Text="@item.RecipeName"
-                             SecondaryText="@($"{item.Servings} Portionen · {item.CookingTime.ToLabel()}")" />
+                             SecondaryText="@(T($"{item.Servings} Portionen") + $" · {item.CookingTime.ToLabel()}")" />
             }
         </MudList>
     </MudPaper>
@@ -75,17 +75,17 @@ else
         @if (_job.Status == JobStatus.Pending)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="_busy"
-                       OnClick="@(() => ChangeStatusAsync(JobsApi.StartAsync, "Gestartet. Die Zutaten sind reserviert."))">Starten</MudButton>
+                       OnClick="@(() => ChangeStatusAsync(JobsApi.StartAsync, T("Gestartet. Die Zutaten sind reserviert.")))">@T("Starten")</MudButton>
             @* 3D-Ansicht, eigene Seite ohne Blazor. Dort kochen die Stationen, und was keine kann, macht man selbst. *@
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ViewInAr" Href="@($"twin/index.html?job={Id}")" Target="_top">In der Küche</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ViewInAr" Href="@($"twin/index.html?job={Id}")" Target="_top">@T("In der Küche")</MudButton>
             <MudButton Variant="Variant.Outlined" Disabled="_busy"
-                       OnClick="@(() => ChangeStatusAsync(JobsApi.CancelAsync, "Job abgesagt."))">Absagen</MudButton>
+                       OnClick="@(() => ChangeStatusAsync(JobsApi.CancelAsync, T("Job abgesagt.")))">@T("Absagen")</MudButton>
         }
         else if (_job.Status == JobStatus.Running)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.Check" Disabled="_busy"
-                       OnClick="@(() => ChangeStatusAsync(JobsApi.CompleteAsync, "Fertig. Die Zutaten sind abgebucht."))">Fertig</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy" OnClick="OpenFailDialogAsync">Abbrechen</MudButton>
+                       OnClick="@(() => ChangeStatusAsync(JobsApi.CompleteAsync, T("Fertig. Die Zutaten sind abgebucht.")))">@T("Fertig")</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy" OnClick="OpenFailDialogAsync">@T("Job abbrechen")</MudButton>
         }
     </MudStack>
 }
@@ -148,26 +148,26 @@ else
     private async Task OpenFailDialogAsync()
     {
         var parameters = new DialogParameters<FailJobDialog> { { d => d.JobId, Id } };
-        var dialog = await DialogService.ShowAsync<FailJobDialog>("Job abbrechen", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<FailJobDialog>(T("Job abbrechen"), parameters, Dialogs.Options);
         if (await dialog.Result is { Canceled: false, Data: JobDto job })
         {
             _job = job;
             _plan = null;
-            Snackbar.Add("Job abgebrochen.", Severity.Success);
+            Snackbar.Add(T("Job abgebrochen."), Severity.Success);
         }
     }
 
     private async Task DeleteAsync()
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Job löschen?", $"'{_job!.Name}' wird gelöscht. Die Rezepte bleiben erhalten.", yesText: "Löschen", cancelText: "Abbrechen");
+            T("Job löschen?"), T($"'{_job!.Name}' wird gelöscht. Die Rezepte bleiben erhalten."), yesText: T("Löschen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 
         try
         {
             await JobsApi.DeleteAsync(Id);
-            Snackbar.Add("Job gelöscht.", Severity.Success);
+            Snackbar.Add(T("Job gelöscht."), Severity.Success);
             Navigation.NavigateTo("jobs");
         }
         catch (ApiException ex)

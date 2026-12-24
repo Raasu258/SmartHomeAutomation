@@ -4,10 +4,10 @@
 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-2">
     <MudText>@Message</MudText>
     <MudStack Row="true" Spacing="2" Class="mt-2">
-        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="OnRetry">Erneut versuchen</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="OnRetry">@T("Erneut versuchen")</MudButton>
         @if (ServerSettings.IsEditable)
         {
-            <MudButton Size="Size.Small" Href="settings">Server-Adresse prüfen</MudButton>
+            <MudButton Size="Size.Small" Href="settings">@T("Server-Adresse prüfen")</MudButton>
         }
     </MudStack>
 </MudAlert>

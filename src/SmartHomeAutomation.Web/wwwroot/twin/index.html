@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Küche – SmartHome</title>
+    <title data-t>Küche – SmartHome</title>
     <link rel="icon" type="image/png" href="../favicon.png" />
     <link rel="stylesheet" href="twin.css" />
     <!-- Sagt dem Browser, welche Datei mit "three" gemeint ist. Ersetzt den Bundler. -->
@@ -12,17 +12,17 @@
 </head>
 <body>
     <header>
-        <a href="../" class="back" aria-label="Zurück zur App">←</a>
-        <h1>Küche</h1>
+        <a href="../" class="back" aria-label="Zurück zur App" data-t-label>←</a>
+        <h1 data-t>Küche</h1>
         <span id="connection" class="chip"></span>
-        <button id="stop" class="danger">Not-Aus</button>
+        <button id="stop" class="danger" data-t>Not-Aus</button>
     </header>
     <main>
-        <div id="view" aria-label="3D-Modell der Küche"></div>
+        <div id="view" aria-label="3D-Modell der Küche" data-t-label></div>
         <aside>
             <nav role="tablist">
-                <button id="tab-cook" role="tab">Kochen</button>
-                <button id="tab-build" role="tab">Bauen</button>
+                <button id="tab-cook" role="tab" data-t>Kochen</button>
+                <button id="tab-build" role="tab" data-t>Bauen</button>
             </nav>
             <section id="cook" role="tabpanel"></section>
             <section id="build" role="tabpanel" hidden></section>

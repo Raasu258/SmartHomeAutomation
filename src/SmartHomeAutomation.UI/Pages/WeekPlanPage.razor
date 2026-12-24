@@ -1,14 +1,14 @@
 @page "/plan"
 @inject JobsApi JobsApi
 
-<PageTitle>Wochenplan</PageTitle>
+<PageTitle>@T("Wochenplan")</PageTitle>
 
 @* Sieben Tage ab heute. Geplant wird mit normalen Jobs, eine eigene Datenstruktur für den Plan gibt es nicht. *@
-<PageHeader Title="Wochenplan" BackHref="jobs">
+<PageHeader Title="@T("Wochenplan")" BackHref="jobs">
     <Actions>
-        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="() => _from = _from.AddDays(-Days)" aria-label="Woche zurück" />
-        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="() => _from = _from.AddDays(Days)" aria-label="Woche vor" />
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShoppingCart" Href="shopping">Einkaufsliste</MudButton>
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="() => _from = _from.AddDays(-Days)" aria-label="@T("Woche zurück")" />
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="() => _from = _from.AddDays(Days)" aria-label="@T("Woche vor")" />
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShoppingCart" Href="shopping">@T("Einkaufsliste")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -29,7 +29,7 @@ else
             <MudPaper Outlined="true" Class="pa-3 d-flex align-center gap-3" @key="day">
                 <div style="min-width: 90px;">
                     <MudText Typo="Typo.body1" Color="@(day == DateTime.Today ? Color.Primary : Color.Default)"><b>@day.ToString("dddd")</b></MudText>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@day.ToString("dd.MM.")</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@T($"{day:dd.MM.}")</MudText>
                 </div>
                 <div style="flex: 1;">
                     @foreach (var job in _jobs[day])
@@ -42,7 +42,7 @@ else
                     }
                 </div>
                 <MudIconButton Icon="@Icons.Material.Filled.Add" Href="@($"jobs/new?date={day:yyyy-MM-dd}")"
-                               aria-label="@($"Job für {day:dddd} planen")" />
+                               aria-label="@T($"Job für {day:dddd} planen")" />
             </MudPaper>
         }
     </MudStack>

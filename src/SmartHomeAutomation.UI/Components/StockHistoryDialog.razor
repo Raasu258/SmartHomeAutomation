@@ -13,7 +13,7 @@
         }
         else if (_movements.Count == 0)
         {
-            <MudText Color="Color.Secondary">Noch nichts passiert.</MudText>
+            <MudText Color="Color.Secondary">@T("Noch nichts passiert.")</MudText>
         }
         else
         {
@@ -21,13 +21,13 @@
             {
                 <div class="d-flex align-center gap-2 py-1">
                     <MudText Typo="Typo.body2" Color="Color.Secondary" Style="min-width: 130px;">
-                        @movement.OccurredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                        @movement.OccurredAt.ToLocalTime().ToString($"{Labels.DateFormat} HH:mm")
                     </MudText>
                     <MudText Typo="Typo.body2" Style="flex: 1;">
                         @movement.Kind.ToLabel()
                         @if (movement.JobId is { } jobId)
                         {
-                            <MudLink Href="@($"jobs/{jobId}")" Typo="Typo.body2">(Job)</MudLink>
+                            <MudLink Href="@($"jobs/{jobId}")" Typo="Typo.body2">@T("(Job)")</MudLink>
                         }
                     </MudText>
                     <MudText Typo="Typo.body2" Color="@(movement.Amount > 0 ? Color.Success : Color.Default)">
@@ -38,7 +38,7 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Close()">Schließen</MudButton>
+        <MudButton OnClick="() => MudDialog.Close()">@T("Schließen")</MudButton>
     </DialogActions>
 </MudDialog>
 

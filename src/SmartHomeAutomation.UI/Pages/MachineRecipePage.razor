@@ -4,16 +4,16 @@
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
 
-<PageTitle>Maschinenrezept</PageTitle>
+<PageTitle>@T("Maschinenrezept")</PageTitle>
 
-<PageHeader Title="@(_recipe is null ? "Maschinenrezept" : $"Maschinenrezept: {_recipe.Name}")" BackHref="@($"recipes/{Id}")">
+<PageHeader Title="@(_recipe is null ? T("Maschinenrezept") : T($"Maschinenrezept: {_recipe.Name}"))" BackHref="@($"recipes/{Id}")">
     <Actions>
         @if (_recipe?.MachineRecipe is not null)
         {
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="Löschen" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="@T("Löschen")" />
         }
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="@(_busy || _recipe is null)">Speichern</MudButton>
+                   OnClick="SaveAsync" Disabled="@(_busy || _recipe is null)">@T("Speichern")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -28,19 +28,19 @@ else if (_recipe is null)
 else
 {
     <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        Ein Schritt ist genau eine Handlung. Mengen gelten für @_recipe.Servings Portionen und werden beim Kochen umgerechnet.
-        Wohin der Topf muss, entscheidet die Küche selbst.
+        @T("Ein Schritt ist genau eine Handlung. Wohin der Topf muss, entscheidet die Küche selbst.")
+        @T($"Mengen gelten für {_recipe.Servings} Portionen und werden beim Kochen umgerechnet.")
     </MudText>
     @if (_isDraft)
     {
         <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-            Vorschlag aus dem Text des Rezepts, noch nicht gespeichert. Bitte Temperaturen, Zeiten und Mengen prüfen.
+            @T("Vorschlag aus dem Text des Rezepts, noch nicht gespeichert. Bitte Temperaturen, Zeiten und Mengen prüfen.")
         </MudAlert>
     }
     else if (_recipe.MachineRecipe?.IsOutdated == true)
     {
         <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-            Das Rezept wurde geändert, seit dieses Maschinenrezept gespeichert wurde. Speichern heißt: geprüft, passt wieder.
+            @T("Das Rezept wurde geändert, seit dieses Maschinenrezept gespeichert wurde. Speichern heißt: geprüft, passt wieder.")
         </MudAlert>
     }
 
@@ -55,8 +55,8 @@ else
     }
 
     <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-        <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="AddStep">Schritt</MudButton>
-        <MudButton StartIcon="@Icons.Material.Filled.AutoFixHigh" OnClick="ReplaceWithDraftAsync" Disabled="_busy">Neu vorschlagen</MudButton>
+        <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="AddStep">@T("Schritt")</MudButton>
+        <MudButton StartIcon="@Icons.Material.Filled.AutoFixHigh" OnClick="ReplaceWithDraftAsync" Disabled="_busy">@T("Neu vorschlagen")</MudButton>
     </MudStack>
 }
 
@@ -79,7 +79,7 @@ else
             var recipe = await RecipesApi.GetByIdAsync(Id);
             if (recipe is null)
             {
-                _error = "Dieses Rezept gibt es nicht (mehr).";
+                _error = T("Dieses Rezept gibt es nicht (mehr).");
                 return;
             }
             if (recipe.MachineRecipe is { } machine)
@@ -114,7 +114,7 @@ else
     private async Task ReplaceWithDraftAsync()
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Neu vorschlagen?", "Ersetzt die Schritte auf dieser Seite. Gespeichert wird erst mit „Speichern“.", yesText: "Ersetzen", cancelText: "Abbrechen");
+            T("Neu vorschlagen?"), T("Ersetzt die Schritte auf dieser Seite. Gespeichert wird erst mit „Speichern“."), yesText: T("Ersetzen"), cancelText: T("Abbrechen"));
         if (confirmed == true)
             await RunAsync(LoadDraftAsync);
     }
@@ -122,14 +122,14 @@ else
     private Task SaveAsync() => RunAsync(async () =>
     {
         await RecipesApi.SaveMachineRecipeAsync(Id, new SaveMachineRecipeRequest(_recipe!.Revision, _steps.Select(s => s.ToInput()).ToList()));
-        Snackbar.Add("Maschinenrezept gespeichert.", Severity.Success);
+        Snackbar.Add(T("Maschinenrezept gespeichert."), Severity.Success);
         Navigation.NavigateTo($"recipes/{Id}");
     });
 
     private async Task DeleteAsync()
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Maschinenrezept löschen?", "Das Rezept selbst bleibt. Jobs damit sind dann wieder Handarbeit.", yesText: "Löschen", cancelText: "Abbrechen");
+            T("Maschinenrezept löschen?"), T("Das Rezept selbst bleibt. Jobs damit sind dann wieder Handarbeit."), yesText: T("Löschen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 

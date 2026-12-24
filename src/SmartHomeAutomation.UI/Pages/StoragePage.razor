@@ -7,16 +7,15 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Lagerorte & Läden</PageTitle>
+<PageTitle>@T("Lagerorte & Läden")</PageTitle>
 
-<PageHeader Title="Lagerorte & Läden" BackHref="stock" />
+<PageHeader Title="@T("Lagerorte & Läden")" BackHref="stock" />
 
 @if (!Features.StorageEnabled)
 {
     @* Erreichbar über direkten Link, obwohl der Menüpunkt fehlt. Die Daten sind nicht weg, nur ausgeblendet. *@
     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
-        Das Lager ist in den <MudLink Href="settings">Einstellungen</MudLink> ausgeschaltet.
-        Lagerorte werden dann bei Produkten nicht angezeigt.
+        @T("Das Lager ist ausgeschaltet. Lagerorte werden dann bei Produkten nicht angezeigt:") <MudLink Href="settings">@T("Einstellungen")</MudLink>
     </MudAlert>
 }
 
@@ -27,67 +26,67 @@
 else
 {
     <MudTabs Elevation="0" Outlined="true" Rounded="true" TabPanelsClass="pa-3">
-        <MudTabPanel Text="Lagerorte" Icon="@Icons.Material.Filled.Warehouse">
+        <MudTabPanel Text="@T("Lagerorte")" Icon="@Icons.Material.Filled.Warehouse">
             <div class="d-flex justify-end mb-2">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="() => OpenLocationDialogAsync(null)">Neuer Lagerort</MudButton>
+                           OnClick="() => OpenLocationDialogAsync(null)">@T("Neuer Lagerort")</MudButton>
             </div>
 
             <MudTable T="StorageLocationDto" Items="_locations" Loading="_loading" Hover="true" Dense="true"
                       Breakpoint="Breakpoint.Sm" Elevation="0">
                 <HeaderContent>
-                    <MudTh>Name</MudTh>
-                    <MudTh>Art</MudTh>
-                    <MudTh>Produkte</MudTh>
+                    <MudTh>@T("Name")</MudTh>
+                    <MudTh>@T("Art")</MudTh>
+                    <MudTh>@T("Produkte")</MudTh>
                     <MudTh></MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Name">@context.Name</MudTd>
-                    <MudTd DataLabel="Art">
+                    <MudTd DataLabel="@T("Name")">@context.Name</MudTd>
+                    <MudTd DataLabel="@T("Art")">
                         <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
                             <MudIcon Icon="@context.Kind.ToIcon()" Size="Size.Small" />
                             <span>@context.Kind.ToLabel()</span>
                         </MudStack>
                     </MudTd>
-                    <MudTd DataLabel="Produkte">@ProductCount(context.Id)</MudTd>
+                    <MudTd DataLabel="@T("Produkte")">@ProductCount(context.Id)</MudTd>
                     <MudTd Style="text-align: right; white-space: nowrap;">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@T("Bearbeiten")"
                                        OnClick="() => OpenLocationDialogAsync(context)" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="Löschen"
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="@T("Löschen")"
                                        OnClick="() => DeleteLocationAsync(context)" />
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
-                    <MudText Color="Color.Secondary">Noch keine Lagerorte. Zum Beispiel: Kühlschrank, Vorratsschrank, Keller.</MudText>
+                    <MudText Color="Color.Secondary">@T("Noch keine Lagerorte. Zum Beispiel: Kühlschrank, Vorratsschrank, Keller.")</MudText>
                 </NoRecordsContent>
             </MudTable>
         </MudTabPanel>
 
         @* Läden gehören zu den Barcodes (laden-interne Codes), nicht zum Lager. Sie stehen hier, weil beides
            Stammdaten des Inventars sind und eine eigene Seite für eine Liste mit Namen zu viel wäre. *@
-        <MudTabPanel Text="Läden" Icon="@Icons.Material.Filled.Storefront">
+        <MudTabPanel Text="@T("Läden")" Icon="@Icons.Material.Filled.Storefront">
             <div class="d-flex justify-end mb-2">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="() => OpenStoreDialogAsync(null)">Neuer Laden</MudButton>
+                           OnClick="() => OpenStoreDialogAsync(null)">@T("Neuer Laden")</MudButton>
             </div>
 
             <MudTable T="StoreDto" Items="_stores" Loading="_loading" Hover="true" Dense="true"
                       Breakpoint="Breakpoint.Sm" Elevation="0">
                 <HeaderContent>
-                    <MudTh>Name</MudTh>
+                    <MudTh>@T("Name")</MudTh>
                     <MudTh></MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Name">@context.Name</MudTd>
+                    <MudTd DataLabel="@T("Name")">@context.Name</MudTd>
                     <MudTd Style="text-align: right; white-space: nowrap;">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@T("Bearbeiten")"
                                        OnClick="() => OpenStoreDialogAsync(context)" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="Löschen"
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="@T("Löschen")"
                                        OnClick="() => DeleteStoreAsync(context)" />
                     </MudTd>
                 </RowTemplate>
                 <NoRecordsContent>
-                    <MudText Color="Color.Secondary">Noch keine Läden. Nötig erst für laden-interne Codes (z. B. Waage an der Frischetheke).</MudText>
+                    <MudText Color="Color.Secondary">@T("Noch keine Läden. Nötig erst für laden-interne Codes (z. B. Waage an der Frischetheke).")</MudText>
                 </NoRecordsContent>
             </MudTable>
         </MudTabPanel>
@@ -145,7 +144,7 @@ else
     {
         var parameters = new DialogParameters<StorageLocationDialog> { { d => d.Location, location } };
         var dialog = await DialogService.ShowAsync<StorageLocationDialog>(
-            location is null ? "Neuer Lagerort" : "Lagerort bearbeiten", parameters, Dialogs.Options);
+            location is null ? T("Neuer Lagerort") : T("Lagerort bearbeiten"), parameters, Dialogs.Options);
 
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
@@ -155,7 +154,7 @@ else
     {
         var parameters = new DialogParameters<StoreDialog> { { d => d.Store, store } };
         var dialog = await DialogService.ShowAsync<StoreDialog>(
-            store is null ? "Neuer Laden" : "Laden bearbeiten", parameters, Dialogs.Options);
+            store is null ? T("Neuer Laden") : T("Laden bearbeiten"), parameters, Dialogs.Options);
 
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
@@ -166,26 +165,26 @@ else
         // Die Datenbank setzt den Standard-Lagerort der Produkte auf "keiner" (ON DELETE SET NULL). Vorher sagen.
         var count = ProductCount(location.Id);
         var message = count == 0
-            ? $"'{location.Name}' wird gelöscht."
-            : $"'{location.Name}' wird gelöscht. {count} Produkt(e) haben danach keinen Standard-Lagerort mehr.";
+            ? T($"'{location.Name}' wird gelöscht.")
+            : T($"'{location.Name}' wird gelöscht. {count} Produkt(e) haben danach keinen Standard-Lagerort mehr.");
 
-        await DeleteAsync("Lagerort löschen?", message, location.Name, () => LocationsApi.DeleteAsync(location.Id));
+        await DeleteAsync(T("Lagerort löschen?"), message, location.Name, () => LocationsApi.DeleteAsync(location.Id));
     }
 
     // Hängen am Laden noch Codes, lehnt die API ab (409). Die Meldung kommt dann als Snackbar.
     private Task DeleteStoreAsync(StoreDto store) =>
-        DeleteAsync("Laden löschen?", $"'{store.Name}' wird gelöscht.", store.Name, () => StoresApi.DeleteAsync(store.Id));
+        DeleteAsync(T("Laden löschen?"), T($"'{store.Name}' wird gelöscht."), store.Name, () => StoresApi.DeleteAsync(store.Id));
 
     private async Task DeleteAsync(string title, string message, string name, Func<Task> delete)
     {
-        var confirmed = await DialogService.ShowMessageBoxAsync(title, message, yesText: "Löschen", cancelText: "Abbrechen");
+        var confirmed = await DialogService.ShowMessageBoxAsync(title, message, yesText: T("Löschen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 
         try
         {
             await delete();
-            Snackbar.Add($"'{name}' gelöscht.", Severity.Success);
+            Snackbar.Add(T($"'{name}' gelöscht."), Severity.Success);
             await LoadAsync();
         }
         catch (ApiException ex)

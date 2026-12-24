@@ -1,20 +1,20 @@
 @page "/jobs"
 @inject JobsApi JobsApi
 
-<PageTitle>Jobs</PageTitle>
+<PageTitle>@T("Jobs")</PageTitle>
 
-<PageHeader Title="Jobs">
+<PageHeader Title="@T("Jobs")">
     <Actions>
         @* Eigene Seite ohne Blazor (Web/wwwroot/twin). Target: Sonst sucht Blazor den Pfad unter seinen eigenen Seiten. *@
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ViewInAr" Href="twin/index.html" Target="_top">Küche</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CalendarMonth" Href="plan">Wochenplan</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShoppingCart" Href="shopping">Einkaufsliste</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ViewInAr" Href="twin/index.html" Target="_top">@T("Küche")</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CalendarMonth" Href="plan">@T("Wochenplan")</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShoppingCart" Href="shopping">@T("Einkaufsliste")</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                   Href="jobs/new">Neu</MudButton>
+                   Href="jobs/new">@T("Neu")</MudButton>
     </Actions>
 </PageHeader>
 
-<MudSwitch T="bool" @bind-Value="_showClosed" Label="Erledigte anzeigen" Class="mb-2" />
+<MudSwitch T="bool" @bind-Value="_showClosed" Label="@T("Erledigte anzeigen")" Class="mb-2" />
 
 @if (_error is not null)
 {
@@ -26,7 +26,7 @@ else if (_loading)
 }
 else if (!Visible.Any())
 {
-    <MudText Color="Color.Secondary">Keine Jobs.</MudText>
+    <MudText Color="Color.Secondary">@T("Keine Jobs.")</MudText>
 }
 else
 {
@@ -36,7 +36,7 @@ else
             {
                 <MudListItem T="JobSummaryDto" Href="@($"jobs/{job.Id}")" Icon="@Icons.Material.Filled.Event"
                              Text="@job.Name"
-                             SecondaryText="@($"{job.DueDate.ToLocalLabel()} · {job.RecipeCount} Rezept(e) · {job.Status.ToLabel()}")" />
+                             SecondaryText="@T($"{job.DueDate.ToLocalLabel()} · {job.RecipeCount} Rezept(e) · {job.Status.ToLabel()}")" />
             }
         </MudList>
     </MudPaper>

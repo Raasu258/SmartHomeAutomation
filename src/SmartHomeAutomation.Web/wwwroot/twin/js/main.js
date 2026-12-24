@@ -5,11 +5,13 @@ import { KitchenScene } from './scene.js';
 import { CookPanel, isActive } from './cookPanel.js';
 import { BuildPanel } from './buildPanel.js';
 import { el } from './dom.js';
+import { t, translatePage } from '../../lang/language.js';
 
 const POLL_MS = 1000;
 const JOBS_EVERY = 10;   // Jobs ändern sich selten, die reichen bei jeder zehnten Runde
 
 const $ = id => document.getElementById(id);
+translatePage();
 const scene = createScene();
 const cook = new CookPanel($('cook'), act, new URLSearchParams(location.search).get('job'));
 const build = new BuildPanel($('build'), act, scene);
@@ -24,7 +26,7 @@ function createScene() {
         return new KitchenScene($('view'));
     } catch (error) {
         console.error(error);
-        $('view').append(el('p', {}, 'Dieser Browser kann kein 3D (WebGL). Die Bedienung rechts funktioniert trotzdem.'));
+        $('view').append(el('p', {}, t('Dieser Browser kann kein 3D (WebGL). Die Bedienung rechts funktioniert trotzdem.')));
         return null;
     }
 }
@@ -75,7 +77,7 @@ async function refresh() {
         build.show(live);
         cook.show(live);
         scene?.show(live);
-        setConnection(live.isConnected ? 'verbunden' : 'MQTT aus: nur von Hand', live.isConnected);
+        setConnection(live.isConnected ? t('verbunden') : t('MQTT aus: nur von Hand'), live.isConnected);
 
         if (wasActive && !isActive(live.run))
             await refreshJobs();

@@ -4,11 +4,11 @@
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3">
-            <MudTextField @bind-Value="_name" Label="Name" Placeholder="z. B. Vorratsschrank Küche" MaxLength="50"
+            <MudTextField @bind-Value="_name" Label="@T("Name")" Placeholder="@T("z. B. Vorratsschrank Küche")" MaxLength="50"
                           AutoFocus="true" Immediate="true" />
 
             @* Die Art bestimmt später, was hier sinnvoll gelagert werden kann (Tiefkühlware nur im Gefrierschrank). *@
-            <MudSelect T="StorageKind" @bind-Value="_kind" Label="Art" ToStringFunc="k => k.ToLabel()">
+            <MudSelect T="StorageKind" @bind-Value="_kind" Label="@T("Art")" ToStringFunc="k => k.ToLabel()">
                 @foreach (var kind in Enum.GetValues<StorageKind>())
                 {
                     <MudSelectItem T="StorageKind" Value="kind">@kind.ToLabel()</MudSelectItem>
@@ -17,9 +17,9 @@
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Abbrechen")</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">Speichern</MudButton>
+                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">@T("Speichern")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -51,7 +51,7 @@
                 ? await LocationsApi.CreateAsync(new CreateStorageLocationRequest(_name!, _kind))
                 : await LocationsApi.UpdateAsync(Location.Id, new UpdateStorageLocationRequest(_name!, _kind));
 
-            Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);
+            Snackbar.Add(T($"'{saved.Name}' gespeichert."), Severity.Success);
             MudDialog.Close(DialogResult.Ok(saved));
         }
         catch (ApiException ex)

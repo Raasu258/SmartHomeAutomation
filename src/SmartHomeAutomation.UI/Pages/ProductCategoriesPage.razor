@@ -4,13 +4,13 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Kategorien</PageTitle>
+<PageTitle>@T("Kategorien")</PageTitle>
 
 @* Unter /products, damit in der Navigation weiter "Katalog" markiert ist. *@
-<PageHeader Title="Kategorien" BackHref="products">
+<PageHeader Title="@T("Kategorien")" BackHref="products">
     <Actions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="() => OpenDialogAsync(null)">Neu</MudButton>
+                   OnClick="() => OpenDialogAsync(null)">@T("Neu")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -23,22 +23,22 @@ else
     <MudTable T="ProductCategoryDto" Items="_categories" Loading="_loading" Hover="true" Dense="true"
               Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
         <HeaderContent>
-            <MudTh>Name</MudTh>
-            <MudTh>Produkte</MudTh>
+            <MudTh>@T("Name")</MudTh>
+            <MudTh>@T("Produkte")</MudTh>
             <MudTh></MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Name">@context.Name</MudTd>
-            <MudTd DataLabel="Produkte">@ProductCount(context.Id)</MudTd>
+            <MudTd DataLabel="@T("Name")">@context.Name</MudTd>
+            <MudTd DataLabel="@T("Produkte")">@ProductCount(context.Id)</MudTd>
             <MudTd Style="text-align: right; white-space: nowrap;">
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@T("Bearbeiten")"
                                OnClick="() => OpenDialogAsync(context)" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="Löschen"
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="@T("Löschen")"
                                OnClick="() => DeleteAsync(context)" />
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText Color="Color.Secondary">Noch keine Kategorien. Zum Beispiel: Putzmittel, Batterien, Drogerie.</MudText>
+            <MudText Color="Color.Secondary">@T("Noch keine Kategorien. Zum Beispiel: Putzmittel, Batterien, Drogerie.")</MudText>
         </NoRecordsContent>
     </MudTable>
 }
@@ -83,7 +83,7 @@ else
     {
         var parameters = new DialogParameters<ProductCategoryDialog> { { d => d.Category, category } };
         var dialog = await DialogService.ShowAsync<ProductCategoryDialog>(
-            category is null ? "Neue Kategorie" : "Kategorie bearbeiten", parameters, Dialogs.Options);
+            category is null ? T("Neue Kategorie") : T("Kategorie bearbeiten"), parameters, Dialogs.Options);
 
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
@@ -94,17 +94,17 @@ else
         // Die Datenbank setzt die Kategorie der Produkte auf "keine" (ON DELETE SET NULL). Vorher sagen.
         var count = ProductCount(category.Id);
         var message = count == 0
-            ? $"'{category.Name}' wird gelöscht."
-            : $"'{category.Name}' wird gelöscht. {count} Produkt(e) haben danach keine Kategorie mehr.";
+            ? T($"'{category.Name}' wird gelöscht.")
+            : T($"'{category.Name}' wird gelöscht. {count} Produkt(e) haben danach keine Kategorie mehr.");
 
-        var confirmed = await DialogService.ShowMessageBoxAsync("Kategorie löschen?", message, yesText: "Löschen", cancelText: "Abbrechen");
+        var confirmed = await DialogService.ShowMessageBoxAsync(T("Kategorie löschen?"), message, yesText: T("Löschen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 
         try
         {
             await CategoriesApi.DeleteAsync(category.Id);
-            Snackbar.Add($"'{category.Name}' gelöscht.", Severity.Success);
+            Snackbar.Add(T($"'{category.Name}' gelöscht."), Severity.Success);
             await LoadAsync();
         }
         catch (ApiException ex)

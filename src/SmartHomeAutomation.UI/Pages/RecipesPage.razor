@@ -2,16 +2,16 @@
 @inject RecipesApi RecipesApi
 @inject ImageUrls ImageUrls
 
-<PageTitle>Rezepte</PageTitle>
+<PageTitle>@T("Rezepte")</PageTitle>
 
-<PageHeader Title="Rezepte">
+<PageHeader Title="@T("Rezepte")">
     <Actions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                   Href="recipes/new">Neu</MudButton>
+                   Href="recipes/new">@T("Neu")</MudButton>
     </Actions>
 </PageHeader>
 
-<MudTextField @bind-Value="_search" Placeholder="Suchen…" Adornment="Adornment.Start"
+<MudTextField @bind-Value="_search" Placeholder="@T("Suchen…")" Adornment="Adornment.Start"
               AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="mb-2" />
 
 @if (_error is not null)
@@ -24,7 +24,7 @@ else if (_loading)
 }
 else if (!Visible.Any())
 {
-    <MudText Color="Color.Secondary">@(_recipes.Count == 0 ? "Noch keine Rezepte." : "Nichts gefunden.")</MudText>
+    <MudText Color="Color.Secondary">@(_recipes.Count == 0 ? T("Noch keine Rezepte.") : T("Nichts gefunden."))</MudText>
 }
 else
 {
@@ -37,7 +37,7 @@ else
                         <Thumbnail Src="@ImageUrls.Recipe(recipe.ImageId)" Alt="@recipe.Name" Size="56" Icon="@Icons.Material.Filled.MenuBook" />
                         <div>
                             <MudText>@recipe.Name</MudText>
-                            <MudText Typo="Typo.body2" Color="Color.Secondary">@recipe.Servings Portionen · @recipe.CookingTime.ToLabel()</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">@T($"{recipe.Servings} Portionen") · @recipe.CookingTime.ToLabel()</MudText>
                         </div>
                     </MudStack>
                 </MudListItem>

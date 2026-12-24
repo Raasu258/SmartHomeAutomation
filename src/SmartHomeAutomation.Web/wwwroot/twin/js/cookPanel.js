@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { el } from './dom.js';
 import { describeState } from './kinds.js';
+import { t } from '../../lang/language.js';
 
 const SPEEDS = [1, 10, 60, 300];
 
@@ -15,20 +16,20 @@ export class CookPanel {
     constructor(container, act, preselectedJobId) {
         this.#act = act;
         this.#jobSelect = el('select');
-        this.#start = el('button', { className: 'primary', textContent: 'Kochen', onclick: () => act(api.startRun(this.#jobSelect.value)) });
+        this.#start = el('button', { className: 'primary', textContent: t('Kochen'), onclick: () => act(api.startRun(this.#jobSelect.value)) });
         this.#speed = el('select', { onchange: e => act(api.changeSpeed(Number(e.target.value))) },
-            ...SPEEDS.map(s => el('option', { value: s, textContent: s === 1 ? 'Echtzeit' : `${s}× schneller` })));
+            ...SPEEDS.map(s => el('option', { value: s, textContent: s === 1 ? t('Echtzeit') : t`${s}× schneller` })));
         this.#run = el('div');
         this.#stations = el('div');
         this.#preselected = preselectedJobId;
 
         container.append(
-            el('h2', {}, 'Job'),
-            el('label', {}, 'Geplanter Job', this.#jobSelect),
+            el('h2', {}, t('Job')),
+            el('label', {}, t('Geplanter Job'), this.#jobSelect),
             el('div', { className: 'buttons' }, this.#start),
-            el('label', {}, 'Zeitraffer', this.#speed),
+            el('label', {}, t('Zeitraffer'), this.#speed),
             this.#run,
-            el('h2', {}, 'Geräte'),
+            el('h2', {}, t('Geräte')),
             this.#stations);
     }
 
@@ -43,7 +44,7 @@ export class CookPanel {
         this.#preselected = null;
         this.#jobSelect.replaceChildren(...pending.length > 0
             ? pending.map(j => el('option', { value: j.id, textContent: j.name, selected: j.id === selected }))
-            : [el('option', { value: '', textContent: 'Kein Job geplant' })]);
+            : [el('option', { value: '', textContent: t('Kein Job geplant') })]);
     }
 
     show(live) {
@@ -52,7 +53,7 @@ export class CookPanel {
         this.#jobSelect.disabled = active;
         if (document.activeElement !== this.#speed) {
             if (![...this.#speed.options].some(o => Number(o.value) === live.speed))
-                this.#speed.append(el('option', { value: live.speed, textContent: `${live.speed}× schneller` }));
+                this.#speed.append(el('option', { value: live.speed, textContent: t`${live.speed}× schneller` }));
             this.#speed.value = live.speed;
         }
         this.#showRun(live.run);
@@ -92,16 +93,16 @@ export class CookPanel {
         });
         switch (run.status) {
             case 'WaitingForPerson':
-                return notice('', 'Du bist dran', run.message, decide('Erledigt', 'Done', true));
+                return notice('', t('Du bist dran'), run.message, decide(t('Erledigt'), 'Done', true));
             case 'Faulted':
-                return notice('bad', 'Störung', run.message,
-                    run.canRetry ? decide('Wiederholen', 'Retry', true) : null,
-                    decide('Von Hand erledigt, weiter', 'Done', !run.canRetry));
+                return notice('bad', t('Störung'), run.message,
+                    run.canRetry ? decide(t('Wiederholen'), 'Retry', true) : null,
+                    decide(t('Von Hand erledigt, weiter'), 'Done', !run.canRetry));
             case 'Finished':
-                return notice('good', 'Fertig', run.message ?? 'Die Zutaten sind abgebucht.');
+                return notice('good', t('Fertig'), run.message ?? t('Die Zutaten sind abgebucht.'));
             case 'Stopped':
-                return notice('bad', 'Gestoppt', run.message,
-                    el('button', { textContent: 'Zum Job', onclick: () => { location.href = `../jobs/${run.jobId}`; } }));
+                return notice('bad', t('Gestoppt'), run.message,
+                    el('button', { textContent: t('Zum Job'), onclick: () => { location.href = `../jobs/${run.jobId}`; } }));
             default:
                 return null;
         }
@@ -114,7 +115,7 @@ export class CookPanel {
             this.#rows = new Map(stations.map(s => [s.station.id, this.#createRow(s.station)]));
             this.#stations.replaceChildren(...[...this.#rows.values()].map(r => r.element));
             if (stations.length === 0)
-                this.#stations.append(el('p', { className: 'muted' }, 'Noch keine. Unter „Bauen“ hinzufügen, bis dahin ist jeder Schritt Handarbeit.'));
+                this.#stations.append(el('p', { className: 'muted' }, t('Noch keine. Unter „Bauen“ hinzufügen, bis dahin ist jeder Schritt Handarbeit.')));
         }
         for (const live of stations) {
             const { name, state, refill, reset } = this.#rows.get(live.station.id);
@@ -131,7 +132,7 @@ export class CookPanel {
         const button = (label, action) => el('button', {
             className: 'small', textContent: label, hidden: true, onclick: () => this.#act(api.stationAction(station.id, action)),
         });
-        const row = { name: el('span'), state: el('span'), refill: button('Auffüllen', 'refill'), reset: button('Beheben', 'reset') };
+        const row = { name: el('span'), state: el('span'), refill: button(t('Auffüllen'), 'refill'), reset: button(t('Beheben'), 'reset') };
         row.element = el('div', { className: 'station' }, row.name, row.state, row.refill, row.reset);
         return row;
     }

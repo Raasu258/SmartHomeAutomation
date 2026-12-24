@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
+using SmartHomeAutomation.Localization;
 using SmartHomeAutomation.UI.Api;
 using SmartHomeAutomation.UI.Settings;
 
@@ -17,7 +18,10 @@ public static class UiServiceCollectionExtensions
 
         // Der Delegate läuft bei jedem CreateClient: Eine geänderte Server-Adresse gilt sofort, ohne App-Neustart.
         services.AddHttpClient(ApiClientBase.HttpClientName, (sp, http) =>
-            http.BaseAddress = sp.GetRequiredService<IServerSettings>().BaseAddress)
+            {
+                http.BaseAddress = sp.GetRequiredService<IServerSettings>().BaseAddress;
+                http.DefaultRequestHeaders.AcceptLanguage.ParseAdd(Languages.Current);   // Fehlermeldungen in unserer Sprache
+            })
             .AddHttpMessageHandler<UnauthorizedHandler>();
         services.AddTransient<UnauthorizedHandler>();
         services.AddSingleton<AuthState>();
@@ -40,6 +44,7 @@ public static class UiServiceCollectionExtensions
 
         // Scoped = pro Browser-Tab bzw. App-Instanz (WASM/MAUI kennen nur einen Scope). Hält den Feature-Status.
         services.AddScoped<AppFeatures>();
+        services.AddScoped<LanguageSettings>();
 
         return services;
     }

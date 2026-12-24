@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { el } from './dom.js';
 import { KINDS } from './kinds.js';
+import { t } from '../../lang/language.js';
 
 export class BuildPanel {
     onSelect = () => {};   // (id oder null)
@@ -16,12 +17,12 @@ export class BuildPanel {
         this.#scene = scene;
         this.#form = el('div');
         this.#example = el('div', {},
-            el('p', {}, 'Die Küche ist leer. Mit der Beispielküche lassen sich alle Beispielrezepte kochen.'),
-            el('button', { className: 'primary', textContent: 'Beispielküche aufstellen', onclick: () => act(api.createExample()) }));
+            el('p', {}, t('Die Küche ist leer. Mit der Beispielküche lassen sich alle Beispielrezepte kochen.')),
+            el('button', { className: 'primary', textContent: t('Beispielküche aufstellen'), onclick: () => act(api.createExample()) }));
 
         container.append(
             this.#example,
-            el('h2', {}, 'Hinzufügen'),
+            el('h2', {}, t('Hinzufügen')),
             el('div', { className: 'buttons' }, ...Object.entries(KINDS).map(([kind, { label }]) =>
                 el('button', { className: 'small', textContent: label, onclick: () => this.#add(kind) }))),
             this.#form);
@@ -45,7 +46,7 @@ export class BuildPanel {
         const station = this.#stations.get(id);
         this.#form.replaceChildren(...station ? this.#createForm(station) : [
             el('p', { className: 'muted' },
-                'Etwas im Modell antippen, um es zu ändern. Ausgewähltes lässt sich mit der Maus verschieben.')]);
+                t('Etwas im Modell antippen, um es zu ändern. Ausgewähltes lässt sich mit der Maus verschieben.'))]);
     }
 
     move(id, x, z) {
@@ -57,7 +58,7 @@ export class BuildPanel {
     #add(kind) {
         const { label, y, size: [width, height, depth] } = KINDS[kind];
         if (kind === 'Doser' && this.#foods.length === 0) {
-            this.#act(Promise.reject(new Error('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).')));
+            this.#act(Promise.reject(new Error(t('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).'))));
             return;
         }
         const food = kind === 'Doser' ? this.#foods[0] : null;
@@ -91,23 +92,23 @@ export class BuildPanel {
         return [
             el('h2', {}, `${KINDS[station.kind]?.label ?? station.kind}: ${station.name}`),
             el('div', { className: 'fields' },
-                el('label', { className: 'wide' }, 'Name', el('input', { value: station.name, maxLength: 100, onchange: e => save({ name: e.target.value }) })),
+                el('label', { className: 'wide' }, t('Name'), el('input', { value: station.name, maxLength: 100, onchange: e => save({ name: e.target.value }) })),
                 station.kind === 'Doser' ? this.#createProductSelect(station, save) : null,
                 station.kind === 'Doser' ? Object.assign(
-                    number('Fassungsvermögen (leer = Festanschluss)', station.capacity, 'any', capacity => save({ capacity })), { className: 'wide' }) : null,
-                place('Rechts (m)', 'x'), place('Vorne (m)', 'z'), place('Höhe (m)', 'y'),
-                place('Breite', 'width'), place('Tiefe', 'depth'), place('Hoch', 'height'),
-                place('Drehung (°)', 'rotation', 15),
+                    number(t('Fassungsvermögen (leer = Festanschluss)'), station.capacity, 'any', capacity => save({ capacity })), { className: 'wide' }) : null,
+                place(t('Rechts (m)'), 'x'), place(t('Vorne (m)'), 'z'), place(t('Höhe (m)'), 'y'),
+                place(t('Breite'), 'width'), place(t('Tiefe'), 'depth'), place(t('Hoch'), 'height'),
+                place(t('Drehung (°)'), 'rotation', 15),
                 isDevice ? el('label', { className: 'wide' },
                     el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
-                    'Simuliert (aus, wenn ein echtes Gerät dahintersteckt)') : null),
-            isDevice ? el('p', { className: 'muted' }, `Id für ein echtes Gerät: ${station.id}`) : '',
+                    t('Simuliert (aus, wenn ein echtes Gerät dahintersteckt)')) : null),
+            isDevice ? el('p', { className: 'muted' }, t`Id für ein echtes Gerät: ${station.id}`) : '',
             el('div', { className: 'buttons' },
-                isDevice && station.isSimulated ? action('Störung auslösen', 'break') : null,
-                isDevice ? action('Störung beheben', 'reset') : null,
+                isDevice && station.isSimulated ? action(t('Störung auslösen'), 'break') : null,
+                isDevice ? action(t('Störung beheben'), 'reset') : null,
                 el('button', {
-                    className: 'small danger', textContent: 'Löschen',
-                    onclick: () => confirm(`'${station.name}' löschen?`) && this.#act(api.deleteStation(station.id)),
+                    className: 'small danger', textContent: t('Löschen'),
+                    onclick: () => confirm(t`'${station.name}' löschen?`) && this.#act(api.deleteStation(station.id)),
                 })),
         ];
     }
@@ -121,6 +122,6 @@ export class BuildPanel {
         const options = this.#foods.map(f => el('option', { value: f.id, textContent: f.name, selected: f.id === station.productId }));
         if (!this.#foods.some(f => f.id === station.productId))
             options.unshift(el('option', { value: station.productId, textContent: station.productName, selected: true }));
-        return el('label', { className: 'wide' }, 'Produkt', el('select', { onchange: e => change(e.target.value) }, ...options));
+        return el('label', { className: 'wide' }, t('Produkt'), el('select', { onchange: e => change(e.target.value) }, ...options));
     }
 }

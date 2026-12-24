@@ -4,11 +4,11 @@
 <MudPaper Outlined="true" Class="pa-6 mx-auto mt-8" MaxWidth="380px">
     <form @onsubmit="LoginAsync" @onsubmit:preventDefault="true">
         <MudStack Spacing="3">
-            <MudText Typo="Typo.h6">Anmelden</MudText>
-            <MudTextField @bind-Value="_password" Label="Haushalts-Passwort" InputType="InputType.Password" Immediate="true"
+            <MudText Typo="Typo.h6">@T("Anmelden")</MudText>
+            <MudTextField @bind-Value="_password" Label="@T("Haushalts-Passwort")" InputType="InputType.Password" Immediate="true"
                           AutoFocus="true" autocomplete="current-password" Error="@(_error is not null)" ErrorText="@_error" />
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                       Disabled="@(_busy || string.IsNullOrEmpty(_password))">Anmelden</MudButton>
+                       Disabled="@(_busy || string.IsNullOrEmpty(_password))">@T("Anmelden")</MudButton>
         </MudStack>
     </form>
 </MudPaper>

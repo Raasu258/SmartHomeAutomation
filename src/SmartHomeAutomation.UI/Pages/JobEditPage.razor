@@ -11,7 +11,7 @@
 <PageHeader Title="@Title" BackHref="@(IsNew ? "jobs" : $"jobs/{Id}")">
     <Actions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="@(_saving || _loading || _error is not null)">Speichern</MudButton>
+                   OnClick="SaveAsync" Disabled="@(_saving || _loading || _error is not null)">@T("Speichern")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -29,29 +29,29 @@ else
         <MudPaper Outlined="true" Class="pa-4">
             <MudGrid Spacing="2">
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_name" Label="Name" MaxLength="200" />
+                    <MudTextField @bind-Value="_name" Label="@T("Name")" MaxLength="200" />
                 </MudItem>
                 <MudItem xs="7" sm="4">
-                    <MudDatePicker @bind-Date="_date" Label="Datum" DateFormat="dd.MM.yyyy" />
+                    <MudDatePicker @bind-Date="_date" Label="@T("Datum")" DateFormat="@Labels.DateFormat" />
                 </MudItem>
                 <MudItem xs="5" sm="3">
-                    <MudTimePicker @bind-Time="_time" Label="Uhrzeit" />
+                    <MudTimePicker @bind-Time="_time" Label="@T("Uhrzeit")" />
                 </MudItem>
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_description" Label="Beschreibung" Lines="2" MaxLength="500" />
+                    <MudTextField @bind-Value="_description" Label="@T("Beschreibung")" Lines="2" MaxLength="500" />
                 </MudItem>
             </MudGrid>
         </MudPaper>
 
         <MudPaper Outlined="true" Class="pa-4">
-            <MudText Typo="Typo.h6" Class="mb-2">Rezepte</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Rezepte")</MudText>
             @foreach (var row in _items)
             {
                 <MudGrid Spacing="1" Class="mb-2" @key="row">
                     <MudItem xs="7" sm="8" Class="d-flex align-center gap-2">
                         <Thumbnail Src="@ImageUrls.Recipe(row.Recipe?.ImageId)" Alt="@row.Recipe?.Name"
                                    Icon="@Icons.Material.Outlined.MenuBook" />
-                        <MudSelect T="RecipeSummaryDto" @bind-Value="row.Recipe" Label="Rezept"
+                        <MudSelect T="RecipeSummaryDto" @bind-Value="row.Recipe" Label="@T("Rezept")"
                                    ToStringFunc="r => r?.Name ?? string.Empty">
                             @foreach (var recipe in _recipes)
                             {
@@ -63,19 +63,19 @@ else
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="4" sm="3">
-                        <MudNumericField T="int" @bind-Value="row.Servings" Label="Portionen" Min="1" />
+                        <MudNumericField T="int" @bind-Value="row.Servings" Label="@T("Portionen")" Min="1" />
                     </MudItem>
                     <MudItem xs="1" Class="d-flex align-center">
                         <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => _items.Remove(row)"
-                                       aria-label="Entfernen" />
+                                       aria-label="@T("Entfernen")" />
                     </MudItem>
                 </MudGrid>
             }
             <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _items.Add(new ItemRow())"
-                       Disabled="_recipes.Count == 0">Rezept</MudButton>
+                       Disabled="_recipes.Count == 0">@T("Rezept")</MudButton>
             @if (_recipes.Count == 0)
             {
-                <MudText Typo="Typo.caption" Color="Color.Secondary">Lege zuerst ein Rezept an.</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@T("Lege zuerst ein Rezept an.")</MudText>
             }
         </MudPaper>
     </MudStack>
@@ -88,7 +88,7 @@ else
     [SupplyParameterFromQuery] public DateOnly? Date { get; set; }
 
     private bool IsNew => Id is null;
-    private string Title => IsNew ? "Neuer Job" : "Job bearbeiten";
+    private string Title => IsNew ? T("Neuer Job") : T("Job bearbeiten");
 
     private IReadOnlyList<RecipeSummaryDto> _recipes = [];
     private string? _name;
@@ -130,7 +130,7 @@ else
             }
             else
             {
-                _error = "Diesen Job gibt es nicht (mehr).";
+                _error = T("Diesen Job gibt es nicht (mehr).");
             }
         }
         catch (ApiException ex)
@@ -147,7 +147,7 @@ else
     {
         if (string.IsNullOrWhiteSpace(_name) || _date is null || _time is null)
         {
-            Snackbar.Add("Bitte Name, Datum und Uhrzeit angeben.", Severity.Warning);
+            Snackbar.Add(T("Bitte Name, Datum und Uhrzeit angeben."), Severity.Warning);
             return;
         }
 
@@ -167,7 +167,7 @@ else
                 ? await JobsApi.CreateAsync(new CreateJobRequest(_name, description, dueDate, items))
                 : await JobsApi.UpdateAsync(Id!.Value, new UpdateJobRequest(_name, description, dueDate, items));
 
-            Snackbar.Add("Job gespeichert.", Severity.Success);
+            Snackbar.Add(T("Job gespeichert."), Severity.Success);
             Navigation.NavigateTo($"jobs/{saved.Id}");
         }
         catch (ApiException ex)

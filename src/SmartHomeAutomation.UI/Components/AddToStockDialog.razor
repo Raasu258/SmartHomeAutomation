@@ -8,7 +8,7 @@
     <DialogContent>
         <MudStack Spacing="3">
             @* Tippen filtert die Liste. Nach einem Barcode-Scan sind Produkt und Menge schon ausgefüllt. *@
-            <MudAutocomplete T="ProductDto" Value="_product" ValueChanged="OnProductChanged" Label="Produkt"
+            <MudAutocomplete T="ProductDto" Value="_product" ValueChanged="OnProductChanged" Label="@T("Produkt")"
                              SearchFunc="SearchProducts" ToStringFunc="p => p?.Name ?? string.Empty" MaxItems="50"
                              ResetValueOnEmptyText="true" CoerceText="true" AutoFocus="@(ProductId is null)">
                 <ItemTemplate Context="product">
@@ -18,10 +18,10 @@
             </MudAutocomplete>
 
             <MudStack Row="true" Spacing="2">
-                <MudNumericField T="decimal" @bind-Value="_amount" Label="Menge" Format="0.###" Min="0" HideSpinButtons="true"
+                <MudNumericField T="decimal" @bind-Value="_amount" Label="@T("Menge")" Format="0.###" Min="0" HideSpinButtons="true"
                                  AutoFocus="@(ProductId is not null)" Style="flex: 2;" />
                 @* Nur Einheiten, die sich in die Einheit des Produkts umrechnen lassen. Gespeichert wird in dessen Einheit. *@
-                <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1;">
+                <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="@T("Einheit")" ToStringFunc="u => u.ToLabel()" Style="flex: 1;">
                     @foreach (var unit in SelectableUnits)
                     {
                         <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
@@ -32,13 +32,13 @@
             @if (_locationsLoaded && _locations.Count == 0)
             {
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    Noch kein Lagerort vorhanden. Lege zuerst einen unter <MudLink Href="storage">Lagerorte</MudLink> an.
+                    @T("Noch kein Lagerort vorhanden. Lege zuerst einen an:") <MudLink Href="storage">@T("Lagerorte")</MudLink>
                 </MudAlert>
             }
             else
             {
-                <MudSelect T="Guid?" Value="_locationId" ValueChanged="OnLocationPicked" Label="Lagerort" ToStringFunc="LocationName"
-                           HelperText="Vorgeschlagen wird der Standard-Lagerort des Produkts.">
+                <MudSelect T="Guid?" Value="_locationId" ValueChanged="OnLocationPicked" Label="@T("Lagerort")" ToStringFunc="LocationName"
+                           HelperText="@T("Vorgeschlagen wird der Standard-Lagerort des Produkts.")">
                     @foreach (var location in _locations)
                     {
                         <MudSelectItem T="Guid?" Value="location.Id">@location.Name (@location.Kind.ToLabel())</MudSelectItem>
@@ -46,13 +46,13 @@
                 </MudSelect>
             }
 
-            <MudDatePicker @bind-Date="_bestBefore" Label="Mindestens haltbar bis" DateFormat="dd.MM.yyyy" Clearable="true"
-                           HelperText="Optional. Ohne MHD wird die Charge beim Verbrauchen zuletzt genommen." />
+            <MudDatePicker @bind-Date="_bestBefore" Label="@T("Mindestens haltbar bis")" DateFormat="@Labels.DateFormat" Clearable="true"
+                           HelperText="@T("Optional. Ohne MHD wird die Charge beim Verbrauchen zuletzt genommen.")" />
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(!CanSave)">Einlagern</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Abbrechen")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(!CanSave)">@T("Einlagern")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -96,7 +96,7 @@
         }
         catch (ApiException ex)
         {
-            Snackbar.Add($"Daten nicht geladen: {ex.Message}", Severity.Error);
+            Snackbar.Add(T($"Daten nicht geladen: {ex.Message}"), Severity.Error);
         }
 
         if (ProductId is { } id && _products.FirstOrDefault(p => p.Id == id) is { } preselected)
@@ -138,7 +138,7 @@
             var bestBefore = _bestBefore is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
             var saved = await StockApi.AddAsync(new AddToStockRequest(_product!.Id, _locationId!.Value, _amount, _unit, bestBefore));
 
-            Snackbar.Add($"{_amount:0.###} {_unit.ToLabel()} {_product.Name} eingelagert.", Severity.Success);
+            Snackbar.Add(T($"{_amount:0.###} {_unit.ToLabel()} {_product.Name} eingelagert."), Severity.Success);
             MudDialog.Close(DialogResult.Ok(saved));
         }
         catch (ApiException ex)

@@ -9,16 +9,16 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Bestand</PageTitle>
+<PageTitle>@T("Bestand")</PageTitle>
 
 @* Bestand = wie viel wovon wo liegt. Was es überhaupt gibt, steht im Katalog (/products). *@
-<PageHeader Title="Bestand">
+<PageHeader Title="@T("Bestand")">
     <Actions>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Warehouse" Href="storage">Lagerorte</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.QrCodeScanner" OnClick="OpenScanDialogAsync">Scannen</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Receipt" OnClick="OpenReceiptDialogAsync">Kassenzettel</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Warehouse" Href="storage">@T("Lagerorte")</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.QrCodeScanner" OnClick="OpenScanDialogAsync">@T("Scannen")</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Receipt" OnClick="OpenReceiptDialogAsync">@T("Kassenzettel")</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="() => OpenAddDialogAsync(null)">Einlagern</MudButton>
+                   OnClick="() => OpenAddDialogAsync(null)">@T("Einlagern")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -26,30 +26,30 @@
 {
     @* Erreichbar über direkten Link, obwohl der Menüpunkt fehlt. Die Daten sind nicht weg, nur ausgeblendet. *@
     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
-        Das Lager ist in den <MudLink Href="settings">Einstellungen</MudLink> ausgeschaltet.
+        @T("Das Lager ist ausgeschaltet:") <MudLink Href="settings">@T("Einstellungen")</MudLink>
     </MudAlert>
 }
 
 <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="4" Class="mb-3">
-    <MudTextField @bind-Value="_search" Placeholder="Suchen…" Adornment="Adornment.Start"
+    <MudTextField @bind-Value="_search" Placeholder="@T("Suchen…")" Adornment="Adornment.Start"
                   AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 220px; flex: 1;" />
-    <MudSelect T="Guid?" @bind-Value="_locationId" Label="Lagerort" Clearable="true" Variant="Variant.Outlined"
+    <MudSelect T="Guid?" @bind-Value="_locationId" Label="@T("Lagerort")" Clearable="true" Variant="Variant.Outlined"
                Margin="Margin.Dense" ToStringFunc="LocationName" Style="min-width: 160px; max-width: 220px;">
         @foreach (var location in _locations.Values)
         {
             <MudSelectItem T="Guid?" Value="location.Id">@location.Name</MudSelectItem>
         }
     </MudSelect>
-    <MudSelect T="Guid?" @bind-Value="_categoryId" Label="Kategorie" Clearable="true" Variant="Variant.Outlined"
+    <MudSelect T="Guid?" @bind-Value="_categoryId" Label="@T("Kategorie")" Clearable="true" Variant="Variant.Outlined"
                Margin="Margin.Dense" ToStringFunc="CategoryName" Style="min-width: 160px; max-width: 220px;">
         @foreach (var category in _categories)
         {
             <MudSelectItem T="Guid?" Value="category.Id">@category.Name</MudSelectItem>
         }
     </MudSelect>
-    <MudSwitch T="bool" @bind-Value="_expiringOnly" Color="Color.Warning" Label="@($"Läuft in {ExpiringSoonDays} Tagen ab")" />
-    <MudSwitch T="bool" @bind-Value="_flatView" Color="Color.Primary" Label="Chargen-Liste" />
+    <MudSwitch T="bool" @bind-Value="_expiringOnly" Color="Color.Warning" Label="@T($"Läuft in {ExpiringSoonDays} Tagen ab")" />
+    <MudSwitch T="bool" @bind-Value="_flatView" Color="Color.Primary" Label="@T("Chargen-Liste")" />
 </MudStack>
 
 @if (_error is not null)
@@ -63,8 +63,8 @@ else if (_flatView)
     {
         <MudPaper Outlined="true" Class="pa-2 mb-3">
             <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="3">
-                <MudText Typo="Typo.body2">@_selectedEntries.Count ausgewählt</MudText>
-                <MudSelect T="Guid?" @bind-Value="_moveTargetLocationId" Label="Nach Lagerort" Clearable="false"
+                <MudText Typo="Typo.body2">@T($"{_selectedEntries.Count} ausgewählt")</MudText>
+                <MudSelect T="Guid?" @bind-Value="_moveTargetLocationId" Label="@T("Nach Lagerort")" Clearable="false"
                            ToStringFunc="LocationName" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 180px;">
                     @foreach (var location in _locations.Values)
                     {
@@ -73,11 +73,11 @@ else if (_flatView)
                 </MudSelect>
                 <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.DriveFileMove"
                            Disabled="@(_moveTargetLocationId is null || _bulkBusy)" OnClick="MoveSelectedAsync">
-                    Verschieben
+                    @T("Verschieben")
                 </MudButton>
                 <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteOutline"
                            Disabled="_bulkBusy" OnClick="DeleteSelectedAsync">
-                    Löschen
+                    @T("Löschen")
                 </MudButton>
             </MudStack>
         </MudPaper>
@@ -85,29 +85,29 @@ else if (_flatView)
     <MudTable T="StockEntryDto" Items="FilteredEntries" MultiSelection="true" @bind-SelectedItems="_selectedEntries"
               Loading="_loading" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
         <HeaderContent>
-            <MudTh>Produkt</MudTh>
-            <MudTh>Menge</MudTh>
-            <MudTh>Lagerort</MudTh>
-            <MudTh>MHD</MudTh>
-            <MudTh>Eingelagert</MudTh>
+            <MudTh>@T("Produkt")</MudTh>
+            <MudTh>@T("Menge")</MudTh>
+            <MudTh>@T("Lagerort")</MudTh>
+            <MudTh>@T("MHD")</MudTh>
+            <MudTh>@T("Eingelagert")</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Produkt">
+            <MudTd DataLabel="@T("Produkt")">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <Thumbnail Src="@ImageUrls.Product(_products[context.ProductId].ImageId)" Alt="@_products[context.ProductId].Name"
                                Icon="@Icons.Material.Outlined.Restaurant" />
                     <MudText Typo="Typo.body1">@_products[context.ProductId].Name</MudText>
                 </MudStack>
             </MudTd>
-            <MudTd DataLabel="Menge">@FormatAmount(context.Amount, context.Unit)</MudTd>
-            <MudTd DataLabel="Lagerort">@LocationName(context.StorageLocationId)</MudTd>
-            <MudTd DataLabel="MHD">
+            <MudTd DataLabel="@T("Menge")">@FormatAmount(context.Amount, context.Unit)</MudTd>
+            <MudTd DataLabel="@T("Lagerort")">@LocationName(context.StorageLocationId)</MudTd>
+            <MudTd DataLabel="@T("MHD")">
                 <MudText Typo="Typo.body2" Color="BestBeforeColor(context.BestBefore)">@FormatDate(context.BestBefore)</MudText>
             </MudTd>
-            <MudTd DataLabel="Eingelagert">@context.StockedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudTd>
+            <MudTd DataLabel="@T("Eingelagert")">@context.StockedAt.ToLocalTime().ToString(Labels.DateFormat)</MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText Color="Color.Secondary">Nichts passt zu den Filtern.</MudText>
+            <MudText Color="Color.Secondary">@T("Nichts passt zu den Filtern.")</MudText>
         </NoRecordsContent>
     </MudTable>
 }
@@ -117,27 +117,27 @@ else
     <MudTable T="StockRow" Items="Rows" Loading="_loading" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm"
               Elevation="0" Outlined="true">
         <HeaderContent>
-            <MudTh>Produkt</MudTh>
-            <MudTh>Menge</MudTh>
-            <MudTh>Lagerort</MudTh>
-            <MudTh>Nächstes MHD</MudTh>
+            <MudTh>@T("Produkt")</MudTh>
+            <MudTh>@T("Menge")</MudTh>
+            <MudTh>@T("Lagerort")</MudTh>
+            <MudTh>@T("Nächstes MHD")</MudTh>
             <MudTh></MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Produkt">
+            <MudTd DataLabel="@T("Produkt")">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <Thumbnail Src="@ImageUrls.Product(context.Product.ImageId)" Alt="@context.Product.Name"
                                Icon="@Icons.Material.Outlined.Restaurant" />
                     <MudText Typo="Typo.body1">@context.Product.Name</MudText>
                     @if (context.Product.DeletionRequestedAt is not null)
                     {
-                        <MudTooltip Text="Wird gelöscht, sobald der Bestand aufgebraucht ist.">
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Löschen vorgemerkt</MudChip>
+                        <MudTooltip Text="@T("Wird gelöscht, sobald der Bestand aufgebraucht ist.")">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@T("Löschen vorgemerkt")</MudChip>
                         </MudTooltip>
                     }
                 </MudStack>
             </MudTd>
-            <MudTd DataLabel="Menge">
+            <MudTd DataLabel="@T("Menge")">
                 <div>
                     <b>@FormatAmount(context.Total, context.Product.DefaultUnit)</b>
                     @if (_reserved.TryGetValue(context.Product.Id, out var reserved))
@@ -148,28 +148,28 @@ else
                     }
                 </div>
             </MudTd>
-            <MudTd DataLabel="Lagerort">@string.Join(", ", context.LocationIds.Select(id => LocationName(id)))</MudTd>
-            <MudTd DataLabel="Nächstes MHD">
+            <MudTd DataLabel="@T("Lagerort")">@string.Join(", ", context.LocationIds.Select(id => LocationName(id)))</MudTd>
+            <MudTd DataLabel="@T("Nächstes MHD")">
                 <MudText Typo="Typo.body2" Color="BestBeforeColor(context.NextBestBefore)">@FormatDate(context.NextBestBefore)</MudText>
             </MudTd>
             <MudTd Style="text-align: right; white-space: nowrap;">
-                <MudTooltip Text="Chargen anzeigen">
+                <MudTooltip Text="@T("Chargen anzeigen")">
                     <MudIconButton Icon="@(_expanded.Contains(context.Product.Id) ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                                   Size="Size.Small" aria-label="Chargen anzeigen" OnClick="() => ToggleExpanded(context.Product.Id)" />
+                                   Size="Size.Small" aria-label="@T("Chargen anzeigen")" OnClick="() => ToggleExpanded(context.Product.Id)" />
                 </MudTooltip>
-                <MudTooltip Text="Verlauf">
-                    <MudIconButton Icon="@Icons.Material.Filled.History" Size="Size.Small" aria-label="Verlauf"
+                <MudTooltip Text="@T("Verlauf")">
+                    <MudIconButton Icon="@Icons.Material.Filled.History" Size="Size.Small" aria-label="@T("Verlauf")"
                                    OnClick="() => OpenHistoryDialogAsync(context.Product)" />
                 </MudTooltip>
-                <MudTooltip Text="Entnehmen">
-                    <MudIconButton Icon="@Icons.Material.Filled.RemoveCircleOutline" Size="Size.Small" aria-label="Entnehmen"
+                <MudTooltip Text="@T("Entnehmen")">
+                    <MudIconButton Icon="@Icons.Material.Filled.RemoveCircleOutline" Size="Size.Small" aria-label="@T("Entnehmen")"
                                    OnClick="() => OpenConsumeDialogAsync(context.Product)" />
                 </MudTooltip>
                 @* Archivierte Produkte kann man nicht einlagern (die API lehnt es ab), nur aufbrauchen. *@
                 @if (!context.Product.IsArchived)
                 {
-                    <MudTooltip Text="Mehr einlagern">
-                        <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Size="Size.Small" aria-label="Mehr einlagern"
+                    <MudTooltip Text="@T("Mehr einlagern")">
+                        <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Size="Size.Small" aria-label="@T("Mehr einlagern")"
                                        OnClick="() => OpenAddDialogAsync(context.Product.Id)" />
                     </MudTooltip>
                 }
@@ -183,10 +183,10 @@ else
                         <MudSimpleTable Dense="true" Elevation="0" Class="ml-12 mb-2">
                             <thead>
                                 <tr>
-                                    <th>Charge</th>
-                                    <th>Lagerort</th>
-                                    <th>MHD</th>
-                                    <th>Eingelagert</th>
+                                    <th>@T("Charge")</th>
+                                    <th>@T("Lagerort")</th>
+                                    <th>@T("MHD")</th>
+                                    <th>@T("Eingelagert")</th>
                                     <th></th>
                                 </tr>
                             </thead>
@@ -197,15 +197,15 @@ else
                                         <td>@FormatAmount(entry.Amount, entry.Unit)</td>
                                         <td>@LocationName(entry.StorageLocationId)</td>
                                         <td><MudText Typo="Typo.body2" Color="BestBeforeColor(entry.BestBefore)">@FormatDate(entry.BestBefore)</MudText></td>
-                                        <td>@entry.StockedAt.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                                        <td>@entry.StockedAt.ToLocalTime().ToString(Labels.DateFormat)</td>
                                         <td style="text-align: right;">
-                                            <MudTooltip Text="Korrigieren">
-                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Charge korrigieren"
+                                            <MudTooltip Text="@T("Korrigieren")">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@T("Charge korrigieren")"
                                                                OnClick="() => OpenCorrectDialogAsync(context.Product, entry)" />
                                             </MudTooltip>
                                             @* Weggeworfen, verschenkt, verdorben: ein Teil oder die ganze Charge. *@
-                                            <MudTooltip Text="Entsorgen">
-                                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" aria-label="Charge entsorgen"
+                                            <MudTooltip Text="@T("Entsorgen")">
+                                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" aria-label="@T("Charge entsorgen")"
                                                                OnClick="() => OpenDiscardDialogAsync(context.Product, entry)" />
                                             </MudTooltip>
                                         </td>
@@ -219,7 +219,7 @@ else
         </ChildRowContent>
         <NoRecordsContent>
             <MudText Color="Color.Secondary">
-                @(_entries.Count == 0 ? "Noch nichts eingelagert. Oben auf \"Einlagern\" tippen." : "Nichts passt zu den Filtern.")
+                @(_entries.Count == 0 ? T("Noch nichts eingelagert. Oben auf „Einlagern“ tippen.") : T("Nichts passt zu den Filtern."))
             </MudText>
         </NoRecordsContent>
     </MudTable>
@@ -330,7 +330,7 @@ else
             { d => d.ProductId, productId },
             { d => d.PrefilledAmount, prefilledAmount },
         };
-        var dialog = await DialogService.ShowAsync<AddToStockDialog>("Einlagern", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<AddToStockDialog>(T("Einlagern"), parameters, Dialogs.Options);
 
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
@@ -339,13 +339,13 @@ else
     // Der Dialog liefert immer einen bekannten Artikel, auch wenn der Code gerade erst zugeordnet wurde.
     private async Task OpenScanDialogAsync()
     {
-        var dialog = await DialogService.ShowAsync<ScanDialog>("Barcode scannen", Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<ScanDialog>(T("Barcode scannen"), Dialogs.Options);
         if (await dialog.Result is not { Canceled: false, Data: BarcodeMatchDto match })
             return;
 
         if (match.Product.IsArchived)
         {
-            Snackbar.Add($"'{match.Product.Name}' ist archiviert. Zum Einlagern erst im Katalog wiederherstellen.", Severity.Warning);
+            Snackbar.Add(T($"'{match.Product.Name}' ist archiviert. Zum Einlagern erst im Katalog wiederherstellen."), Severity.Warning);
             return;
         }
         await OpenAddDialogAsync(match.Product.Id, match.Variant.PackageSize);
@@ -353,7 +353,7 @@ else
 
     private async Task OpenReceiptDialogAsync()
     {
-        var dialog = await DialogService.ShowAsync<ReceiptDialog>("Kassenzettel", Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<ReceiptDialog>(T("Kassenzettel"), Dialogs.Options);
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
     }
@@ -367,7 +367,7 @@ else
             { d => d.Product, product },
             { d => d.Available, available },
         };
-        var dialog = await DialogService.ShowAsync<ConsumeStockDialog>($"{product.Name} entnehmen", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<ConsumeStockDialog>(T($"{product.Name} entnehmen"), parameters, Dialogs.Options);
 
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
@@ -376,13 +376,13 @@ else
     private Task OpenHistoryDialogAsync(ProductDto product)
     {
         var parameters = new DialogParameters<StockHistoryDialog> { { d => d.ProductId, product.Id } };
-        return DialogService.ShowAsync<StockHistoryDialog>($"{product.Name}: Verlauf", parameters, Dialogs.Options);
+        return DialogService.ShowAsync<StockHistoryDialog>(T($"{product.Name}: Verlauf"), parameters, Dialogs.Options);
     }
 
     private async Task OpenCorrectDialogAsync(ProductDto product, StockEntryDto entry)
     {
         var parameters = new DialogParameters<CorrectStockDialog> { { d => d.Entry, entry } };
-        var dialog = await DialogService.ShowAsync<CorrectStockDialog>($"{product.Name} korrigieren", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<CorrectStockDialog>(T($"{product.Name} korrigieren"), parameters, Dialogs.Options);
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
     }
@@ -390,7 +390,7 @@ else
     private async Task OpenDiscardDialogAsync(ProductDto product, StockEntryDto entry)
     {
         var parameters = new DialogParameters<DiscardStockDialog> { { d => d.Entry, entry } };
-        var dialog = await DialogService.ShowAsync<DiscardStockDialog>($"{product.Name} entsorgen", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<DiscardStockDialog>(T($"{product.Name} entsorgen"), parameters, Dialogs.Options);
         if (await dialog.Result is { Canceled: false })
             await LoadAsync();
     }
@@ -418,7 +418,7 @@ else
         }
         _bulkBusy = false;
 
-        Snackbar.Add($"{moved} von {toMove.Count} Chargen verschoben.", moved == toMove.Count ? Severity.Success : Severity.Warning);
+        Snackbar.Add(T($"{moved} von {toMove.Count} Chargen verschoben."), moved == toMove.Count ? Severity.Success : Severity.Warning);
         _selectedEntries = [];
         await LoadAsync();
     }
@@ -430,9 +430,9 @@ else
 
         var toDelete = _selectedEntries.ToList();
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Chargen ausbuchen",
-            $"{toDelete.Count} Chargen komplett ausbuchen?",
-            yesText: "Ausbuchen", cancelText: "Abbrechen");
+            T("Chargen ausbuchen"),
+            T($"{toDelete.Count} Chargen komplett ausbuchen?"),
+            yesText: T("Ausbuchen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 
@@ -452,7 +452,7 @@ else
         }
         _bulkBusy = false;
 
-        Snackbar.Add($"{removed} von {toDelete.Count} Chargen ausgebucht.", removed == toDelete.Count ? Severity.Success : Severity.Warning);
+        Snackbar.Add(T($"{removed} von {toDelete.Count} Chargen ausgebucht."), removed == toDelete.Count ? Severity.Success : Severity.Warning);
         _selectedEntries = [];
         await LoadAsync();
     }
@@ -473,7 +473,7 @@ else
 
     private static string FormatAmount(decimal amount, MeasuringUnit unit) => $"{amount:0.###} {unit.ToLabel()}";
 
-    private static string FormatDate(DateOnly? date) => date?.ToString("dd.MM.yyyy") ?? "–";
+    private static string FormatDate(DateOnly? date) => date?.ToString(Labels.DateFormat) ?? "–";
 
     // Abgelaufen rot, bald ablaufend gelb.
     private static Color BestBeforeColor(DateOnly? date) => date switch

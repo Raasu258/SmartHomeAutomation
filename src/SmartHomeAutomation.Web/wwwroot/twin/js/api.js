@@ -2,6 +2,8 @@
 //
 // Laufen Webseite und Api getrennt ("dotnet run" von beiden), einmal in der Browser-Konsole eintragen:
 //   localStorage.apiBase = "http://localhost:5055"
+import { language, t } from '../../lang/language.js';
+
 const base = localStorage.getItem('apiBase') ?? '';
 
 async function send(method, path, body) {
@@ -9,17 +11,17 @@ async function send(method, path, body) {
     try {
         response = await fetch(`${base}/api/${path}`, {
             method,
-            headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+            headers: { 'Accept-Language': language, ...body !== undefined && { 'Content-Type': 'application/json' } },
             body: body === undefined ? undefined : JSON.stringify(body),
         });
     } catch {
-        throw new Error('Server nicht erreichbar.');
+        throw new Error(t('Server nicht erreichbar.'));
     }
     if (response.status === 401)
-        throw Object.assign(new Error('Bitte zuerst in der App anmelden.'), { signedOut: true });
+        throw Object.assign(new Error(t('Bitte zuerst in der App anmelden.')), { signedOut: true });
     if (!response.ok) {
         const problem = await response.json().catch(() => null);   // ProblemDetails der Api
-        throw new Error(problem?.detail ?? problem?.title ?? `Fehler ${response.status}.`);
+        throw new Error(problem?.detail ?? problem?.title ?? t`Fehler ${response.status}.`);
     }
     return response.status === 204 ? null : response.json();
 }

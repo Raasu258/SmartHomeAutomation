@@ -5,21 +5,21 @@
 @* Zeigt das aktuelle Bild und lässt es ersetzen oder entfernen. Lädt nichts hoch:
    Die Änderung geht als ImageChange an den Aufrufer, der sie nach dem Speichern anwendet. *@
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-    <Thumbnail Src="@PreviewSrc" Alt="Bild" Size="96" Icon="@Icon" />
+    <Thumbnail Src="@PreviewSrc" Alt="@T("Bild")" Size="96" Icon="@Icon" />
     <MudStack Spacing="1">
         <MudFileUpload T="IBrowserFile" @ref="_upload" Accept="image/*" FilesChanged="OnFileChosenAsync" Disabled="_reading">
             <CustomContent>
                 @* Auf dem Handy bietet "image/*" Kamera und Galerie zur Auswahl an. *@
                 <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.PhotoCamera"
                            OnClick="@context.OpenFilePickerAsync" Disabled="_reading">
-                    @(_reading ? "Lese Bild…" : HasImage ? "Bild ändern" : "Bild wählen")
+                    @(_reading ? T("Lese Bild…") : HasImage ? T("Bild ändern") : T("Bild wählen"))
                 </MudButton>
             </CustomContent>
         </MudFileUpload>
         @if (HasImage)
         {
             <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
-                       OnClick="RemoveAsync" Disabled="_reading">Entfernen</MudButton>
+                       OnClick="RemoveAsync" Disabled="_reading">@T("Entfernen")</MudButton>
         }
     </MudStack>
 </MudStack>
@@ -70,7 +70,7 @@
         catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException)
         {
             // z. B. HEIC (iPhone) in einem Browser, der das Format nicht kennt, oder eine sehr große Datei.
-            Snackbar.Add($"Bild konnte nicht gelesen werden: {ex.Message}", Severity.Error);
+            Snackbar.Add(T($"Bild konnte nicht gelesen werden: {ex.Message}"), Severity.Error);
         }
         finally
         {

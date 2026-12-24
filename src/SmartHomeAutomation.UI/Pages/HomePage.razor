@@ -7,7 +7,7 @@
 
 <PageTitle>SmartHome</PageTitle>
 
-<PageHeader Title="Übersicht" />
+<PageHeader Title="@T("Übersicht")" />
 
 @if (_error is not null)
 {
@@ -21,19 +21,19 @@ else
 {
     <MudGrid Spacing="3">
         <MudItem xs="6" md="3">
-            <StatCard Title="Katalog" Value="_productCount" Icon="@Icons.Material.Filled.Inventory2" Href="products" />
+            <StatCard Title="@T("Katalog")" Value="_productCount" Icon="@Icons.Material.Filled.Inventory2" Href="products" />
         </MudItem>
         <MudItem xs="6" md="3">
-            <StatCard Title="Rezepte" Value="_recipeCount" Icon="@Icons.Material.Filled.MenuBook" Href="recipes" />
+            <StatCard Title="@T("Rezepte")" Value="_recipeCount" Icon="@Icons.Material.Filled.MenuBook" Href="recipes" />
         </MudItem>
         <MudItem xs="6" md="3">
-            <StatCard Title="Einkaufsliste" Value="_shoppingCount" Icon="@Icons.Material.Filled.ShoppingCart" Href="shopping" />
+            <StatCard Title="@T("Einkaufsliste")" Value="_shoppingCount" Icon="@Icons.Material.Filled.ShoppingCart" Href="shopping" />
         </MudItem>
         @if (_useUp.Count > 0)
         {
             <MudItem xs="12">
                 <MudPaper Outlined="true" Class="pa-4">
-                    <MudText Typo="Typo.h6" Class="mb-2">Bald aufbrauchen</MudText>
+                    <MudText Typo="Typo.h6" Class="mb-2">@T("Bald aufbrauchen")</MudText>
                     <MudList T="UseUpSuggestionDto" Dense="true">
                         @foreach (var suggestion in _useUp)
                         {
@@ -46,10 +46,10 @@ else
         }
         <MudItem xs="12">
             <MudPaper Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.h6" Class="mb-2">Nächste Jobs</MudText>
+                <MudText Typo="Typo.h6" Class="mb-2">@T("Nächste Jobs")</MudText>
                 @if (_upcomingJobs.Count == 0)
                 {
-                    <MudText Color="Color.Secondary">Nichts geplant.</MudText>
+                    <MudText Color="Color.Secondary">@T("Nichts geplant.")</MudText>
                 }
                 else
                 {
@@ -80,9 +80,9 @@ else
 
     private static string Describe(UseUpSuggestionDto suggestion)
     {
-        var usesUp = string.Join(", ", suggestion.UsesUp.Select(p => $"{p.Name} ({p.BestBefore:dd.MM.})"));
-        var missing = suggestion.MissingIngredients == 0 ? "alles da" : $"{suggestion.MissingIngredients} Zutat(en) fehlen";
-        return $"verwertet {usesUp} · {missing}";
+        var usesUp = string.Join(", ", suggestion.UsesUp.Select(p => T($"{p.Name} ({p.BestBefore:dd.MM.})")));
+        var missing = suggestion.MissingIngredients == 0 ? T("alles da") : T($"{suggestion.MissingIngredients} Zutat(en) fehlen");
+        return T($"verwertet {usesUp} · {missing}");
     }
 
     protected override Task OnInitializedAsync() => LoadAsync();

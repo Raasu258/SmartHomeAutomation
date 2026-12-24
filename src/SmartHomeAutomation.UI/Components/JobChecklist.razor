@@ -1,8 +1,8 @@
 @* Was bei einem Job der Reihe nach passiert: was die Küche macht und was man selbst macht. *@
 <MudPaper Outlined="true" Class="pa-4">
-    <MudText Typo="Typo.h6" Class="mb-1">Ablauf</MudText>
+    <MudText Typo="Typo.h6" Class="mb-1">@T("Ablauf")</MudText>
     <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
-        @(ByHand == 0 ? "Alles macht die Küche." : $"{ByHand} von {Plan.Steps.Count} Schritten sind Handarbeit.")
+        @(ByHand == 0 ? T("Alles macht die Küche.") : T($"{ByHand} von {Plan.Steps.Count} Schritten sind Handarbeit."))
     </MudText>
     @foreach (var problem in Plan.Problems)
     {
@@ -18,19 +18,19 @@
         <div class="d-flex align-center gap-2 py-1">
             @if (i < Plan.CurrentStep)
             {
-                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" Title="Erledigt" />
+                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" Title="@T("Erledigt")" />
             }
             else if (step.IsByHand)
             {
-                <MudIcon Icon="@Icons.Material.Filled.PanTool" Size="Size.Small" Color="Color.Secondary" Title="Von Hand" />
+                <MudIcon Icon="@Icons.Material.Filled.PanTool" Size="Size.Small" Color="Color.Secondary" Title="@T("Von Hand")" />
             }
             else if (step.StationId is null)
             {
-                <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Size="Size.Small" Color="Color.Primary" Title="Warten" />
+                <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Size="Size.Small" Color="Color.Primary" Title="@T("Warten")" />
             }
             else
             {
-                <MudIcon Icon="@Icons.Material.Filled.PrecisionManufacturing" Size="Size.Small" Color="Color.Primary" Title="Küche" />
+                <MudIcon Icon="@Icons.Material.Filled.PrecisionManufacturing" Size="Size.Small" Color="Color.Primary" Title="@T("Küche")" />
             }
             <MudText Typo="Typo.body2" Style="@(i == Plan.CurrentStep ? "font-weight: 600;" : null)">@step.Text</MudText>
         </div>

@@ -1,7 +1,7 @@
 @* Ein Schritt im Maschinenrezept-Editor. Zeigt nur die Felder, die es bei dieser Art gibt (Regeln: MachineStep im Kitchen-Modul). *@
 <MudGrid Spacing="1">
     <MudItem xs="6" sm="3">
-        <MudSelect T="MachineStepKind" @bind-Value="Step.Kind" Label="@($"{Number}. Art")" ToStringFunc="k => k.ToLabel()">
+        <MudSelect T="MachineStepKind" @bind-Value="Step.Kind" Label="@T($"{Number}. Art")" ToStringFunc="k => k.ToLabel()">
             @foreach (var kind in Enum.GetValues<MachineStepKind>())
             {
                 <MudSelectItem T="MachineStepKind" Value="kind">@kind.ToLabel()</MudSelectItem>
@@ -9,7 +9,7 @@
         </MudSelect>
     </MudItem>
     <MudItem xs="6" sm="5">
-        <MudSelect T="int?" @bind-Value="Step.RecipeStep" Label="gehört zu" Clearable="true"
+        <MudSelect T="int?" @bind-Value="Step.RecipeStep" Label="@T("gehört zu")" Clearable="true"
                    ToStringFunc="@(order => Recipe.Steps.FirstOrDefault(s => s.Order == order)?.Name ?? "")">
             @foreach (var step in Recipe.Steps)
             {
@@ -18,15 +18,15 @@
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4" Class="d-flex align-center justify-end">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" OnClick="() => OnMove.InvokeAsync(-1)" aria-label="Nach oben" />
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" OnClick="() => OnMove.InvokeAsync(1)" aria-label="Nach unten" />
-        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="OnRemove" aria-label="Schritt entfernen" />
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" OnClick="() => OnMove.InvokeAsync(-1)" aria-label="@T("Nach oben")" />
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" OnClick="() => OnMove.InvokeAsync(1)" aria-label="@T("Nach unten")" />
+        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="OnRemove" aria-label="@T("Schritt entfernen")" />
     </MudItem>
 
     @if (Step.Kind is MachineStepKind.Dose or MachineStepKind.Manual)
     {
         <MudItem xs="12" sm="6">
-            <MudSelect T="Guid?" Value="Step.ProductId" ValueChanged="OnProductChanged" Label="Zutat" Clearable="true"
+            <MudSelect T="Guid?" Value="Step.ProductId" ValueChanged="OnProductChanged" Label="@T("Zutat")" Clearable="true"
                        ToStringFunc="@(id => Recipe.Ingredients.FirstOrDefault(i => i.ProductId == id)?.ProductName ?? "")">
                 @foreach (var ingredient in Recipe.Ingredients.DistinctBy(i => i.ProductId))
                 {
@@ -39,10 +39,10 @@
         @if (Step.ProductId is not null)
         {
             <MudItem xs="6" sm="3">
-                <MudNumericField T="decimal?" @bind-Value="Step.Amount" Label="Menge" Format="0.###" Min="0" HideSpinButtons="true" />
+                <MudNumericField T="decimal?" @bind-Value="Step.Amount" Label="@T("Menge")" Format="0.###" Min="0" HideSpinButtons="true" />
             </MudItem>
             <MudItem xs="6" sm="3">
-                <MudSelect T="MeasuringUnit?" @bind-Value="Step.Unit" Label="Einheit" ToStringFunc="@(u => u?.ToLabel() ?? "")">
+                <MudSelect T="MeasuringUnit?" @bind-Value="Step.Unit" Label="@T("Einheit")" ToStringFunc="@(u => u?.ToLabel() ?? "")">
                     @foreach (var unit in SelectableUnits)
                     {
                         <MudSelectItem T="MeasuringUnit?" Value="unit">@unit.ToLabel()</MudSelectItem>
@@ -56,11 +56,11 @@
         @if (Step.Kind == MachineStepKind.Heat)
         {
             <MudItem xs="6" sm="3">
-                <MudNumericField T="int?" @bind-Value="Step.TargetTemperature" Label="Temperatur (°C)" Min="30" Max="250" />
+                <MudNumericField T="int?" @bind-Value="Step.TargetTemperature" Label="@T("Temperatur (°C)")" Min="30" Max="250" />
             </MudItem>
         }
         <MudItem xs="3" sm="3">
-            <MudNumericField T="int" @bind-Value="Step.Minutes" Label="@(Step.Kind == MachineStepKind.Heat ? "Halten (min)" : "Dauer (min)")" Min="0" />
+            <MudNumericField T="int" @bind-Value="Step.Minutes" Label="@(Step.Kind == MachineStepKind.Heat ? T("Halten (min)") : T("Dauer (min)"))" Min="0" />
         </MudItem>
         <MudItem xs="3" sm="3">
             <MudNumericField T="int" @bind-Value="Step.RestSeconds" Label="+ s" Min="0" Max="59" />
@@ -68,14 +68,14 @@
         @if (Step.Kind is MachineStepKind.Heat or MachineStepKind.Mix)
         {
             <MudItem xs="6" sm="3">
-                <MudNumericField T="int?" @bind-Value="Step.Power" Label="@(Step.Kind == MachineStepKind.Heat ? "Leistung (%)" : "Drehzahl (%)")"
-                                 Placeholder="voll" Min="10" Max="100" Clearable="true" />
+                <MudNumericField T="int?" @bind-Value="Step.Power" Label="@(Step.Kind == MachineStepKind.Heat ? T("Leistung (%)") : T("Drehzahl (%)"))"
+                                 Placeholder="@T("voll")" Min="10" Max="100" Clearable="true" />
             </MudItem>
         }
     }
     <MudItem xs="12">
         <MudTextField @bind-Value="Step.Instruction" MaxLength="500"
-                      Label="@(Step.Kind == MachineStepKind.Manual ? "Was ist zu tun?" : "Notiz")" />
+                      Label="@(Step.Kind == MachineStepKind.Manual ? T("Was ist zu tun?") : T("Notiz"))" />
     </MudItem>
 </MudGrid>
 

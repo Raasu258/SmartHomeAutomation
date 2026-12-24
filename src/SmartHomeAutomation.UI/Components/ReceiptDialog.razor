@@ -13,16 +13,16 @@
             @if (_rows is null)
             {
                 <MudText Typo="Typo.body2">
-                    Foto oder PDF (z. B. aus der Supermarkt-App) wählen. Gespeichert wird erst, wenn du unten auf "Einlagern" tippst.
+                    @T("Foto oder PDF (z. B. aus der Supermarkt-App) wählen. Gespeichert wird erst, wenn du unten auf „Einlagern“ tippst.")
                 </MudText>
                 <InputFile id="receipt-file" hidden accept="image/*,application/pdf" OnChange="OnFileAsync" disabled="@_busy" />
                 <MudButton HtmlTag="label" for="receipt-file" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Receipt"
-                           Disabled="_busy">@(_busy ? "Lese Kassenzettel…" : "Foto oder PDF wählen")</MudButton>
+                           Disabled="_busy">@(_busy ? T("Lese Kassenzettel…") : T("Foto oder PDF wählen"))</MudButton>
             }
             else
             {
-                <MudSelect T="Guid?" Value="_storeId" ValueChanged="OnStoreChangedAsync" Label="Laden" Clearable="true" ToStringFunc="StoreName"
-                           HelperText="Mit Laden merkt sich die App die Zuordnungen für den nächsten Bon.">
+                <MudSelect T="Guid?" Value="_storeId" ValueChanged="OnStoreChangedAsync" Label="@T("Laden")" Clearable="true" ToStringFunc="StoreName"
+                           HelperText="@T("Mit Laden merkt sich die App die Zuordnungen für den nächsten Bon.")">
                     @foreach (var store in _stores)
                     {
                         <MudSelectItem T="Guid?" Value="store.Id">@store.Name</MudSelectItem>
@@ -31,19 +31,19 @@
                 @if (_missingStore is not null)
                 {
                     <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Storefront"
-                               OnClick="CreateStoreAsync" Disabled="_busy">'@_missingStore' erkannt – als Laden anlegen</MudButton>
+                               OnClick="CreateStoreAsync" Disabled="_busy">@T($"'{_missingStore}' erkannt – als Laden anlegen")</MudButton>
                 }
 
                 @if (_locations.Count == 0)
                 {
                     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                        Noch kein Lagerort vorhanden. Lege zuerst einen unter <MudLink Href="storage">Lagerorte</MudLink> an.
+                        @T("Noch kein Lagerort vorhanden. Lege zuerst einen an:") <MudLink Href="storage">@T("Lagerorte")</MudLink>
                     </MudAlert>
                 }
                 @if (_rows.Count == 0)
                 {
                     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                        Keine Artikel erkannt. Bitte schärfer und möglichst gerade fotografieren.
+                        @T("Keine Artikel erkannt. Bitte schärfer und möglichst gerade fotografieren.")
                     </MudAlert>
                 }
 
@@ -61,7 +61,7 @@
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Abbrechen")</MudButton>
         @if (_rows is not null)
         {
             <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="BookAsync" Disabled="@(!CanBook)">
@@ -138,7 +138,7 @@
     {
         var lines = Included.Select(r => r.ToRequest()).ToList();
         await ReceiptsApi.BookAsync(new BookReceiptRequest(_storeId, lines));
-        Snackbar.Add($"{lines.Count} Zeilen eingelagert.", Severity.Success);
+        Snackbar.Add(T($"{lines.Count} Zeilen eingelagert."), Severity.Success);
         MudDialog.Close(DialogResult.Ok(true));
     });
 

@@ -8,31 +8,31 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Katalog</PageTitle>
+<PageTitle>@T("Katalog")</PageTitle>
 
 @* Katalog = was es gibt. Wie viel davon wo liegt, zeigt die Bestand-Seite (/stock). Im Code heißt es weiter Product. *@
-<PageHeader Title="Katalog">
+<PageHeader Title="@T("Katalog")">
     <Actions>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Category" Href="products/categories">Kategorien</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Category" Href="products/categories">@T("Kategorien")</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="() => OpenDialogAsync(null)">Neu</MudButton>
+                   OnClick="() => OpenDialogAsync(null)">@T("Neu")</MudButton>
     </Actions>
 </PageHeader>
 
 <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="4" Class="mb-3">
-    <MudTextField @bind-Value="_search" Placeholder="Suchen…" Adornment="Adornment.Start"
+    <MudTextField @bind-Value="_search" Placeholder="@T("Suchen…")" Adornment="Adornment.Start"
                   AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 220px; flex: 1;" />
     @* Gefiltert wird auf dem Server (?categoryId=), anders als die Suche: Die ginge nur im Client (Collation, siehe InventoryDbContext). *@
-    <MudSelect T="Guid?" Value="_categoryId" ValueChanged="OnCategoryChanged" Label="Kategorie" Clearable="true"
+    <MudSelect T="Guid?" Value="_categoryId" ValueChanged="OnCategoryChanged" Label="@T("Kategorie")" Clearable="true"
                Variant="Variant.Outlined" Margin="Margin.Dense" ToStringFunc="CategoryName" Style="min-width: 180px; max-width: 240px;">
         @foreach (var category in _categories)
         {
             <MudSelectItem T="Guid?" Value="category.Id">@category.Name</MudSelectItem>
         }
     </MudSelect>
-    <MudSwitch T="bool" Value="_foodOnly" ValueChanged="OnFoodOnlyChanged" Color="Color.Primary" Label="Nur Lebensmittel" />
-    <MudSwitch T="bool" Value="_includeArchived" ValueChanged="OnIncludeArchivedChanged" Label="Archivierte" />
+    <MudSwitch T="bool" Value="_foodOnly" ValueChanged="OnFoodOnlyChanged" Color="Color.Primary" Label="@T("Nur Lebensmittel")" />
+    <MudSwitch T="bool" Value="_includeArchived" ValueChanged="OnIncludeArchivedChanged" Label="@T("Archivierte")" />
 </MudStack>
 
 @if (_error is not null)
@@ -45,10 +45,10 @@ else
     {
         <MudPaper Outlined="true" Class="pa-2 mb-3">
             <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="3">
-                <MudText Typo="Typo.body2">@_selectedProducts.Count ausgewählt</MudText>
+                <MudText Typo="Typo.body2">@T($"{_selectedProducts.Count} ausgewählt")</MudText>
                 <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteOutline"
                            Disabled="_bulkBusy" OnClick="DeleteSelectedAsync">
-                    Löschen
+                    @T("Löschen")
                 </MudButton>
             </MudStack>
         </MudPaper>
@@ -58,74 +58,74 @@ else
               Loading="_loading" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm"
               Elevation="0" Outlined="true">
         <HeaderContent>
-            <MudTh>Name</MudTh>
-            <MudTh>Kategorie</MudTh>
-            <MudTh>Lebensmittelgruppe</MudTh>
-            <MudTh>Ernährung / Allergene</MudTh>
-            <MudTh>Einheit</MudTh>
+            <MudTh>@T("Name")</MudTh>
+            <MudTh>@T("Kategorie")</MudTh>
+            <MudTh>@T("Lebensmittelgruppe")</MudTh>
+            <MudTh>@T("Ernährung / Allergene")</MudTh>
+            <MudTh>@T("Einheit")</MudTh>
             @if (Features.StorageEnabled)
             {
-                <MudTh>Lagerort</MudTh>
+                <MudTh>@T("Lagerort")</MudTh>
             }
             <MudTh></MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Name">
+            <MudTd DataLabel="@T("Name")">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <Thumbnail Src="@ImageUrls.Product(context.ImageId)" Alt="@context.Name" Icon="@Icons.Material.Outlined.Restaurant" />
                     <MudText Typo="Typo.body1" Style="@(context.IsArchived ? "text-decoration: line-through;" : null)">@context.Name</MudText>
                     @if (context.DeletionRequestedAt is not null)
                     {
-                        <MudTooltip Text="Wird gelöscht, sobald kein Bestand mehr da ist und kein Rezept es nutzt.">
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Löschen vorgemerkt</MudChip>
+                        <MudTooltip Text="@T("Wird gelöscht, sobald kein Bestand mehr da ist und kein Rezept es nutzt.")">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@T("Löschen vorgemerkt")</MudChip>
                         </MudTooltip>
                     }
                 </MudStack>
             </MudTd>
-            <MudTd DataLabel="Kategorie">@CategoryName(context.CategoryId)</MudTd>
-            <MudTd DataLabel="Lebensmittelgruppe">@(context.Food?.Category.ToLabel() ?? "kein Lebensmittel")</MudTd>
-            <MudTd DataLabel="Ernährung">
+            <MudTd DataLabel="@T("Kategorie")">@CategoryName(context.CategoryId)</MudTd>
+            <MudTd DataLabel="@T("Lebensmittelgruppe")">@(context.Food?.Category.ToLabel() ?? T("kein Lebensmittel"))</MudTd>
+            <MudTd DataLabel="@T("Ernährung")">
                 <DietChips Diet="context.Food?.Diet" Allergens="context.Food?.Allergens" />
             </MudTd>
-            <MudTd DataLabel="Einheit">@context.DefaultUnit.ToLabel()</MudTd>
+            <MudTd DataLabel="@T("Einheit")">@context.DefaultUnit.ToLabel()</MudTd>
             @if (Features.StorageEnabled)
             {
-                <MudTd DataLabel="Lagerort">@LocationName(context.DefaultStorageLocationId)</MudTd>
+                <MudTd DataLabel="@T("Lagerort")">@LocationName(context.DefaultStorageLocationId)</MudTd>
             }
             <MudTd Style="text-align: right; white-space: nowrap;">
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@T("Bearbeiten")"
                                OnClick="() => OpenDialogAsync(context)" />
-                <MudTooltip Text="Varianten">
-                    <MudIconButton Icon="@Icons.Material.Filled.Layers" Size="Size.Small" aria-label="Varianten"
+                <MudTooltip Text="@T("Varianten")">
+                    <MudIconButton Icon="@Icons.Material.Filled.Layers" Size="Size.Small" aria-label="@T("Varianten")"
                                    OnClick="() => OpenVariantsAsync(context)" />
                 </MudTooltip>
                 @if (context.IsArchived)
                 {
                     @* Wiederherstellen hebt auch eine Löschvormerkung auf (Product.Restore). *@
-                    <MudTooltip Text="@(context.DeletionRequestedAt is null ? "Wiederherstellen" : "Löschen abbrechen")">
-                        <MudIconButton Icon="@Icons.Material.Filled.Unarchive" Size="Size.Small" aria-label="Wiederherstellen"
+                    <MudTooltip Text="@(context.DeletionRequestedAt is null ? T("Wiederherstellen") : T("Löschen abbrechen"))">
+                        <MudIconButton Icon="@Icons.Material.Filled.Unarchive" Size="Size.Small" aria-label="@T("Wiederherstellen")"
                                        OnClick="() => SetArchivedAsync(context, false)" />
                     </MudTooltip>
                 }
                 else
                 {
-                    <MudTooltip Text="Archivieren">
-                        <MudIconButton Icon="@Icons.Material.Filled.Archive" Size="Size.Small" aria-label="Archivieren"
+                    <MudTooltip Text="@T("Archivieren")">
+                        <MudIconButton Icon="@Icons.Material.Filled.Archive" Size="Size.Small" aria-label="@T("Archivieren")"
                                        OnClick="() => SetArchivedAsync(context, true)" />
                     </MudTooltip>
                 }
                 @* Grundbestand lässt sich nur archivieren (API: 409). Schon vorgemerkte brauchen keinen zweiten Klick. *@
                 @if (context.Origin != ProductOrigin.Seed && context.DeletionRequestedAt is null)
                 {
-                    <MudTooltip Text="Löschen">
+                    <MudTooltip Text="@T("Löschen")">
                         <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error"
-                                       aria-label="Löschen" OnClick="() => DeleteAsync(context)" />
+                                       aria-label="@T("Löschen")" OnClick="() => DeleteAsync(context)" />
                     </MudTooltip>
                 }
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText Color="Color.Secondary">Keine Produkte gefunden.</MudText>
+            <MudText Color="Color.Secondary">@T("Keine Produkte gefunden.")</MudText>
         </NoRecordsContent>
     </MudTable>
 }
@@ -213,7 +213,7 @@ else
     {
         var parameters = new DialogParameters<ProductDialog> { { d => d.Product, product } };
         var dialog = await DialogService.ShowAsync<ProductDialog>(
-            product is null ? "Neues Produkt" : "Produkt bearbeiten", parameters, Dialogs.Options);
+            product is null ? T("Neues Produkt") : T("Produkt bearbeiten"), parameters, Dialogs.Options);
 
         var result = await dialog.Result;
         if (result is { Canceled: false })
@@ -223,7 +223,7 @@ else
     private async Task OpenVariantsAsync(ProductDto product)
     {
         var parameters = new DialogParameters<ProductVariantsDialog> { { d => d.Product, product } };
-        var dialog = await DialogService.ShowAsync<ProductVariantsDialog>($"Varianten von '{product.Name}'", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<ProductVariantsDialog>(T($"Varianten von '{product.Name}'"), parameters, Dialogs.Options);
         await dialog.Result;
     }
 
@@ -236,7 +236,7 @@ else
             else
                 await ProductsApi.RestoreAsync(product.Id);
 
-            Snackbar.Add(archive ? $"'{product.Name}' archiviert." : $"'{product.Name}' wiederhergestellt.", Severity.Success);
+            Snackbar.Add(archive ? T($"'{product.Name}' archiviert.") : T($"'{product.Name}' wiederhergestellt."), Severity.Success);
             await LoadAsync();
         }
         catch (ApiException ex)
@@ -249,10 +249,9 @@ else
     private async Task DeleteAsync(ProductDto product)
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Produkt löschen",
-            $"'{product.Name}' löschen? Liegt noch Bestand im Lager oder nutzt ein Rezept das Produkt, wird es archiviert "
-            + "und automatisch gelöscht, sobald beides nicht mehr der Fall ist.",
-            yesText: "Löschen", cancelText: "Abbrechen");
+            T("Produkt löschen"),
+            T($"'{product.Name}' löschen? Liegt noch Bestand im Lager oder nutzt ein Rezept das Produkt, wird es archiviert und automatisch gelöscht, sobald beides nicht mehr der Fall ist."),
+            yesText: T("Löschen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 
@@ -260,8 +259,8 @@ else
         {
             var deleted = await ProductsApi.DeleteAsync(product.Id);
             Snackbar.Add(deleted
-                    ? $"'{product.Name}' gelöscht."
-                    : $"'{product.Name}' ist noch in Bestand oder Rezepten und wurde zum Löschen vorgemerkt.",
+                    ? T($"'{product.Name}' gelöscht.")
+                    : T($"'{product.Name}' ist noch in Bestand oder Rezepten und wurde zum Löschen vorgemerkt."),
                 deleted ? Severity.Success : Severity.Info);
             await LoadAsync();
         }
@@ -280,10 +279,9 @@ else
 
         var toDelete = _selectedProducts.ToList();
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Produkte löschen",
-            $"{toDelete.Count} Produkte löschen? Liegt noch Bestand im Lager oder nutzt ein Rezept eines davon, wird es "
-            + "archiviert und automatisch gelöscht, sobald beides nicht mehr der Fall ist.",
-            yesText: "Löschen", cancelText: "Abbrechen");
+            T("Produkte löschen"),
+            T($"{toDelete.Count} Produkte löschen? Liegt noch Bestand im Lager oder nutzt ein Rezept eines davon, wird es archiviert und automatisch gelöscht, sobald beides nicht mehr der Fall ist."),
+            yesText: T("Löschen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 
@@ -307,7 +305,7 @@ else
         _bulkBusy = false;
 
         var failed = toDelete.Count - deleted - pending;
-        Snackbar.Add($"{deleted} gelöscht, {pending} vorgemerkt" + (failed > 0 ? $", {failed} fehlgeschlagen." : "."),
+        Snackbar.Add(T($"{deleted} gelöscht, {pending} vorgemerkt.") + (failed > 0 ? T($" {failed} fehlgeschlagen.") : ""),
             failed == 0 ? Severity.Success : Severity.Warning);
         _selectedProducts = [];
         await LoadAsync();

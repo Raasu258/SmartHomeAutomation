@@ -5,14 +5,14 @@
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3">
-            <MudNumericField T="decimal" @bind-Value="_amount" Label="@($"Tatsächliche Menge ({Entry.Unit.ToLabel()})")" Format="0.###"
+            <MudNumericField T="decimal" @bind-Value="_amount" Label="@T($"Tatsächliche Menge ({Entry.Unit.ToLabel()})")" Format="0.###"
                              Min="0" HideSpinButtons="true" AutoFocus="true" />
-            <MudDatePicker @bind-Date="_bestBefore" Label="Mindestens haltbar bis" DateFormat="dd.MM.yyyy" Clearable="true" />
+            <MudDatePicker @bind-Date="_bestBefore" Label="@T("Mindestens haltbar bis")" DateFormat="@Labels.DateFormat" Clearable="true" />
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _amount <= 0)">Speichern</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Abbrechen")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _amount <= 0)">@T("Speichern")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -38,7 +38,7 @@
         {
             var bestBefore = _bestBefore is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
             await StockApi.CorrectAsync(Entry.Id, new CorrectStockEntryRequest(_amount, Entry.Unit, bestBefore));
-            Snackbar.Add("Charge korrigiert.", Severity.Success);
+            Snackbar.Add(T("Charge korrigiert."), Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }
         catch (ApiException ex)

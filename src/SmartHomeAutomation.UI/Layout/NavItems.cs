@@ -14,10 +14,10 @@ internal static class NavItems
     // und Kategorien (/products/categories) Unterseiten mit eigenem Button statt eigener Menüpunkt.
     public static readonly IReadOnlyList<NavItem> All =
     [
-        new("", "Start", Icons.Material.Filled.Home, NavLinkMatch.All),
-        new("stock", "Bestand", Icons.Material.Filled.Kitchen, RequiresStorage: true),
-        new("products", "Katalog", Icons.Material.Filled.Inventory2),
-        new("recipes", "Rezepte", Icons.Material.Filled.MenuBook),
-        new("jobs", "Jobs", Icons.Material.Filled.Event),
+        new("", T("Start"), Icons.Material.Filled.Home, NavLinkMatch.All),
+        new("stock", T("Bestand"), Icons.Material.Filled.Kitchen, RequiresStorage: true),
+        new("products", T("Katalog"), Icons.Material.Filled.Inventory2),
+        new("recipes", T("Rezepte"), Icons.Material.Filled.MenuBook),
+        new("jobs", T("Jobs"), Icons.Material.Filled.Event),
     ];
 }

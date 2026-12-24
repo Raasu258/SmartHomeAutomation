@@ -5,14 +5,14 @@
     <DialogContent>
         <MudStack Spacing="3">
             <MudText Typo="Typo.body2" Color="Color.Secondary">
-                Frei verfügbar: <b>@FormatAmount(Available, Product.DefaultUnit)</b>. Zuerst ablaufende Chargen werden zuerst verbraucht.
+                @T("Frei verfügbar:") <b>@FormatAmount(Available, Product.DefaultUnit)</b>. @T("Zuerst ablaufende Chargen werden zuerst verbraucht.")
             </MudText>
 
             <MudStack Row="true" Spacing="2">
-                <MudNumericField T="decimal" @bind-Value="_amount" Label="Menge" Format="0.###" Min="0" HideSpinButtons="true"
+                <MudNumericField T="decimal" @bind-Value="_amount" Label="@T("Menge")" Format="0.###" Min="0" HideSpinButtons="true"
                                  AutoFocus="true" Style="flex: 2;" />
                 @* Wie beim Einlagern: nur Einheiten, die sich in die Einheit des Produkts umrechnen lassen. *@
-                <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="Einheit" ToStringFunc="u => u.ToLabel()" Style="flex: 1;">
+                <MudSelect T="MeasuringUnit" @bind-Value="_unit" Label="@T("Einheit")" ToStringFunc="u => u.ToLabel()" Style="flex: 1;">
                     @foreach (var unit in SelectableUnits)
                     {
                         <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
@@ -22,19 +22,19 @@
 
             @* Abkürzung für "Packung leer": nimmt genau den Restbestand in der Einheit des Produkts. *@
             <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.DeleteSweep"
-                       OnClick="TakeAll" Style="align-self: flex-start;">Alles</MudButton>
+                       OnClick="TakeAll" Style="align-self: flex-start;">@T("Alles")</MudButton>
 
             @if (Product.DeletionRequestedAt is not null)
             {
                 <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Das Produkt ist zum Löschen vorgemerkt. Ist der Bestand leer und nutzt es kein Rezept mehr, wird es gelöscht.
+                    @T("Das Produkt ist zum Löschen vorgemerkt. Ist der Bestand leer und nutzt es kein Rezept mehr, wird es gelöscht.")
                 </MudAlert>
             }
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(!CanSave)">Entnehmen</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Abbrechen")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(!CanSave)">@T("Entnehmen")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -70,7 +70,7 @@
         {
             await StockApi.ConsumeAsync(Product.Id, new ConsumeStockRequest(_amount, _unit));
 
-            Snackbar.Add($"{_amount:0.###} {_unit.ToLabel()} {Product.Name} entnommen.", Severity.Success);
+            Snackbar.Add(T($"{_amount:0.###} {_unit.ToLabel()} {Product.Name} entnommen."), Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }
         catch (ApiException ex)

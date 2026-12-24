@@ -2,54 +2,68 @@
 @inject IServerSettings ServerSettings
 @inject ServerApi ServerApi
 @inject AppFeatures Features
+@inject LanguageSettings LanguageSettings
 @inject AuthState Auth
 @inject AuthApi AuthApi
 @inject ISnackbar Snackbar
 
-<PageTitle>Einstellungen</PageTitle>
+<PageTitle>@T("Einstellungen")</PageTitle>
 
-<PageHeader Title="Einstellungen" />
+<PageHeader Title="@T("Einstellungen")" />
 
 <MudPaper Outlined="true" Class="pa-4">
-    <MudText Typo="Typo.h6" Class="mb-2">Server</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2">@T("Sprache")</MudText>
+    <MudToggleGroup T="string" Value="@Languages.Current" ValueChanged="LanguageSettings.ChangeAsync"
+                    Color="Color.Primary" Style="max-width: 320px;" aria-label="@T("Sprache")">
+        @foreach (var language in Languages.All)
+        {
+            <MudToggleItem Value="@language.Code">@language.Name</MudToggleItem>
+        }
+    </MudToggleGroup>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+        @T("Gilt für dieses Gerät. Namen von Produkten und Rezepten bleiben, wie sie eingegeben wurden.")
+    </MudText>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="pa-4 mt-4">
+    <MudText Typo="Typo.h6" Class="mb-2">@T("Server")</MudText>
 
     @if (ServerSettings.IsEditable)
     {
-        <MudTextField @bind-Value="_address" Label="Adresse der API" Placeholder="http://192.168.178.20:8080"
-                      HelperText="Emulator: http://10.0.2.2:8080 · Handy im WLAN: IP des Rechners, auf dem Docker läuft"
+        <MudTextField @bind-Value="_address" Label="@T("Adresse der API")" Placeholder="http://192.168.178.20:8080"
+                      HelperText="@T("Emulator: http://10.0.2.2:8080 · Handy im WLAN: IP des Rechners, auf dem Docker läuft")"
                       InputType="InputType.Url" />
     }
     else
     {
         <MudText>@ServerSettings.BaseAddress</MudText>
-        <MudText Typo="Typo.caption" Color="Color.Secondary">Im Browser wird immer der Server genutzt, von dem die Seite kommt.</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@T("Im Browser wird immer der Server genutzt, von dem die Seite kommt.")</MudText>
     }
 
     <MudStack Row="true" Spacing="2" Class="mt-4">
-        <MudButton Variant="Variant.Outlined" OnClick="TestAsync" Disabled="_testing">Verbindung testen</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="TestAsync" Disabled="_testing">@T("Verbindung testen")</MudButton>
         @if (ServerSettings.IsEditable)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => TrySave()">Speichern</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => TrySave()">@T("Speichern")</MudButton>
         }
     </MudStack>
 </MudPaper>
 
 @* Gilt für alle Geräte (liegt auf dem Server). Ausschalten blendet nur aus, gelöscht wird nichts. *@
 <MudPaper Outlined="true" Class="pa-4 mt-4">
-    <MudText Typo="Typo.h6" Class="mb-2">Funktionen</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2">@T("Funktionen")</MudText>
     <MudSwitch T="bool" Value="Features.StorageEnabled" ValueChanged="SetStorageEnabledAsync" Color="Color.Primary"
-               Disabled="_savingFeatures" Label="Lager & Lagerorte" />
+               Disabled="_savingFeatures" Label="@T("Lager & Lagerorte")" />
     <MudText Typo="Typo.caption" Color="Color.Secondary">
-        Aus: kein Lager-Menüpunkt, keine Lagerorte bei Produkten. Praktisch, wenn nur Rezepte genutzt werden.
-        Bereits gepflegte Lagerorte bleiben erhalten.
+        @T("Aus: kein Lager-Menüpunkt, keine Lagerorte bei Produkten. Praktisch, wenn nur Rezepte genutzt werden. Bereits gepflegte Lagerorte bleiben erhalten.")
     </MudText>
 </MudPaper>
 
 @if (Auth.Current is AuthState.Status.SignedIn)
 {
     <MudPaper Outlined="true" Class="pa-4 mt-4">
-        <MudText Typo="Typo.h6" Class="mb-2">Anmeldung</MudText>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Logout" OnClick="LogoutAsync">Abmelden</MudButton>
+        <MudText Typo="Typo.h6" Class="mb-2">@T("Anmeldung")</MudText>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Logout" OnClick="LogoutAsync">@T("Abmelden")</MudButton>
     </MudPaper>
 }
 
@@ -70,7 +84,7 @@
         try
         {
             await Features.SetStorageEnabledAsync(enabled);
-            Snackbar.Add(enabled ? "Lager eingeschaltet." : "Lager ausgeblendet.", Severity.Success);
+            Snackbar.Add(enabled ? T("Lager eingeschaltet.") : T("Lager ausgeblendet."), Severity.Success);
         }
         catch (ApiException ex)
         {
@@ -98,13 +112,13 @@
     {
         if (!ServerAddress.TryParse(_address, out var address))
         {
-            Snackbar.Add("Ungültige Adresse. Beispiel: http://192.168.178.20:8080", Severity.Error);
+            Snackbar.Add(T("Ungültige Adresse. Beispiel: http://192.168.178.20:8080"), Severity.Error);
             return false;
         }
 
         ServerSettings.Change(address);
         _address = address.ToString();
-        Snackbar.Add("Gespeichert.", Severity.Success);
+        Snackbar.Add(T("Gespeichert."), Severity.Success);
         return true;
     }
 
@@ -118,7 +132,7 @@
         try
         {
             await ServerApi.PingAsync();
-            Snackbar.Add("Verbindung klappt.", Severity.Success);
+            Snackbar.Add(T("Verbindung klappt."), Severity.Success);
         }
         catch (ApiException ex)
         {

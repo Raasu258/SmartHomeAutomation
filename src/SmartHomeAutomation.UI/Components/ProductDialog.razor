@@ -10,9 +10,9 @@
         <MudStack Spacing="3">
             <ImagePicker CurrentSrc="@ImageUrls.Product(Product?.ImageId)" @bind-Change="_image" Icon="@Icons.Material.Outlined.Restaurant" />
 
-            <MudTextField @bind-Value="_name" Label="Name" MaxLength="100" AutoFocus="true" Immediate="true" />
+            <MudTextField @bind-Value="_name" Label="@T("Name")" MaxLength="100" AutoFocus="true" Immediate="true" />
 
-            <MudSelect T="MeasuringUnit" Value="_unit" ValueChanged="ChangeUnit" Label="Standard-Einheit" ToStringFunc="u => u.ToLabel()">
+            <MudSelect T="MeasuringUnit" Value="_unit" ValueChanged="ChangeUnit" Label="@T("Standard-Einheit")" ToStringFunc="u => u.ToLabel()">
                 @foreach (var unit in Enum.GetValues<MeasuringUnit>())
                 {
                     <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
@@ -20,10 +20,10 @@
             </MudSelect>
 
             @* Den Typ nachträglich zu ändern lehnt die API ab, deshalb beim Bearbeiten gesperrt. *@
-            <MudSwitch T="bool" @bind-Value="_isFood" Color="Color.Primary" Label="Lebensmittel" Disabled="@(IsEdit || FoodOnly)" />
+            <MudSwitch T="bool" @bind-Value="_isFood" Color="Color.Primary" Label="@T("Lebensmittel")" Disabled="@(IsEdit || FoodOnly)" />
 
             @* Optional. Neue Kategorien legt man unter Produkte → Kategorien an. *@
-            <MudSelect T="Guid?" @bind-Value="_categoryId" Label="Kategorie" Clearable="true" ToStringFunc="CategoryName">
+            <MudSelect T="Guid?" @bind-Value="_categoryId" Label="@T("Kategorie")" Clearable="true" ToStringFunc="CategoryName">
                 @foreach (var category in _categories)
                 {
                     <MudSelectItem T="Guid?" Value="category.Id">@category.Name</MudSelectItem>
@@ -33,8 +33,8 @@
             @if (Features.StorageEnabled)
             {
                 @* Optional: Wer keinen Lagerort pflegt, lässt das Feld leer. *@
-                <MudSelect T="Guid?" @bind-Value="_locationId" Label="Standard-Lagerort" Clearable="true"
-                           HelperText="Optional. Wird beim Einlagern vorgeschlagen." ToStringFunc="LocationName">
+                <MudSelect T="Guid?" @bind-Value="_locationId" Label="@T("Standard-Lagerort")" Clearable="true"
+                           HelperText="@T("Optional. Wird beim Einlagern vorgeschlagen.")" ToStringFunc="LocationName">
                     @foreach (var location in _locations)
                     {
                         <MudSelectItem T="Guid?" Value="location.Id">@location.Name (@location.Kind.ToLabel())</MudSelectItem>
@@ -44,32 +44,32 @@
 
             @if (Features.StorageEnabled)
             {
-                <MudSwitch T="bool" @bind-Value="_isAlwaysAvailable" Color="Color.Primary" Label="Immer verfügbar (z. B. Leitungswasser)" />
+                <MudSwitch T="bool" @bind-Value="_isAlwaysAvailable" Color="Color.Primary" Label="@T("Immer verfügbar (z. B. Leitungswasser)")" />
                 @if (!_isAlwaysAvailable)
                 {
-                    <MudNumericField T="decimal?" @bind-Value="_minimumStock" Label="@($"Mindestbestand ({_unit.ToLabel()})")" Format="0.###"
+                    <MudNumericField T="decimal?" @bind-Value="_minimumStock" Label="@T($"Mindestbestand ({_unit.ToLabel()})")" Format="0.###"
                                      Min="0" HideSpinButtons="true" Clearable="true"
-                                     HelperText="Optional. Ist weniger da, kommt es auf die Einkaufsliste." />
+                                     HelperText="@T("Optional. Ist weniger da, kommt es auf die Einkaufsliste.")" />
                 }
             }
 
             @if (_isFood)
             {
-                <MudSelect T="FoodCategory" @bind-Value="_category" Label="Lebensmittelgruppe" ToStringFunc="c => c.ToLabel()">
+                <MudSelect T="FoodCategory" @bind-Value="_category" Label="@T("Lebensmittelgruppe")" ToStringFunc="c => c.ToLabel()">
                     @foreach (var category in Enum.GetValues<FoodCategory>())
                     {
                         <MudSelectItem T="FoodCategory" Value="category">@category.ToLabel()</MudSelectItem>
                     }
                 </MudSelect>
 
-                <MudSelect T="DietType" @bind-Value="_diet" Label="Ernährungsform" ToStringFunc="d => d.ToLabel()">
+                <MudSelect T="DietType" @bind-Value="_diet" Label="@T("Ernährungsform")" ToStringFunc="d => d.ToLabel()">
                     @foreach (var diet in Enum.GetValues<DietType>())
                     {
                         <MudSelectItem T="DietType" Value="diet">@diet.ToLabel()</MudSelectItem>
                     }
                 </MudSelect>
 
-                <MudSelect T="Allergen" @bind-SelectedValues="_allergens" MultiSelection="true" Label="Allergene"
+                <MudSelect T="Allergen" @bind-SelectedValues="_allergens" MultiSelection="true" Label="@T("Allergene")"
                            ToStringFunc="a => a.ToLabel()">
                     @foreach (var allergen in Enum.GetValues<Allergen>())
                     {
@@ -77,8 +77,8 @@
                     }
                 </MudSelect>
 
-                <MudSelect T="DosingKind?" @bind-Value="_dosing" Label="Dosierbar" Clearable="true" ToStringFunc="@(d => d?.ToLabel() ?? "")"
-                           HelperText="Optional. Kann eine Maschine die Zutat abmessen?">
+                <MudSelect T="DosingKind?" @bind-Value="_dosing" Label="@T("Dosierbar")" Clearable="true" ToStringFunc="@(d => d?.ToLabel() ?? "")"
+                           HelperText="@T("Optional. Kann eine Maschine die Zutat abmessen?")">
                     @foreach (var dosing in Enum.GetValues<DosingKind>())
                     {
                         <MudSelectItem T="DosingKind?" Value="dosing">@dosing.ToLabel()</MudSelectItem>
@@ -88,9 +88,9 @@
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Abbrechen</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Abbrechen")</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">Speichern</MudButton>
+                   Disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">@T("Speichern")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -133,7 +133,7 @@
         }
         catch (ApiException ex)
         {
-            Snackbar.Add($"Kategorien nicht geladen: {ex.Message}", Severity.Warning);
+            Snackbar.Add(T($"Kategorien nicht geladen: {ex.Message}"), Severity.Warning);
         }
 
         await Features.EnsureLoadedAsync();
@@ -147,7 +147,7 @@
         catch (ApiException ex)
         {
             // Kein Grund, den ganzen Dialog zu blockieren: Ohne Liste kann man trotzdem speichern.
-            Snackbar.Add($"Lagerorte nicht geladen: {ex.Message}", Severity.Warning);
+            Snackbar.Add(T($"Lagerorte nicht geladen: {ex.Message}"), Severity.Warning);
         }
     }
 
@@ -203,7 +203,7 @@
                     MinimumStock: minimum, IsAlwaysAvailable: _isAlwaysAvailable));
 
             saved = await ApplyImageAsync(saved);
-            Snackbar.Add($"'{saved.Name}' gespeichert.", Severity.Success);
+            Snackbar.Add(T($"'{saved.Name}' gespeichert."), Severity.Success);
             MudDialog.Close(DialogResult.Ok(saved));
         }
         catch (ApiException ex)
@@ -227,7 +227,7 @@
         }
         catch (ApiException ex)
         {
-            Snackbar.Add($"Bild nicht gespeichert: {ex.Message}", Severity.Warning);
+            Snackbar.Add(T($"Bild nicht gespeichert: {ex.Message}"), Severity.Warning);
             return saved;
         }
     }

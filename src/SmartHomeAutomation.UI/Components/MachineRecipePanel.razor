@@ -1,17 +1,17 @@
 @* Das Maschinenrezept auf der Rezeptseite: Schritte zum Lesen, und was daran noch Handarbeit ist. *@
 <MudPaper Outlined="true" Class="pa-4">
     <div class="d-flex align-center gap-2 mb-1">
-        <MudText Typo="Typo.h6" Style="flex: 1;">Maschinenrezept</MudText>
+        <MudText Typo="Typo.h6" Style="flex: 1;">@T("Maschinenrezept")</MudText>
         <MudButton Size="Size.Small" Href="@($"recipes/{Recipe.Id}/machine")"
                    StartIcon="@(Machine is null ? Icons.Material.Filled.Add : Icons.Material.Filled.Edit)">
-            @(Machine is null ? "Anlegen" : "Bearbeiten")
+            @(Machine is null ? T("Anlegen") : T("Bearbeiten"))
         </MudButton>
     </div>
 
     @if (Machine is null)
     {
         <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Noch keins. Ein Job mit diesem Rezept ist eine Checkliste, die man von Hand abarbeitet.
+            @T("Noch keins. Ein Job mit diesem Rezept ist eine Checkliste, die man von Hand abarbeitet.")
         </MudText>
     }
     else
@@ -19,7 +19,7 @@
         @if (Machine.IsOutdated)
         {
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">
-                Das Rezept wurde geändert. Bitte das Maschinenrezept prüfen und speichern, vorher kocht die Küche es nicht.
+                @T("Das Rezept wurde geändert. Bitte das Maschinenrezept prüfen und speichern, vorher kocht die Küche es nicht.")
             </MudAlert>
         }
         @foreach (var step in Machine.Steps)
@@ -27,7 +27,7 @@
             @if (step.RecipeStep != Machine.Steps.ElementAtOrDefault(step.Order - 2)?.RecipeStep || step.Order == 1)
             {
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2" Style="display: block;">
-                    @(Recipe.Steps.FirstOrDefault(s => s.Order == step.RecipeStep)?.Name ?? "Zusätzlich")
+                    @(Recipe.Steps.FirstOrDefault(s => s.Order == step.RecipeStep)?.Name ?? T("Zusätzlich"))
                 </MudText>
             }
             <div class="d-flex align-center gap-2 py-1">
@@ -45,15 +45,15 @@
         <MudDivider Class="my-3" />
         @if (Machine.IsOutdated)
         {
-            <MudText Typo="Typo.body2" Color="Color.Secondary">Ob es allein kochbar ist, zeigt sich nach dem Prüfen.</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@T("Ob es allein kochbar ist, zeigt sich nach dem Prüfen.")</MudText>
         }
         else if (Machine.Issues.Count == 0)
         {
-            <MudText Typo="Typo.body2" Color="Color.Success">Eine voll ausgestattete Küche kocht das allein.</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Success">@T("Eine voll ausgestattete Küche kocht das allein.")</MudText>
         }
         else
         {
-            <MudText Typo="Typo.body2" Color="Color.Secondary">Ganz ohne Hilfe geht es noch nicht:</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@T("Ganz ohne Hilfe geht es noch nicht:")</MudText>
             @foreach (var issue in Machine.Issues)
             {
                 <MudText Typo="Typo.body2">• @issue</MudText>
@@ -67,6 +67,8 @@
 
     private MachineRecipeDto? Machine => Recipe.MachineRecipe;
 
+    private static string Duration(MachineStepDto step) => TimeSpan.FromSeconds(step.Seconds).ToExactLabel();
+
     private static string Describe(MachineStepDto step)
     {
         var product = step.ProductId is null ? null : $"{step.Amount:0.###} {step.Unit?.ToLabel()} {step.ProductName}";
@@ -76,8 +78,8 @@
             [
                 product,
                 step.TargetTemperature is null ? null : $"{step.TargetTemperature} °C",
-                step.Seconds == 0 ? null : TimeSpan.FromSeconds(step.Seconds).ToExactLabel() + (step.Kind == MachineStepKind.Heat ? " halten" : ""),
-                step.Power is null ? null : $"{step.Power} % Leistung",
+                step.Seconds == 0 ? null : step.Kind == MachineStepKind.Heat ? T($"{Duration(step)} halten") : Duration(step),
+                step.Power is null ? null : T($"{step.Power} % Leistung"),
             ];
         return string.Join(" · ", parts.OfType<string>());
     }

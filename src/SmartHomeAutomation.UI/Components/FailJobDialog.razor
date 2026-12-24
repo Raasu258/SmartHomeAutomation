@@ -11,30 +11,30 @@
         }
         else if (_lines.Count == 0)
         {
-            <MudText Typo="Typo.body2">Für diesen Job ist nichts reserviert. Am Bestand ändert sich nichts.</MudText>
+            <MudText Typo="Typo.body2">@T("Für diesen Job ist nichts reserviert. Am Bestand ändert sich nichts.")</MudText>
         }
         else
         {
             <MudStack Spacing="2">
                 <MudText Typo="Typo.body2">
-                    Trage ein, was verbraucht oder verdorben ist. Alles andere ist danach wieder frei.
+                    @T("Trage ein, was verbraucht oder verdorben ist. Alles andere ist danach wieder frei.")
                 </MudText>
                 <MudStack Row="true" Spacing="2">
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => SetAll(lost: false)">Nichts verloren</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => SetAll(lost: true)">Alles verloren</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => SetAll(lost: false)">@T("Nichts verloren")</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => SetAll(lost: true)">@T("Alles verloren")</MudButton>
                 </MudStack>
                 @foreach (var line in _lines)
                 {
                     <MudNumericField T="decimal" @bind-Value="line.Lost" Format="0.###" Min="0" Max="line.Reserved.Amount" HideSpinButtons="true"
-                                     Label="@($"{line.Name}: verloren ({line.Reserved.Unit.ToLabel()})")"
-                                     HelperText="@($"Reserviert: {line.Reserved.Amount:0.###} {line.Reserved.Unit.ToLabel()}")" />
+                                     Label="@T($"{line.Name}: verloren ({line.Reserved.Unit.ToLabel()})")"
+                                     HelperText="@T($"Reserviert: {line.Reserved.Amount:0.###} {line.Reserved.Unit.ToLabel()}")" />
                 }
             </MudStack>
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Cancel()">Weiterkochen</MudButton>
-        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _lines is null)">Job abbrechen</MudButton>
+        <MudButton OnClick="() => MudDialog.Cancel()">@T("Weiterkochen")</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _lines is null)">@T("Job abbrechen")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -60,7 +60,7 @@
             var reserved = JobsApi.GetReservedAsync(JobId);
             // Auch archivierte: Ihr Restbestand darf noch verkocht werden.
             var names = (await ProductsApi.GetAllAsync(includeArchived: true)).ToDictionary(p => p.Id, p => p.Name);
-            _lines = (await reserved).Select(r => new Line(names.GetValueOrDefault(r.ProductId, "Produkt"), r)).ToList();
+            _lines = (await reserved).Select(r => new Line(names.GetValueOrDefault(r.ProductId, T("Produkt")), r)).ToList();
         }
         catch (ApiException ex)
         {

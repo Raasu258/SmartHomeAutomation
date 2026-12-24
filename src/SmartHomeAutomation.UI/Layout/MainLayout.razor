@@ -26,8 +26,8 @@
 
         <MudSpacer />
         <MudIconButton Icon="@(_darkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
-                       Color="Color.Inherit" OnClick="() => _darkMode = !_darkMode" aria-label="Farbschema wechseln" />
-        <MudIconButton Icon="@Icons.Material.Filled.Settings" Color="Color.Inherit" Href="settings" aria-label="Einstellungen" />
+                       Color="Color.Inherit" OnClick="() => _darkMode = !_darkMode" aria-label="@T("Farbschema wechseln")" />
+        <MudIconButton Icon="@Icons.Material.Filled.Settings" Color="Color.Inherit" Href="settings" aria-label="@T("Einstellungen")" />
     </MudAppBar>
 
     <MudMainContent Class="main-content">

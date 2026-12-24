@@ -12,7 +12,7 @@
 <PageHeader Title="@Title" BackHref="@(IsNew ? "recipes" : $"recipes/{Id}")">
     <Actions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="@(_saving || _loading || _error is not null)">Speichern</MudButton>
+                   OnClick="SaveAsync" Disabled="@(_saving || _loading || _error is not null)">@T("Speichern")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -33,25 +33,25 @@ else
                     <ImagePicker CurrentSrc="@ImageUrls.Recipe(_imageId)" @bind-Change="_image" Icon="@Icons.Material.Filled.MenuBook" />
                 </MudItem>
                 <MudItem xs="12" sm="8">
-                    <MudTextField @bind-Value="_name" Label="Name" MaxLength="200" />
+                    <MudTextField @bind-Value="_name" Label="@T("Name")" MaxLength="200" />
                 </MudItem>
                 <MudItem xs="6" sm="4">
-                    <MudNumericField T="int" @bind-Value="_servings" Label="Portionen" Min="1" />
+                    <MudNumericField T="int" @bind-Value="_servings" Label="@T("Portionen")" Min="1" />
                 </MudItem>
                 @if (IsNew)
                 {
                     <MudItem xs="6" sm="4">
-                        <MudTextField @bind-Value="_creator" Label="Ersteller" MaxLength="100" />
+                        <MudTextField @bind-Value="_creator" Label="@T("Ersteller")" MaxLength="100" />
                     </MudItem>
                 }
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="_description" Label="Beschreibung" Lines="2" MaxLength="500" />
+                    <MudTextField @bind-Value="_description" Label="@T("Beschreibung")" Lines="2" MaxLength="500" />
                 </MudItem>
             </MudGrid>
         </MudPaper>
 
         <MudPaper Outlined="true" Class="pa-4">
-            <MudText Typo="Typo.h6" Class="mb-2">Zutaten</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Zutaten")</MudText>
             @foreach (var row in _ingredients)
             {
                 <MudGrid Spacing="1" Class="mb-2" @key="row">
@@ -60,7 +60,7 @@ else
                         <Thumbnail Src="@ImageUrls.Product(row.Product?.ImageId)" Alt="@row.Product?.Name"
                                    Icon="@Icons.Material.Outlined.Restaurant" />
                         <MudSelect T="ProductDto" Value="row.Product" ValueChanged="p => OnProductChanged(row, p)"
-                                   Label="Lebensmittel" ToStringFunc="p => p?.Name ?? string.Empty">
+                                   Label="@T("Lebensmittel")" ToStringFunc="p => p?.Name ?? string.Empty">
                             @foreach (var product in SelectableProducts(row))
                             {
                                 <MudSelectItem T="ProductDto" Value="product">
@@ -70,16 +70,16 @@ else
                             }
                         </MudSelect>
                         @* Fehlt das Lebensmittel noch: direkt hier anlegen, ohne das halb ausgefüllte Rezept zu verlassen. *@
-                        <MudTooltip Text="Neues Lebensmittel anlegen">
+                        <MudTooltip Text="@T("Neues Lebensmittel anlegen")">
                             <MudIconButton Icon="@Icons.Material.Filled.AddCircleOutline" Size="Size.Small"
-                                           OnClick="() => CreateFoodAsync(row)" aria-label="Neues Lebensmittel anlegen" />
+                                           OnClick="() => CreateFoodAsync(row)" aria-label="@T("Neues Lebensmittel anlegen")" />
                         </MudTooltip>
                     </MudItem>
                     <MudItem xs="4" sm="2">
-                        <MudNumericField T="decimal" @bind-Value="row.Amount" Label="Menge" Format="0.###" Min="0" HideSpinButtons="true" />
+                        <MudNumericField T="decimal" @bind-Value="row.Amount" Label="@T("Menge")" Format="0.###" Min="0" HideSpinButtons="true" />
                     </MudItem>
                     <MudItem xs="4" sm="2">
-                        <MudSelect T="MeasuringUnit" @bind-Value="row.Unit" Label="Einheit" ToStringFunc="u => u.ToLabel()">
+                        <MudSelect T="MeasuringUnit" @bind-Value="row.Unit" Label="@T("Einheit")" ToStringFunc="u => u.ToLabel()">
                             @foreach (var unit in SelectableUnits(row))
                             {
                                 <MudSelectItem T="MeasuringUnit" Value="unit">@unit.ToLabel()</MudSelectItem>
@@ -87,19 +87,19 @@ else
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="3" sm="2">
-                        <MudTextField @bind-Value="row.Note" Label="Notiz" />
+                        <MudTextField @bind-Value="row.Note" Label="@T("Notiz")" />
                     </MudItem>
                     <MudItem xs="1" Class="d-flex align-center">
                         <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => RemoveIngredient(row)"
-                                       aria-label="Zutat entfernen" />
+                                       aria-label="@T("Zutat entfernen")" />
                     </MudItem>
                 </MudGrid>
             }
-            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _ingredients.Add(new IngredientRow())">Zutat</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _ingredients.Add(new IngredientRow())">@T("Zutat")</MudButton>
         </MudPaper>
 
         <MudPaper Outlined="true" Class="pa-4">
-            <MudText Typo="Typo.h6" Class="mb-2">Schritte</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Schritte")</MudText>
             @for (var i = 0; i < _steps.Count; i++)
             {
                 var step = _steps[i];
@@ -107,17 +107,17 @@ else
                 <MudPaper Outlined="true" Class="pa-3 mb-3" @key="step">
                     <MudGrid Spacing="1">
                         <MudItem xs="12" sm="8">
-                            <MudTextField @bind-Value="step.Name" Label="@($"Schritt {number}")" MaxLength="200" />
+                            <MudTextField @bind-Value="step.Name" Label="@T($"Schritt {number}")" MaxLength="200" />
                         </MudItem>
                         <MudItem xs="9" sm="3">
-                            <MudNumericField T="int" @bind-Value="step.Minutes" Label="Minuten" Min="0" />
+                            <MudNumericField T="int" @bind-Value="step.Minutes" Label="@T("Minuten")" Min="0" />
                         </MudItem>
                         <MudItem xs="3" sm="1" Class="d-flex align-center">
                             <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="() => _steps.Remove(step)"
-                                           aria-label="Schritt entfernen" />
+                                           aria-label="@T("Schritt entfernen")" />
                         </MudItem>
                         <MudItem xs="12">
-                            <MudTextField @bind-Value="step.Description" Label="Beschreibung" Lines="2" MaxLength="1000" />
+                            <MudTextField @bind-Value="step.Description" Label="@T("Beschreibung")" Lines="2" MaxLength="1000" />
                         </MudItem>
                     </MudGrid>
 
@@ -126,7 +126,7 @@ else
                     {
                         <MudGrid Spacing="1" @key="usage">
                             <MudItem xs="7" sm="6">
-                                <MudSelect T="IngredientRow" @bind-Value="usage.Ingredient" Label="verwendet"
+                                <MudSelect T="IngredientRow" @bind-Value="usage.Ingredient" Label="@T("verwendet")"
                                            ToStringFunc="r => r?.Product?.Name ?? string.Empty">
                                     @foreach (var ingredient in _ingredients.Where(r => r.Product is not null))
                                     {
@@ -143,15 +143,15 @@ else
                             </MudItem>
                             <MudItem xs="1" Class="d-flex align-center">
                                 <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => step.Usages.Remove(usage)"
-                                               aria-label="Entfernen" />
+                                               aria-label="@T("Entfernen")" />
                             </MudItem>
                         </MudGrid>
                     }
                     <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="() => step.Usages.Add(new UsageRow())"
-                               Disabled="!_ingredients.Any(r => r.Product is not null)">Zutat verwenden</MudButton>
+                               Disabled="!_ingredients.Any(r => r.Product is not null)">@T("Zutat verwenden")</MudButton>
                 </MudPaper>
             }
-            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _steps.Add(new StepRow())">Schritt</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _steps.Add(new StepRow())">@T("Schritt")</MudButton>
         </MudPaper>
     </MudStack>
 }
@@ -160,7 +160,7 @@ else
     [Parameter] public Guid? Id { get; set; }
 
     private bool IsNew => Id is null;
-    private string Title => IsNew ? "Neues Rezept" : "Rezept bearbeiten";
+    private string Title => IsNew ? T("Neues Rezept") : T("Rezept bearbeiten");
 
     private IReadOnlyList<ProductDto> _foods = [];
     private string? _name;
@@ -198,7 +198,7 @@ else
             }
             else
             {
-                _error = "Dieses Rezept gibt es nicht (mehr).";
+                _error = T("Dieses Rezept gibt es nicht (mehr).");
             }
         }
         catch (ApiException ex)
@@ -256,7 +256,7 @@ else
     private async Task CreateFoodAsync(IngredientRow row)
     {
         var parameters = new DialogParameters<ProductDialog> { { d => d.FoodOnly, true } };
-        var dialog = await DialogService.ShowAsync<ProductDialog>("Neues Lebensmittel", parameters, Dialogs.Options);
+        var dialog = await DialogService.ShowAsync<ProductDialog>(T("Neues Lebensmittel"), parameters, Dialogs.Options);
 
         if (await dialog.Result is not { Canceled: false, Data: ProductDto created })
             return;
@@ -284,12 +284,12 @@ else
     {
         if (string.IsNullOrWhiteSpace(_name))
         {
-            Snackbar.Add("Bitte einen Namen eingeben.", Severity.Warning);
+            Snackbar.Add(T("Bitte einen Namen eingeben."), Severity.Warning);
             return;
         }
         if (IsNew && string.IsNullOrWhiteSpace(_creator))
         {
-            Snackbar.Add("Bitte einen Ersteller eingeben.", Severity.Warning);
+            Snackbar.Add(T("Bitte einen Ersteller eingeben."), Severity.Warning);
             return;
         }
 
@@ -320,7 +320,7 @@ else
                 : await RecipesApi.UpdateAsync(Id!.Value, new UpdateRecipeRequest(_name, description, _servings, ingredients, steps));
 
             await ApplyImageAsync(saved);
-            Snackbar.Add("Rezept gespeichert.", Severity.Success);
+            Snackbar.Add(T("Rezept gespeichert."), Severity.Success);
             Navigation.NavigateTo($"recipes/{saved.Id}");
         }
         catch (ApiException ex)
@@ -343,7 +343,7 @@ else
         }
         catch (ApiException ex)
         {
-            Snackbar.Add($"Bild nicht gespeichert: {ex.Message}", Severity.Warning);
+            Snackbar.Add(T($"Bild nicht gespeichert: {ex.Message}"), Severity.Warning);
         }
     }
 

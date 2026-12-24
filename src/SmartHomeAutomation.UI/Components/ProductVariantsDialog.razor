@@ -17,7 +17,7 @@
                 @if (_variants.Count == 0 && _editingId is null)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        Noch keine Varianten. Sie entstehen beim Scannen und beim Kassenzettel oder hier von Hand.
+                        @T("Noch keine Varianten. Sie entstehen beim Scannen und beim Kassenzettel oder hier von Hand.")
                     </MudText>
                 }
 
@@ -31,13 +31,13 @@
                         else if (_movingId == variant.Id)
                         {
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                <MudAutocomplete T="ProductDto" @bind-Value="_moveTarget" Label="@($"'{variant.Name}' umhängen nach")"
+                                <MudAutocomplete T="ProductDto" @bind-Value="_moveTarget" Label="@T($"'{variant.Name}' umhängen nach")"
                                                  SearchFunc="SearchProducts" ToStringFunc="p => p?.Name ?? string.Empty"
                                                  MaxItems="50" ResetValueOnEmptyText="true" CoerceText="true" AutoFocus="true"
                                                  Style="flex: 1;" />
                                 <MudButton Color="Color.Primary" OnClick="() => MoveAsync(variant)"
-                                           Disabled="@(_busy || _moveTarget is null)">Umhängen</MudButton>
-                                <MudButton OnClick="CancelEdit">Abbrechen</MudButton>
+                                           Disabled="@(_busy || _moveTarget is null)">@T("Umhängen")</MudButton>
+                                <MudButton OnClick="CancelEdit">@T("Abbrechen")</MudButton>
                             </MudStack>
                         }
                         else
@@ -47,17 +47,17 @@
                                     <MudText Typo="Typo.body1">@variant.Name</MudText>
                                     <MudText Typo="Typo.caption" Color="Color.Secondary">@Details(variant)</MudText>
                                 </MudStack>
-                                <MudTooltip Text="Bearbeiten">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Bearbeiten"
+                                <MudTooltip Text="@T("Bearbeiten")">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@T("Bearbeiten")"
                                                    OnClick="() => StartEdit(variant)" Disabled="_busy" />
                                 </MudTooltip>
-                                <MudTooltip Text="Anderem Produkt zuordnen">
-                                    <MudIconButton Icon="@Icons.Material.Filled.MoveUp" Size="Size.Small" aria-label="Umhängen"
+                                <MudTooltip Text="@T("Anderem Produkt zuordnen")">
+                                    <MudIconButton Icon="@Icons.Material.Filled.MoveUp" Size="Size.Small" aria-label="@T("Umhängen")"
                                                    OnClick="() => StartMove(variant)" Disabled="_busy" />
                                 </MudTooltip>
-                                <MudTooltip Text="Löschen">
+                                <MudTooltip Text="@T("Löschen")">
                                     <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error"
-                                                   aria-label="Löschen" OnClick="() => DeleteAsync(variant)" Disabled="_busy" />
+                                                   aria-label="@T("Löschen")" OnClick="() => DeleteAsync(variant)" Disabled="_busy" />
                                 </MudTooltip>
                             </MudStack>
                         }
@@ -71,14 +71,14 @@
                 else
                 {
                     <div>
-                        <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="StartCreate" Disabled="_busy">Neue Variante</MudButton>
+                        <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="StartCreate" Disabled="_busy">@T("Neue Variante")</MudButton>
                     </div>
                 }
             }
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => MudDialog.Close()">Schließen</MudButton>
+        <MudButton OnClick="() => MudDialog.Close()">@T("Schließen")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -103,17 +103,17 @@
     private RenderFragment EditForm => __builder =>
     {
         <MudStack Spacing="1">
-            <MudTextField @bind-Value="_name" Label="Name" Placeholder="z. B. 15er Packung" MaxLength="100"
+            <MudTextField @bind-Value="_name" Label="@T("Name")" Placeholder="@T("z. B. 15er Packung")" MaxLength="100"
                           AutoFocus="true" Immediate="true" />
             <MudStack Row="true" Spacing="2">
-                <MudNumericField T="decimal?" @bind-Value="_packageSize" Label="@($"Packungsgröße ({Product.DefaultUnit.ToLabel()})")"
+                <MudNumericField T="decimal?" @bind-Value="_packageSize" Label="@T($"Packungsgröße ({Product.DefaultUnit.ToLabel()})")"
                                  Min="0" HideSpinButtons="true" Clearable="true" Style="flex: 1;" />
-                <MudTextField @bind-Value="_brand" Label="Marke" MaxLength="100" Style="flex: 1;" />
+                <MudTextField @bind-Value="_brand" Label="@T("Marke")" MaxLength="100" Style="flex: 1;" />
             </MudStack>
             <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1">
-                <MudButton OnClick="CancelEdit">Abbrechen</MudButton>
+                <MudButton OnClick="CancelEdit">@T("Abbrechen")</MudButton>
                 <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))">Speichern</MudButton>
+                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))">@T("Speichern")</MudButton>
             </MudStack>
         </MudStack>
     };
@@ -141,8 +141,8 @@
             parts.Add($"{size:0.###} {Product.DefaultUnit.ToLabel()}");
         if (variant.Brand is { } brand)
             parts.Add(brand);
-        parts.Add($"{variant.BarcodeCount} Codes");
-        parts.Add($"{variant.ReceiptAliasCount} Bon-Zuordnungen");
+        parts.Add(T($"{variant.BarcodeCount} Codes"));
+        parts.Add(T($"{variant.ReceiptAliasCount} Bon-Zuordnungen"));
         return string.Join(" · ", parts);
     }
 
@@ -214,7 +214,7 @@
             await VariantsApi.MoveAsync(variant.Id, new MoveProductVariantRequest(target.Id));
             _variants!.Remove(variant);
             _movingId = null;
-            Snackbar.Add($"'{variant.Name}' hängt jetzt an '{target.Name}'.", Severity.Success);
+            Snackbar.Add(T($"'{variant.Name}' hängt jetzt an '{target.Name}'."), Severity.Success);
         }
         catch (ApiException ex)
         {
@@ -230,10 +230,9 @@
     private async Task DeleteAsync(ProductVariantDto variant)
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Variante löschen",
-            $"'{variant.Name}' löschen? Ihre {variant.BarcodeCount} Codes und {variant.ReceiptAliasCount} Bon-Zuordnungen "
-            + "werden mitgelöscht. Der Bestand bleibt.",
-            yesText: "Löschen", cancelText: "Abbrechen");
+            T("Variante löschen"),
+            T($"'{variant.Name}' löschen? Ihre {variant.BarcodeCount} Codes und {variant.ReceiptAliasCount} Bon-Zuordnungen werden mitgelöscht. Der Bestand bleibt."),
+            yesText: T("Löschen"), cancelText: T("Abbrechen"));
         if (confirmed != true)
             return;
 
