@@ -90,10 +90,11 @@ internal sealed class ProductVariantService(InventoryDbContext db) : IProductVar
                 from v in db.ProductVariants
                 join p in db.Products on v.ProductId equals p.Id
                 where v.Id != variant.Id && v.ProductId == variant.ProductId && v.Name == variant.Name
-                select p.Name)
+                select p)
+            .AsNoTracking()
             .FirstOrDefaultAsync(ct);
 
         if (owner is not null)
-            throw new ConflictException(T($"'{owner}' hat schon eine Variante '{variant.Name}'."));
+            throw new ConflictException(T($"'{owner.DisplayName}' hat schon eine Variante '{variant.Name}'."));
     }
 }

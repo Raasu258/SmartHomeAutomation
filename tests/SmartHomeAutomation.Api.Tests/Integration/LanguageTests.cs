@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
+using SmartHomeAutomation.Inventory.Contracts.Receipts;
+using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
+using SmartHomeAutomation.Kitchen.Contracts.Shopping;
 
 namespace SmartHomeAutomation.Api.Tests.Integration;
 
@@ -38,6 +41,86 @@ public class LanguageTests(ApiFixture api) : ApiTest(api)
         async Task<string> FirstStepAsync(string language) =>
             (await ReadAsync<JobPlanDto>(await SendAsync(HttpMethod.Get, $"{Kitchen}/jobs/{job.Id}/plan", language))).Steps[0].Text;
     }
+
+    // Ein Produkt mit zwei Namen: Jeder Nutzer sieht überall seinen, auch in dem, was der Server zusammenbaut.
+    [Fact]
+    public async Task ProductName_FollowsTheRequest_Everywhere()
+    {
+        var (german, english) = (Unique("Eier"), Unique("Eggs"));
+        var eggs = await CreateTranslatedAsync(german, english, minimumStock: 1000);
+        await AddStockAsync(eggs, 5);
+        var recipe = await CreateRecipeAsync(2, (eggs, 2));
+        var job = await CreateJobAsync((recipe, 2));
+
+        foreach (var (language, name) in new[] { ("de", german), ("en", english), ("fr", german), ("en", english) })
+        {
+            var plan = await GetAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", language);
+            Assert.EndsWith(name, plan.Steps[0].Text);
+
+            var shopping = await GetAsync<List<ShoppingItemDto>>($"{Kitchen}/shopping-list", language);
+            Assert.Equal(name, shopping.Single(i => i.ProductId == eggs.Id).Text);
+
+            var history = await GetAsync<List<StockMovementDto>>($"{Inventory}/stock/movements?productId={eggs.Id}", language);
+            Assert.Equal(name, history.Single().ProductName);
+        }
+    }
+
+    [Fact]
+    public async Task ProductTranslations_AreReplacedOnUpdate_AndUnknownLanguagesRejected()
+    {
+        var product = await CreateTranslatedAsync(Unique("Milch"), "Milk");
+        Assert.Equal("Milk", product.Translations!["en"]);
+
+        Assert.Equal("Whole milk", (await UpdateAsync(new() { ["en"] = "Whole milk", ["de"] = "" })).Translations!.Single().Value);
+        Assert.Empty((await UpdateAsync(null)).Translations!);
+
+        var wrong = await Http.PutAsJsonAsync($"{Inventory}/products/{product.Id}", Request(new() { ["xx"] = "Milk" }), Json);
+        await AssertStatusAsync(wrong, HttpStatusCode.BadRequest);
+
+        UpdateProductRequest Request(Dictionary<string, string>? names) =>
+            new(product.OriginalName, product.DefaultUnit, Food, Translations: names);
+        async Task<ProductDto> UpdateAsync(Dictionary<string, string>? names)
+        {
+            await ReadAsync<ProductDto>(await Http.PutAsJsonAsync($"{Inventory}/products/{product.Id}", Request(names), Json));
+            return await GetAsync<ProductDto>($"{Inventory}/products/{product.Id}");   // so, wie es in der Datenbank steht
+        }
+    }
+
+    // Ein englischer Kassenzettel findet das deutsche Produkt, und es entsteht kein zweites.
+    [Fact]
+    public async Task Receipt_FindsTheProductByItsTranslatedName()
+    {
+        var english = Unique("Rolled oats");
+        var oats = await CreateTranslatedAsync(Unique("Haferflocken"), english);
+        var location = await CreateLocationAsync();
+
+        var matches = await CreateAsync<List<ReceiptMatchDto?>>($"{Inventory}/receipts/match", new MatchReceiptRequest(null, [english.ToUpperInvariant()]));
+        Assert.Equal(oats.Id, matches.Single()?.ProductId);
+
+        await CreateAsync<object>($"{Inventory}/receipts/book", new BookReceiptRequest(null,
+            [new BookReceiptLine(english, null, new NewReceiptProduct(english, MeasuringUnit.Piece, IsFood: false), 3, MeasuringUnit.Piece, location.Id, Pieces: null, null)]));
+        Assert.Equal(3, await StockOfAsync(oats));
+    }
+
+    [Fact]
+    public async Task SampleProducts_HaveEnglishNames()
+    {
+        await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
+
+        var samples = (await GetAsync<List<ProductDto>>($"{Inventory}/products")).Where(p => p.Origin == ProductOrigin.Seed).ToList();
+
+        Assert.NotEmpty(samples);
+        Assert.All(samples, p => Assert.True(p.Translations!.ContainsKey("en"), p.OriginalName));
+    }
+
+    private static FoodDetailsInput Food => new(FoodCategory.Other, DietType.Vegan, []);
+
+    private Task<ProductDto> CreateTranslatedAsync(string german, string english, decimal? minimumStock = null) =>
+        CreateAsync<ProductDto>($"{Inventory}/products", new CreateProductRequest(german, MeasuringUnit.Piece, Food,
+            MinimumStock: minimumStock, Translations: new Dictionary<string, string> { ["en"] = english }));
+
+    private async Task<T> GetAsync<T>(string url, string language) =>
+        await ReadAsync<T>(await SendAsync(HttpMethod.Get, url, language));
 
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, string? language, object? body = null)
     {

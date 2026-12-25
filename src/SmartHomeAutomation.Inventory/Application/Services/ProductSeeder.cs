@@ -24,14 +24,10 @@ internal sealed class ProductSeeder(InventoryDbContext db) : IProductSeeder
             // Idempotent: Gibt es den Namen schon (egal ob aus einem früheren Seed oder vom Nutzer angelegt),
             // wird das vorhandene Produkt verwendet. Der Unique-Index auf Name würde ein zweites ohnehin ablehnen.
             // "==" vergleicht in SQL mit der case-insensitive Collation, "milch" findet also "Milch".
-            var existingId = await db.Products
-                .Where(p => p.Name == entry.Name)
-                .Select(p => (Guid?)p.Id)
-                .FirstOrDefaultAsync(ct);
+            var product = await db.Products.FirstOrDefaultAsync(p => p.Name == entry.Name, ct) ?? Add(entry);
+            AddMissingTranslations(product, entry);
 
-            var id = existingId ?? Add(entry);
-
-            if (!productIds.TryAdd(entry.Key, id))
+            if (!productIds.TryAdd(entry.Key, product.Id))
                 throw new InvalidOperationException($"products.json: key '{entry.Key}' kommt doppelt vor.");
         }
 
@@ -39,7 +35,19 @@ internal sealed class ProductSeeder(InventoryDbContext db) : IProductSeeder
         return productIds;
     }
 
-    private Guid Add(ProductSeedEntry entry)
+    // Auch bei Produkten aus einem früheren Lauf, als es noch keine Übersetzungen gab.
+    // Was der Nutzer eingetragen hat, bleibt: seine eigenen Produkte und schon vorhandene Übersetzungen.
+    private static void AddMissingTranslations(Product product, ProductSeedEntry entry)
+    {
+        if (product.Origin != ProductOrigin.Seed)
+            return;
+
+        foreach (var (language, name) in entry.Translations ?? new Dictionary<string, string>())
+            if (product.Translations.All(t => t.Language != language))
+                product.Translate(language, name);
+    }
+
+    private Product Add(ProductSeedEntry entry)
     {
         Product product = entry.Food is { } food
             ? new FoodProduct(entry.Name, entry.DefaultUnit, ProductOrigin.Seed, food.Category, food.Diet, food.Allergens, food.Dosing)
@@ -48,6 +56,6 @@ internal sealed class ProductSeeder(InventoryDbContext db) : IProductSeeder
         product.ChangeStockRules(minimumStock: null, entry.IsAlwaysAvailable);
 
         db.Products.Add(product);
-        return product.Id;   // Die Id vergibt der Konstruktor, sie steht also schon vor SaveChanges fest.
+        return product;   // Die Id vergibt der Konstruktor, sie steht also schon vor SaveChanges fest.
     }
 }

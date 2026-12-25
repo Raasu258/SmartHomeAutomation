@@ -5,7 +5,7 @@ using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application;
 
-// So viel muss man von einem Produkt kaufen.
+// So viel muss man von einem Produkt kaufen. ProductName wird gespeichert, ist also der Originalname.
 internal sealed record Shortage(Guid ProductId, string ProductName, decimal Amount, MeasuringUnit Unit);
 
 // Berechnet, was eingekauft werden muss. Ohne DB, damit es sich direkt testen lässt.
@@ -38,7 +38,7 @@ internal static class ShoppingPlanner
             // In die erlaubten Grenzen bringen: Ein einziges Rezept mit absurder Menge soll nicht die ganze Liste sperren.
             missing = Math.Min(decimal.Round(missing, Quantity.Scale), Quantity.Max);
             if (missing > 0)
-                shortages.Add(new Shortage(product.Id, product.Name, missing, unit));
+                shortages.Add(new Shortage(product.Id, product.OriginalName, missing, unit));
         }
 
         return shortages;

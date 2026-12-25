@@ -271,7 +271,7 @@ else
             if (_categoryId is { } categoryId)
                 entries = entries.Where(e => _products[e.ProductId].CategoryId == categoryId);
             if (!string.IsNullOrWhiteSpace(_search))
-                entries = entries.Where(e => _products[e.ProductId].Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
+                entries = entries.Where(e => _products[e.ProductId].IsCalled(_search));
 
             return entries.OrderBy(e => _products[e.ProductId].Name);
         }

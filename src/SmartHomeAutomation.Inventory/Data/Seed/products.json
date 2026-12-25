@@ -1,49 +1,49 @@
 [
-  { "key": "pasta", "name": "Nudeln", "defaultUnit": "Gram",
+  { "key": "pasta", "name": "Nudeln", "translations": { "en": "Pasta" }, "defaultUnit": "Gram",
     "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
 
-  { "key": "rice", "name": "Reis", "defaultUnit": "Gram",
+  { "key": "rice", "name": "Reis", "translations": { "en": "Rice" }, "defaultUnit": "Gram",
     "food": { "category": "Grain", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
 
-  { "key": "oats", "name": "Haferflocken", "defaultUnit": "Gram",
+  { "key": "oats", "name": "Haferflocken", "translations": { "en": "Rolled oats" }, "defaultUnit": "Gram",
     "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
 
-  { "key": "water", "name": "Wasser", "defaultUnit": "Milliliter", "isAlwaysAvailable": true,
+  { "key": "water", "name": "Wasser", "translations": { "en": "Water" }, "defaultUnit": "Milliliter", "isAlwaysAvailable": true,
     "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
-  { "key": "salt", "name": "Salz", "defaultUnit": "Gram",
+  { "key": "salt", "name": "Salz", "translations": { "en": "Salt" }, "defaultUnit": "Gram",
     "food": { "category": "Spice", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
 
-  { "key": "tomato_sauce", "name": "Passierte Tomaten", "defaultUnit": "Milliliter",
+  { "key": "tomato_sauce", "name": "Passierte Tomaten", "translations": { "en": "Tomato passata" }, "defaultUnit": "Milliliter",
     "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
-  { "key": "cream", "name": "Sahne", "defaultUnit": "Milliliter",
+  { "key": "cream", "name": "Sahne", "translations": { "en": "Cream" }, "defaultUnit": "Milliliter",
     "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"], "dosing": "Liquid" } },
 
-  { "key": "milk", "name": "Milch", "defaultUnit": "Milliliter",
+  { "key": "milk", "name": "Milch", "translations": { "en": "Milk" }, "defaultUnit": "Milliliter",
     "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"], "dosing": "Liquid" } },
 
-  { "key": "cheese", "name": "Käse, gerieben", "defaultUnit": "Gram",
+  { "key": "cheese", "name": "Käse, gerieben", "translations": { "en": "Grated cheese" }, "defaultUnit": "Gram",
     "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"], "dosing": "Granular" } },
 
-  { "key": "olive_oil", "name": "Olivenöl", "defaultUnit": "Milliliter",
+  { "key": "olive_oil", "name": "Olivenöl", "translations": { "en": "Olive oil" }, "defaultUnit": "Milliliter",
     "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
-  { "key": "vegetable_stock", "name": "Gemüsebrühe", "defaultUnit": "Milliliter",
+  { "key": "vegetable_stock", "name": "Gemüsebrühe", "translations": { "en": "Vegetable stock" }, "defaultUnit": "Milliliter",
     "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
-  { "key": "couscous", "name": "Couscous", "defaultUnit": "Gram",
+  { "key": "couscous", "name": "Couscous", "translations": { "en": "Couscous" }, "defaultUnit": "Gram",
     "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
 
-  { "key": "semolina", "name": "Weichweizengrieß", "defaultUnit": "Gram",
+  { "key": "semolina", "name": "Weichweizengrieß", "translations": { "en": "Durum wheat semolina" }, "defaultUnit": "Gram",
     "food": { "category": "Grain", "diet": "Vegan", "allergens": ["Gluten"], "dosing": "Granular" } },
 
-  { "key": "sugar", "name": "Zucker", "defaultUnit": "Gram",
+  { "key": "sugar", "name": "Zucker", "translations": { "en": "Sugar" }, "defaultUnit": "Gram",
     "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
 
-  { "key": "red_lentils", "name": "Rote Linsen", "defaultUnit": "Gram",
+  { "key": "red_lentils", "name": "Rote Linsen", "translations": { "en": "Red lentils" }, "defaultUnit": "Gram",
     "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
 
-  { "key": "frozen_peas", "name": "Erbsen, tiefgekühlt", "defaultUnit": "Gram",
+  { "key": "frozen_peas", "name": "Erbsen, tiefgekühlt", "translations": { "en": "Frozen peas" }, "defaultUnit": "Gram",
     "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [], "dosing": "Granular" } }
 ]

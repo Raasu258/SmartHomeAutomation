@@ -41,6 +41,14 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasForeignKey(v => v.ProductId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // Die übersetzten Namen braucht man überall, wo ein Produkt angezeigt wird. AutoInclude lädt sie immer mit,
+        // sonst fehlt irgendwo ein Include und dort steht dann der falsche Name.
+        builder.HasMany(p => p.Translations)
+            .WithOne()
+            .HasForeignKey(t => t.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(p => p.Translations).AutoInclude();
+
         // Gleiches Prinzip bei der Kategorie.
         builder.HasOne<ProductCategory>()
             .WithMany()

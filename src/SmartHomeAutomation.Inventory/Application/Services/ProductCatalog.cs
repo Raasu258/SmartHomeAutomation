@@ -17,6 +17,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
         Product product = request.Food is { } food
             ? new FoodProduct(request.Name, request.DefaultUnit, ProductOrigin.UserCreated, food.Category, food.Diet, food.Allergens, food.Dosing)
             : new Product(request.Name, request.DefaultUnit, ProductOrigin.UserCreated);
+        product.ReplaceTranslations(request.Translations);
         product.ChangeStockRules(request.MinimumStock, request.IsAlwaysAvailable);
 
         await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
@@ -55,8 +56,9 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
         if (origin is { } wanted)
             query = query.Where(p => p.Origin == wanted);
 
-        var products = await query.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
-        return products.Select(p => p.ToDto()).ToList();
+        var products = await query.AsNoTracking().ToListAsync(ct);
+        // Hier sortieren statt in der Datenbank: Nach welchem Namen, hängt von der Sprache des Nutzers ab.
+        return products.Select(p => p.ToDto()).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     public async Task<ProductDto?> UpdateAsync(Guid id, UpdateProductRequest request, CancellationToken ct = default)
@@ -70,6 +72,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
 
         var oldUnit = product.DefaultUnit;
         product.Rename(request.Name);
+        product.ReplaceTranslations(request.Translations);
         product.ChangeDefaultUnit(request.DefaultUnit);
         product.ChangeStockRules(request.MinimumStock, request.IsAlwaysAvailable);
         await SetDefaultStorageLocationAsync(product, request.DefaultStorageLocationId, ct);
@@ -121,7 +124,7 @@ internal sealed class ProductCatalog(InventoryDbContext db, IEnumerable<IProduct
 
         // Der nächste Seed-Lauf würde ein gelöschtes Seed-Produkt ohnehin neu anlegen. Ausblenden reicht.
         if (product.Origin == ProductOrigin.Seed)
-            throw new ConflictException(T($"'{product.Name}' gehört zum Grundbestand und kann nur archiviert werden."));
+            throw new ConflictException(T($"'{product.DisplayName}' gehört zum Grundbestand und kann nur archiviert werden."));
 
         if (await IsFreeAsync(product.Id, ct))
         {

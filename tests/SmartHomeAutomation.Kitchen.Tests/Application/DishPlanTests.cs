@@ -178,7 +178,7 @@ public class DishPlanTests
     private (int Number, Station Home, int Slot) Bring(DishPlan dishes, Guid productId, SoilLevel soil)
     {
         var trip = dishes.PlanTrip(_cupboard, productId)!;
-        dishes.Fetch(trip, () => "holen", StationCommand.New(StationAction.Fetch), productId, "Zutat", soil);
+        dishes.Fetch(trip, () => "holen", StationCommand.New(StationAction.Fetch), productId, () => "Zutat", soil);
         dishes.PutAway(trip);
         return (trip.Box.Number, trip.Home, trip.Slot);
     }

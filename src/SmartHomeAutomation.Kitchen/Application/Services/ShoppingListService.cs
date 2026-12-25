@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
@@ -21,7 +22,8 @@ internal sealed class ShoppingListService(
 
     public async Task<IReadOnlyList<ShoppingItemDto>> GetAsync(CancellationToken ct = default)
     {
-        var shortages = await FindShortagesAsync(ct);
+        var products = (await catalog.GetAllAsync(includeArchived: true, ct: ct)).ToDictionary(p => p.Id);
+        var shortages = await FindShortagesAsync(products, ct);
 
         // Zwei Handys öffnen die Liste gleichzeitig: Beide würden dieselbe fehlende Milch eintragen. Deshalb nacheinander.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -32,7 +34,7 @@ internal sealed class ShoppingListService(
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        return items.OrderBy(i => i.IsDone).ThenBy(i => i.Text).Select(ToDto).ToList();
+        return items.Select(i => ToDto(i, products)).OrderBy(i => i.IsDone).ThenBy(i => i.Text, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     public async Task<ShoppingItemDto> AddAsync(AddShoppingItemRequest request, CancellationToken ct = default)
@@ -40,7 +42,7 @@ internal sealed class ShoppingListService(
         var item = new ShoppingItem(request.Text);
         db.ShoppingItems.Add(item);
         await db.SaveChangesAsync(ct);
-        return ToDto(item);
+        return ToDto(item, await LoadProductAsync(item, ct));
     }
 
     public async Task<ShoppingItemDto?> UpdateAsync(Guid id, UpdateShoppingItemRequest request, CancellationToken ct = default)
@@ -51,7 +53,7 @@ internal sealed class ShoppingListService(
 
         item.SetDone(request.IsDone);
         await db.SaveChangesAsync(ct);
-        return ToDto(item);
+        return ToDto(item, await LoadProductAsync(item, ct));
     }
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
@@ -60,7 +62,10 @@ internal sealed class ShoppingListService(
         if (item is null)
             return false;
         if (item.IsCalculated)
-            throw new ConflictException(T($"'{item.Text}' fehlt noch und käme sofort zurück. Abhaken, einlagern oder den Mindestbestand ändern."));
+        {
+            var text = TextOf(item, await LoadProductAsync(item, ct));
+            throw new ConflictException(T($"'{text}' fehlt noch und käme sofort zurück. Abhaken, einlagern oder den Mindestbestand ändern."));
+        }
 
         db.ShoppingItems.Remove(item);
         await db.SaveChangesAsync(ct);
@@ -88,15 +93,13 @@ internal sealed class ShoppingListService(
         items.AddRange(added);
     }
 
-    private async Task<IReadOnlyList<Shortage>> FindShortagesAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<Shortage>> FindShortagesAsync(IReadOnlyDictionary<Guid, ProductDto> products, CancellationToken ct)
     {
         var until = DateTime.UtcNow.AddDays(PlanningDays);
         var jobs = await db.Jobs.AsNoTracking()
             .Where(j => j.Status == JobStatus.Pending && j.DueDate <= until)
             .Include(j => j.Items).ThenInclude(i => i.Recipe).ThenInclude(r => r.Ingredients)
             .ToListAsync(ct);
-
-        var products = (await catalog.GetAllAsync(includeArchived: true, ct: ct)).ToDictionary(p => p.Id);
 
         // Ohne Lager weiß niemand, was da ist: Dann steht alles auf der Liste, was die Jobs brauchen.
         if (!(await settings.GetAsync(ct)).StorageEnabled)
@@ -114,6 +117,14 @@ internal sealed class ShoppingListService(
             StockComparison.Compare(jobs.SelectMany(j => j.RequiredIngredients()), products, available);
     }
 
-    private static ShoppingItemDto ToDto(ShoppingItem item) =>
-        new(item.Id, item.Text, item.ProductId, item.Amount, item.Unit, item.IsDone);
+    private Task<IReadOnlyDictionary<Guid, ProductDto>> LoadProductAsync(ShoppingItem item, CancellationToken ct) =>
+        catalog.GetByIdsAsync(item.ProductId is { } id ? [id] : [], ct);
+
+    // In der Liste gespeichert ist der Originalname. Die Sprache kommt erst beim Lesen dazu, denn dieselbe Liste
+    // sehen vielleicht zwei Leute in zwei Sprachen.
+    private static string TextOf(ShoppingItem item, IReadOnlyDictionary<Guid, ProductDto> products) =>
+        item.ProductId is { } id && products.TryGetValue(id, out var product) ? product.Name : item.Text;
+
+    private static ShoppingItemDto ToDto(ShoppingItem item, IReadOnlyDictionary<Guid, ProductDto> products) =>
+        new(item.Id, TextOf(item, products), item.ProductId, item.Amount, item.Unit, item.IsDone);
 }

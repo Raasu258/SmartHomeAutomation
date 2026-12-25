@@ -146,7 +146,7 @@ else
     // Suche lokal: Die Liste ist klein, ein Request pro Tastendruck lohnt nicht.
     private IEnumerable<ProductDto> Filtered => string.IsNullOrWhiteSpace(_search)
         ? _products
-        : _products.Where(p => p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
+        : _products.Where(p => p.IsCalled(_search));
 
     protected override async Task OnInitializedAsync()
     {

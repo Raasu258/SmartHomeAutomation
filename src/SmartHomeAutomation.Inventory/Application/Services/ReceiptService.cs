@@ -24,7 +24,6 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
             .ToListAsync(ct);
         var products = await db.Products.AsNoTracking()
             .Where(p => !p.IsArchived)
-            .Select(p => new { p.Name, Match = new ReceiptMatchDto(p.Id, null) })
             .ToListAsync(ct);
         var aliases = await db.ProductReceiptAliases.AsNoTracking()
             .Where(a => a.StoreId == storeId)
@@ -32,7 +31,7 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
 
         var variantById = variants.ToDictionary(v => v.Id, v => v.Match);
         var variantByName = UniqueByKey(variants.Select(v => (v.Name, v.Match)));
-        var productByName = UniqueByKey(products.Select(p => (p.Name, p.Match)));
+        var productByName = UniqueByKey(products.SelectMany(p => p.AllNames().Select(name => (name, new ReceiptMatchDto(p.Id, null)))));
 
         return texts.Select(Match).ToList();
 
@@ -87,12 +86,12 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
                 ?? throw new ArgumentException(T($"'{line.Text}': Produkt {id} existiert nicht."));
             return !existing.IsArchived
                 ? existing
-                : throw new ArgumentException(T($"'{existing.Name}' ist archiviert und kann nicht eingelagert werden."));
+                : throw new ArgumentException(T($"'{existing.DisplayName}' ist archiviert und kann nicht eingelagert werden."));
         }
 
         var wanted = line.NewProduct!;
         var key = TextKey.Of(wanted.Name);
-        if (key.Length > 0 && products.FirstOrDefault(p => TextKey.Of(p.Name) == key) is { } sameName)
+        if (key.Length > 0 && FindByName(key, products) is { } sameName)
         {
             if (sameName.IsArchived)
                 sameName.Restore();
@@ -109,6 +108,16 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
         db.Products.Add(product);
         products.Add(product);   // steht der Name zweimal auf dem Bon, wird er nur einmal angelegt
         return product;
+    }
+
+    // Übersetzte Namen dürfen doppelt vorkommen. Dann lieber ein neues Produkt als das falsche.
+    private static Product? FindByName(string key, List<Product> products)
+    {
+        if (products.FirstOrDefault(p => TextKey.Of(p.Name) == key) is { } original)
+            return original;
+
+        var translated = products.Where(p => p.AllNames().Any(name => TextKey.Of(name) == key)).Take(2).ToList();
+        return translated.Count == 1 ? translated[0] : null;
     }
 
     // Merkt sich für den nächsten Bon, was der Text bedeutet und wie viel in einer Packung ist.
@@ -155,9 +164,10 @@ internal sealed class ReceiptService(InventoryDbContext db) : IReceiptService
     }
 
     // Mehrdeutige Namen fallen raus: Lieber kein Vorschlag als ein falscher.
+    // Distinct: Heißt "Couscous" in zwei Sprachen gleich, ist das trotzdem nur ein Produkt.
     private static Dictionary<string, ReceiptMatchDto> UniqueByKey(IEnumerable<(string Name, ReceiptMatchDto Match)> entries) =>
         entries
-            .GroupBy(e => TextKey.Of(e.Name))
-            .Where(g => g.Key.Length > 0 && g.Count() == 1)
-            .ToDictionary(g => g.Key, g => g.Single().Match);
+            .GroupBy(e => TextKey.Of(e.Name), e => e.Match)
+            .Where(g => g.Key.Length > 0 && g.Distinct().Count() == 1)
+            .ToDictionary(g => g.Key, g => g.First());
 }

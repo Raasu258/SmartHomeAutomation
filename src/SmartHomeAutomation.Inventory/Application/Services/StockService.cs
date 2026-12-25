@@ -49,7 +49,7 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
         var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.ProductId, ct)
             ?? throw new ArgumentException(T($"Produkt {request.ProductId} existiert nicht."), nameof(request.ProductId));
         if (product.IsArchived)
-            throw new ArgumentException(T($"'{product.Name}' ist archiviert und kann nicht eingelagert werden."), nameof(request.ProductId));
+            throw new ArgumentException(T($"'{product.DisplayName}' ist archiviert und kann nicht eingelagert werden."), nameof(request.ProductId));
 
         if (!await db.StorageLocations.AnyAsync(l => l.Id == request.StorageLocationId, ct))
             throw new ArgumentException(T($"Lagerort {request.StorageLocationId} existiert nicht."), nameof(request.StorageLocationId));
@@ -192,13 +192,18 @@ internal sealed class StockService(InventoryDbContext db, IProductCatalog catalo
         if (productId is { } id)
             movements = movements.Where(m => m.ProductId == id);
 
-        return await movements
-            .Join(db.Products, m => m.ProductId, p => p.Id, (m, p) => new { m, p.Name })
-            .OrderByDescending(x => x.m.OccurredAt)
+        var latest = await movements.AsNoTracking()
+            .OrderByDescending(m => m.OccurredAt)
             .Take(take)
-            .Select(x => new StockMovementDto(
-                x.m.Id, x.m.ProductId, x.Name, x.m.Kind, x.m.Amount, x.m.Unit, x.m.OccurredAt, x.m.OwnerId))
             .ToListAsync(ct);
+
+        var ids = latest.Select(m => m.ProductId).Distinct().ToList();
+        var products = await db.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        return latest
+            .Where(m => products.ContainsKey(m.ProductId))   // zwischen den zwei Abfragen gelöscht
+            .Select(m => new StockMovementDto(
+                m.Id, m.ProductId, products[m.ProductId].DisplayName, m.Kind, m.Amount, m.Unit, m.OccurredAt, m.OwnerId))
+            .ToList();
     }
 
     // War die letzte Charge eines vorgemerkten Produkts weg, gleich löschen statt auf den stündlichen Worker zu warten.

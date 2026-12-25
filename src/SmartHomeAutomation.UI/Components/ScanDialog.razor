@@ -210,7 +210,7 @@
     private Task<IEnumerable<ProductDto>> SearchProducts(string? text, CancellationToken ct) =>
         Task.FromResult(string.IsNullOrWhiteSpace(text)
             ? _products
-            : _products.Where(p => p.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
+            : _products.Where(p => p.IsCalled(text)));
 
     private string StoreName(Guid? id) => _stores.FirstOrDefault(s => s.Id == id)?.Name ?? "";
 }

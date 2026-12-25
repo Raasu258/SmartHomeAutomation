@@ -6,6 +6,7 @@ namespace SmartHomeAutomation.Inventory.Contracts.Products;
 // PUT ersetzt alles: DefaultStorageLocationId/CategoryId weglassen = Lagerort/Kategorie entfernen,
 // CustomFieldValues weglassen = alle Zusatzfelder leeren.
 // MinimumStock gilt in der neuen DefaultUnit aus diesem Request.
+// Translations weglassen = alle übersetzten Namen entfernen.
 public sealed record UpdateProductRequest(
     string Name,
     MeasuringUnit DefaultUnit,
@@ -14,4 +15,5 @@ public sealed record UpdateProductRequest(
     Guid? CategoryId = null,
     IReadOnlyList<CustomFieldValueInput>? CustomFieldValues = null,
     decimal? MinimumStock = null,
-    bool IsAlwaysAvailable = false);
+    bool IsAlwaysAvailable = false,
+    IReadOnlyDictionary<string, string>? Translations = null);

@@ -21,5 +21,6 @@ internal static class ProductMappings
         product.CategoryId,
         product.CustomFieldValues.Select(v => v.ToDto()).ToList(),
         product.MinimumStock,
-        product.IsAlwaysAvailable);
+        product.IsAlwaysAvailable,
+        product.Translations.ToDictionary(t => t.Language, t => t.Name));
 }

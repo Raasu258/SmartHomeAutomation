@@ -12,6 +12,18 @@
 
             <MudTextField @bind-Value="_name" Label="@T("Name")" MaxLength="100" AutoFocus="true" Immediate="true" />
 
+            @* Ein Feld pro Sprache. Kommt eine Sprache dazu, erscheint ihr Feld von selbst. *@
+            <div>
+                <MudText Typo="Typo.caption">@T("Name pro Sprache. Optional, sonst gilt der Name oben.")</MudText>
+                <MudStack Row="true" Spacing="3">
+                    @foreach (var language in Languages.All)
+                    {
+                        <MudTextField T="string" Value="@_translations.GetValueOrDefault(language.Code)"
+                                      ValueChanged="name => _translations[language.Code] = name" Label="@language.Name" MaxLength="100" />
+                    }
+                </MudStack>
+            </div>
+
             <MudSelect T="MeasuringUnit" Value="_unit" ValueChanged="ChangeUnit" Label="@T("Standard-Einheit")" ToStringFunc="u => u.ToLabel()">
                 @foreach (var unit in Enum.GetValues<MeasuringUnit>())
                 {
@@ -110,6 +122,7 @@
     private bool IsEdit => Product is not null;
 
     private string? _name;
+    private Dictionary<string, string> _translations = [];   // Sprache → Name, leere Felder verwirft die Api
     private MeasuringUnit _unit = MeasuringUnit.Gram;
     private bool _isFood = true;
     private FoodCategory _category = FoodCategory.Other;
@@ -162,7 +175,8 @@
             return;
         }
 
-        _name = Product.Name;
+        _name = Product.OriginalName;
+        _translations = new(Product.Translations ?? new Dictionary<string, string>());
         _unit = Product.DefaultUnit;
         _isFood = Product.Food is not null;
         // Auch bei ausgeschaltetem Lager merken: PUT ersetzt alles, ohne den Wert wäre der Lagerort danach weg.
@@ -198,9 +212,9 @@
 
             var saved = Product is null
                 ? await ProductsApi.CreateAsync(new CreateProductRequest(_name!, _unit, food, _locationId, _categoryId,
-                    MinimumStock: minimum, IsAlwaysAvailable: _isAlwaysAvailable))
+                    MinimumStock: minimum, IsAlwaysAvailable: _isAlwaysAvailable, Translations: _translations))
                 : await ProductsApi.UpdateAsync(Product.Id, new UpdateProductRequest(_name!, _unit, food, _locationId, _categoryId,
-                    MinimumStock: minimum, IsAlwaysAvailable: _isAlwaysAvailable));
+                    MinimumStock: minimum, IsAlwaysAvailable: _isAlwaysAvailable, Translations: _translations));
 
             saved = await ApplyImageAsync(saved);
             Snackbar.Add(T($"'{saved.Name}' gespeichert."), Severity.Success);

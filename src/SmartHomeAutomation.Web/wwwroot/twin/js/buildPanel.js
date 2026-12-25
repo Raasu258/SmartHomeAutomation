@@ -100,7 +100,7 @@ export class BuildPanel {
             this.#act(Promise.reject(new Error(t('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).'))));
             return;
         }
-        const food = !doses ? null : kind === 'Doser' ? this.#dosable[0] : this.#dosable.find(f => f.name === 'Wasser') ?? this.#dosable[0];
+        const food = !doses ? null : kind === 'Doser' ? this.#dosable[0] : this.#dosable.find(f => f.originalName === 'Wasser') ?? this.#dosable[0];
         this.#act(api.createStation({
             name: food?.name ?? label, kind, productId: food?.id ?? null, capacity: kind === 'Doser' ? 1000 : null, isSimulated: true,
             placement: { ...this.#scene?.focus ?? { x: 0, z: 0 }, y, rotation: 0, width, height, depth },
@@ -194,10 +194,12 @@ export class BuildPanel {
     }
 
     #createProductSelect(station, save) {
-        // Heißt der Dosierer wie sein Produkt, zieht der Name mit um.
+        // Heißt der Dosierer wie sein Produkt (in irgendeiner Sprache), zieht der Name mit um.
+        const before = this.#dosable.find(f => f.id === station.productId);
+        const isNamedAfterProduct = [station.productName, before?.originalName, ...Object.values(before?.translations ?? {})].includes(station.name);
         const change = id => {
             const food = this.#dosable.find(f => f.id === id);
-            save(station.name === station.productName ? { productId: id, name: food.name } : { productId: id });
+            save(isNamedAfterProduct ? { productId: id, name: food.name } : { productId: id });
         };
         const options = this.#dosable.map(f => el('option', { value: f.id, textContent: f.name, selected: f.id === station.productId }));
         if (!this.#dosable.some(f => f.id === station.productId))

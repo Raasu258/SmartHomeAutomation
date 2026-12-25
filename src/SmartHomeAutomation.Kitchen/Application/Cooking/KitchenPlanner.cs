@@ -316,7 +316,7 @@ internal static class KitchenPlanner
                 dishes.Fetch(trip, () => T($"{portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
                     StationCommand.New(StationAction.Fetch, amount: portion, productId: product.Id, unit: product.DefaultUnit,
                         isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)),
-                    product.Id, product.Name, SoilOf(product.Id));
+                    product.Id, () => product.Name, SoilOf(product.Id));
                 Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
                     StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: dishes.NextStop(trip).Id), PotGets(product.Id));
                 dishes.PutAway(trip);

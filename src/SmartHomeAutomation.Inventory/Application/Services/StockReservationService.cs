@@ -36,7 +36,7 @@ internal sealed class StockReservationService(
         // Alles auflisten, was fehlt. Sonst kauft man Mehl nach und erfährt erst dann, dass auch Milch fehlt.
         var missing = needed
             .Where(n => free[n.Key] < n.Value)
-            .Select(n => $"{n.Value - free[n.Key]:0.###} {products[n.Key].DefaultUnit} {products[n.Key].Name}")
+            .Select(n => $"{n.Value - free[n.Key]:0.###} {products[n.Key].DefaultUnit} {products[n.Key].DisplayName}")
             .Order()
             .ToList();
         if (missing.Count > 0)
@@ -73,7 +73,7 @@ internal sealed class StockReservationService(
 
             var taken = SumPerProduct(lost, products);
             foreach (var (productId, amount) in taken.Where(t => t.Value > reserved[t.Key]))
-                throw new ArgumentException(T($"'{products[productId].Name}': Verlust ({amount:0.###}) ist größer als die reservierte Menge ({reserved[productId]:0.###})."));
+                throw new ArgumentException(T($"'{products[productId].DisplayName}': Verlust ({amount:0.###}) ist größer als die reservierte Menge ({reserved[productId]:0.###})."));
             return taken;
         }, ct);
 
@@ -126,11 +126,11 @@ internal sealed class StockReservationService(
                 var product = products.GetValueOrDefault(g.Key)
                     ?? throw new ArgumentException(T($"Produkt {g.Key} existiert nicht."));
                 if (g.FirstOrDefault(a => !a.Unit.CanConvertTo(product.DefaultUnit)) is { } wrong)
-                    throw new ArgumentException(T($"'{product.Name}' wird in {product.DefaultUnit} geführt, {wrong.Unit} lässt sich nicht umrechnen."));
+                    throw new ArgumentException(T($"'{product.DisplayName}' wird in {product.DefaultUnit} geführt, {wrong.Unit} lässt sich nicht umrechnen."));
                 // Erst summieren, dann runden: Umgerechnete Portionen haben oft mehr als 3 Nachkommastellen.
                 var sum = g.Sum(a => a.Amount > 0
                     ? StockService.ToDefaultUnit(a.Amount, a.Unit, product.DefaultUnit)
-                    : throw new ArgumentException(T($"'{product.Name}': Die Menge muss größer als 0 sein.")));
+                    : throw new ArgumentException(T($"'{product.DisplayName}': Die Menge muss größer als 0 sein.")));
                 return (product.Id, Amount: decimal.Round(sum, Quantity.Scale));
             })
             .Where(x => x.Amount > 0)

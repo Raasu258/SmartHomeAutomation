@@ -89,13 +89,13 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
             : new Trip(box, storage, storage, box.Slot!.Value);
     }
 
-    public void Fetch(Trip trip, Func<string> text, StationCommand command, Guid productId, string productName, SoilLevel soil)
+    public void Fetch(Trip trip, Func<string> text, StationCommand command, Guid productId, Func<string> productName, SoilLevel soil)
     {
         var next = stations.FindLift(trip.Storage) ?? _belt!;
         var filled = Move(Fill(trip.Box, productId, soil), next);
         Use(trip.Storage, text, command with { BoxSlot = trip.Box.Slot }, filled);
         if (next != _belt)
-            Use(next, () => T($"Dose mit {productName}: '{next.Name}' bringt sie zum Band"), CarryCommand(trip.Storage, _belt!), Move(filled, _belt!));
+            Use(next, () => T($"Dose mit {productName()}: '{next.Name}' bringt sie zum Band"), CarryCommand(trip.Storage, _belt!), Move(filled, _belt!));
     }
 
     // Wohin das Band die leere Dose bringt.
