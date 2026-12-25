@@ -15,9 +15,9 @@ das Rezept unlesbar und die Maschinenangaben lückenhaft. Deshalb gibt es zwei F
 ```
 Rezept                         Maschinenrezept                          Checkliste des Jobs (RunStepDto)
 1. Salzwasser aufkochen  ◄───  1 Dose  1000 ml Wasser   ─┐
-                               2 Dose  5 g Salz          │ KitchenPlanner   Topf zu 'Wasser'
+                               2 Dose  5 g Salz          │ KitchenPlanner   Topf zu 'Herd links'
                                3 Heat  100 °C            ├───────────────►  1000 ml Wasser dosieren
-2. Nudeln kochen         ◄───  4 Dose  200 g Nudeln      │ + Bauplan        Topf zu 'Salz'
+2. Nudeln kochen         ◄───  4 Dose  200 g Nudeln      │ + Bauplan        5 g Salz dosieren
                                5 Mix   20 s, 30 %        │ + Portionen      …
                                6 Heat  98 °C, 9:40 min  ─┘
 ```
@@ -50,10 +50,10 @@ sie jemand einträgt. Neue Stichwörter kommen unten in die Datei, mit einer Zei
 
 **Neue Angabe pro Schritt** (z. B. Deckel auf/zu):
 1. `MachineStep` (Eigenschaft + Regel), `MachineStepInput`, `MachineStepDto`, `RecipeMappings`, Migration.
-2. `StationCommand` und `KitchenPlanner.Add`, damit sie beim Gerät ankommt. Simulator nur, wenn sie dort etwas bewirkt.
+2. `StationCommand` und `RecipePlan.Add`, damit sie beim Gerät ankommt. Simulator nur, wenn sie dort etwas bewirkt.
 3. `MachineStepForm` und `MachineStepEditor.razor`.
 
-**Neue Art von Schritt** zusätzlich: Wert in `MachineStepKind`, Text und Symbol in `UI/Labels.cs`, Fall in `KitchenPlanner.Add`.
+**Neue Art von Schritt** zusätzlich: Wert in `MachineStepKind`, Text und Symbol in `UI/Labels.cs`, Fall in `RecipePlan.Add`.
 
 **Mehrere Maschinenrezepte pro Rezept** (z. B. für zwei Küchen): eindeutigen Index in `RecipeConfiguration` entfernen, einen Namen
 ergänzen und beim Job auswählen lassen. Bewusst noch nicht gebaut.

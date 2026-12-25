@@ -24,7 +24,7 @@ internal sealed class VirtualDoser(LayoutStation layout, SimulatedKitchen kitche
 
         _dosed += portion;
         _level -= portion;
-        Kitchen.Pot.Add((double)portion * Weight.GramsPer(Layout.Unit));
+        Kitchen.PotAt(Layout.Id)?.Add((double)portion * Weight.GramsPer(Layout.Unit));
 
         if (_dosed >= command.Amount)
             Finish();

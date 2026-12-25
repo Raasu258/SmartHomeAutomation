@@ -66,7 +66,7 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
         return problems.Count == 0 ? new KitchenRun(jobId: null, jobName: "", steps) : throw new ConflictException(string.Join(" ", problems));
     }
 
-    // Gibt es zwei Herde, nimmt der Planer den ersten. Sortiert, damit es immer derselbe ist.
+    // Sortiert, damit derselbe Job immer gleich geplant wird.
     private async Task<IReadOnlyList<Station>> LoadStationsAsync(CancellationToken ct) =>
         await db.Stations.AsNoTracking().WithParts().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
 

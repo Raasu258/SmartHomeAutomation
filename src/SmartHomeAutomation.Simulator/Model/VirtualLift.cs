@@ -56,7 +56,7 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
     private void PickUp(Cargo cargo, LayoutStation from, double seconds)
     {
         if (DriveTo(Kitchen.HandoverPoint(from, Layout).Y, seconds) && Push(cargo, Cabin, seconds))
-            cargo.HolderId = Layout.Id;
+            Kitchen.Put(cargo, Layout.Id, Cabin);
     }
 
     private void Deliver(Cargo cargo, LayoutStation target, double seconds)
@@ -66,7 +66,7 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
         if (!DriveTo(exit.Y, seconds) || !Push(cargo, exit, seconds))
             return;
 
-        cargo.HolderId = target.Id;   // an der Luke eines Schranks holt der es selbst herein (Store)
+        Kitchen.Put(cargo, target.Id, exit);   // an der Luke eines Schranks holt der es selbst herein (Store)
         Finish();
     }
 
@@ -104,8 +104,7 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
         return cargo.Position == target;
     }
 
-    // Steht noch beim Absender oder ist unterwegs schon in der Kabine. Auf dem Band zählt nur, was genau vor dem Aufzug steht:
-    // Der Topf auf dem Herd gehört auch dem Band.
+    // Steht noch beim Absender oder ist unterwegs schon in der Kabine. Auf dem Band zählt nur, was genau vor dem Aufzug steht.
     private Cargo? FindCargo(StationCommand command) =>
         (Kitchen.FindInLayout(command.FromStationId!.Value) is { Kind: not StationKind.Transporter } from ? Kitchen.CargoAt(from.Id) : Kitchen.WaitingFor(Layout))
         ?? Inside;

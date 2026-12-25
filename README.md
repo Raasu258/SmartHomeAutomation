@@ -26,7 +26,7 @@ best-before dates, recipes, week plan and shopping list. It's built from the sta
 
 | Everyday app | Simulated kitchen |
 |---|---|
-| ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: the lift brings a pot from the cupboard under the counter up to the belt](src/docu/images/kitchen-lift.png) |
+| ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: water runs into the first pot while the lift brings up the second one](src/docu/images/kitchen-lift.png) |
 
 > This is a learning project and a work in progress.
 
@@ -86,6 +86,8 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 
 - **Build your own kitchen** in the browser, or start with the default one
 - **Everything has to travel:** compartments on rails, a lift, a conveyor belt, and a cupboard for pots
+- **Two pots at once:** one simmers while the belt brings ingredients to the other
+- **Seasoning at the hob:** a spice carousel and a spout for water and oil swing over the pot, so it can stay where it is
 - **Every box and pot is tracked:** where it is, what was in it, and whether it may be reused or has to be washed first
 - **Dishwasher in the loop:** its rack comes up to the belt, washes, dries, and everything goes back to a free compartment
 - **Simulated physics:** heating takes time, frozen food cools the pot, and weak motors stall under heavy loads
@@ -94,7 +96,9 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **Test runs** that leave your real stock untouched
 - **People fill the gaps:** if no station can do a step, the kitchen stops and asks you
 
-![Dishwasher: the rack is down and washing the used boxes and the pot](src/docu/images/kitchen-dishwasher.png)
+![Two pots heating at the same time, with the spice carousel and the spout between them](src/docu/images/kitchen-two-pots.png)
+
+![Dishwasher: the rack is down and washing both pots](src/docu/images/kitchen-dishwasher.png)
 
 ![Build mode with a selected ESP32 controller and everything that can be added](src/docu/images/kitchen-build.png)
 
@@ -124,12 +128,11 @@ The kitchen comes first, the rest of the house follows.
 
 **Next in the simulation**
 
-- [ ] Second hob and several pots at once, for example pasta and sauce
+- [ ] Two pots for one recipe, for example pasta and sauce, ready at the same time
 - [ ] Warning when the order makes no sense, such as pasta before water
 - [ ] Gripper on a rail that tips boxes into the pot without splashing, and stirs
 - [ ] Draining pasta
 - [ ] A spot where a person cuts or prepares ingredients before they go into the pot
-- [ ] One spice carousel instead of a separate station for salt, pepper and oil
 
 **Real hardware**
 

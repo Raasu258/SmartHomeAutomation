@@ -288,10 +288,11 @@ const SHAPES = {
         let last = null;
         let speed = 0;
         return ({ state }, seconds) => {
-            const x = state?.box?.x ?? state?.potX;
-            const z = state?.box?.z ?? state?.potZ;
-            if (x != null) {
-                const along = x * Math.cos(angle) - z * Math.sin(angle);
+            const moving = state?.box ?? state?.pots?.find(pot => !pot.at);
+            if (!moving) {
+                last = null;
+            } else {
+                const along = moving.x * Math.cos(angle) - moving.z * Math.sin(angle);
                 if (last !== null && Math.abs(along - last) > 0.005)
                     speed = Math.sign(along - last) * 0.25;
                 last = along;

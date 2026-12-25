@@ -42,7 +42,8 @@ public enum StationAction
     Mix,        // Seconds lang rühren
     TakePot,    // Topfschrank, Spülmaschine: Topf vom Platz Slot herausgeben. Band (ohne Topfschrank): er steht am Anfang bereit
     TakeBox,    // Spülmaschine: Dose vom Platz Slot herausgeben
-    MovePot,    // Band: Topf zu TargetStationId bringen. IsEmpty: Jemand hat ihn gerade geleert, er steht leer bei FromStationId
+    MovePot,    // Band: Topf von FromStationId zu TargetStationId bringen. Ohne FromStationId wartet er schon auf dem Band.
+                // IsEmpty: Jemand hat ihn gerade geleert, er steht leer bei FromStationId
     MoveBox,    // Band: leere Dose zu TargetStationId bringen
     Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und herausgeben. BoxSlot: Fach der Dose, Slot: Fach der Zutat, IsFrozen: aus dem Gefrierfach
     EmptyBox,   // Band: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank, Aufzug oder Spülmaschine) bringen
@@ -54,6 +55,7 @@ public enum StationAction
     Stop,       // sofort alles aus. Ein laufender Befehl endet mit Succeeded = false.
     Refill,     // Behälter wurde aufgefüllt
     Reset,      // Störung ist behoben
+    Clear,      // Band: Jemand hat weggenommen, was bei FromStationId stand oder liegen geblieben war
 
     // Störungen auslösen, nur im Simulator. Reset behebt sie.
     Break,      // Gerät kaputt
@@ -92,7 +94,8 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 
 // CommandId: woran die Station gerade arbeitet. Null = frei. Daran merkt die Steuerung, wenn ein Gerät neu gestartet ist
 // und seinen Befehl vergessen hat.
-// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotY/PotZ und Box (wo Topf und Dose sind, meldet das Gerät, bei dem sie gerade sind),
+// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), Pots und Box (wo Töpfe und Dose sind, meldet das Gerät, bei dem sie gerade sind.
+// Töpfe auf Herd, Rührer und Ausgabe meldet das Band, es hat sie dorthin geschoben),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 // Height: Boden der Kabine (Aufzug) oder des Korbs (Spülmaschine) über dem Fußboden.
 // Rail (Schränke, Gewürzkarussell): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.
@@ -104,8 +107,7 @@ public sealed record StationState(
     double? Temperature = null,
     double? FreezerTemperature = null,
     decimal? Level = null,
-    double? PotX = null,
-    double? PotZ = null,
+    IReadOnlyList<PotState>? Pots = null,
     double? Pressure = null,
     double? Flow = null,
     BoxState? Box = null,
@@ -113,9 +115,11 @@ public sealed record StationState(
     IReadOnlyDictionary<Signal, double>? Signals = null,
     double? Rail = null,
     double? FreezerRail = null,
-    double? PotY = null,
     double? Height = null,
     double? Arm = null);
+
+// At: die Station, auf der er steht. null = unterwegs oder an einer Luke.
+public sealed record PotState(double X, double Y, double Z, Guid? At);
 
 public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool IsTipping);
 

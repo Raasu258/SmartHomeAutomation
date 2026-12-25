@@ -120,7 +120,8 @@ Drei Dinge, die man beim Lesen wissen sollte:
 | eine Regel für Produkte oder Bestand | `Inventory/Domain/` |
 | ändern, wann ein Job was darf | `Kitchen/Domain/Entities/Job.cs`, `ChangeStatus` |
 | die Berechnung der Einkaufsliste | `Kitchen/Application/ShoppingPlanner.cs` |
-| was die Küche in welcher Reihenfolge tut | `Kitchen/Application/Cooking/KitchenPlanner.cs` |
+| was die Küche in welcher Reihenfolge tut | `Kitchen/Application/Cooking/KitchenPlanner.cs`, je Rezept `RecipePlan.cs` |
+| was gleichzeitig laufen darf | `Kitchen/Application/Cooking/PlannedStep.cs` (`MustWaitFor`) |
 | wann ein Topf oder eine Dose gespült wird | `Kitchen/Application/Cooking/Hygiene.cs` (Regeln), `DishPlan.cs` (Ablauf) |
 | Stichwörter für den Maschinenrezept-Vorschlag | `Kitchen/Application/MachineRecipeDraft.cs` |
 | ein neues Bon-Format, eine neue Ladenkette | `Api/Receipts/` |

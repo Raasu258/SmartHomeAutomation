@@ -353,6 +353,97 @@ public class KitchenPlannerTests
         Assert.Equal(expected, Assert.Single(Plan(servings: 2, _recipe, second).OfType<AskPerson>()).Text);
     }
 
+    // Während die Nudeln kochen, kommt die Sauce dran. Jeder Topf hat seinen Herd, und wer dasselbe braucht, wartet.
+    [Fact]
+    public void TwoHobs_CookTwoRecipesAtTheSameTime()
+    {
+        var sauce = new Recipe("Sauce", "test", servings: 2);
+        _recipe.ChangeMachineRecipe([Heat(100, 600), new(MachineStepKind.Mix, Seconds: 30), Heat(90, 60)]);
+        sauce.ChangeMachineRecipe([Heat(60, 60), new(MachineStepKind.Mix, Seconds: 30), new(MachineStepKind.Wait, Seconds: 1200)]);
+        AddKitchenWithTwoHobs();
+
+        var plan = Plan(servings: 2, _recipe, sauce);
+
+        var heats = plan.OfType<UseStation>().Where(s => s.Command.Action == StationAction.Heat).ToList();
+        Assert.Equal(["Nudeln", "Sauce", "Nudeln"], heats.Select(s => s.Section.RecipeName));
+        Assert.Equal(["Herd 1", "Herd 2", "Herd 1"], heats.Select(s => NameOf(s.StationId)));
+        Assert.False(heats[1].MustWaitFor(heats[0]));
+        Assert.True(heats[2].MustWaitFor(heats[0]));
+
+        // Die Sauce war schneller am Rührer. Zum Warten fährt sie zurück auf ihren Herd und macht für die Nudeln Platz.
+        var mixer = _stations.Single(s => s.Kind == StationKind.Mixer).Id;
+        var moves = plan.OfType<UseStation>().Where(s => s.Command.Action == StationAction.MovePot).ToList();
+        var toMixer = moves.FindIndex(m => m.Command.TargetStationId == mixer && m.Section.RecipeName == "Nudeln");
+        Assert.Equal(("Sauce", mixer, "Herd 2"),
+            (moves[toMixer - 1].Section.RecipeName, moves[toMixer - 1].Command.FromStationId, NameOf(moves[toMixer - 1].Command.TargetStationId!.Value)));
+        Assert.True(moves[toMixer].MustWaitFor(moves[toMixer - 1]));
+        Assert.False(moves[toMixer].MustWaitFor(plan.OfType<WaitTime>().Single()));
+
+        // Am Ende steht jeder in seiner Ausgabe.
+        Assert.Equal(["Ausgabe 1", "Ausgabe 2"],
+            plan.SelectMany(s => s.After).GroupBy(v => v.Id).Select(v => NameOf(v.Last().StationId)).Order());
+        Assert.Empty(plan.OfType<AskPerson>());
+    }
+
+    // Das Wichtigste an der Reihenfolge: Führt man immer nur aus, was laut MustWaitFor schon darf, egal in welcher
+    // Reihenfolge, steht nie zweimal etwas am selben Platz, und jeder Topf fährt von dort los, wo er wirklich ist.
+    [Fact]
+    public void AnyAllowedOrder_IsSafe()
+    {
+        var rice = AddIngredient("Reis", 2500, MeasuringUnit.Gram);
+        var milk = AddIngredient("Milch", 1500, MeasuringUnit.Milliliter);
+        AddKitchenWithTwoHobs();
+        _stations.Single(s => s.Kind == StationKind.Fridge).Store(rice.ProductId, 50000);
+        _stations.Single(s => s.Kind == StationKind.Fridge).Store(milk.ProductId, 50000);
+        var recipes = Enumerable.Range(1, 5).Select(i =>
+        {
+            var recipe = new Recipe($"Rezept {i}", "test", servings: 2);
+            recipe.AddIngredient(rice.ProductId, 2500, MeasuringUnit.Gram);
+            recipe.AddIngredient(milk.ProductId, 1500, MeasuringUnit.Milliliter);
+            recipe.ChangeMachineRecipe([Dose(milk, 1500), Heat(80, i * 100), new(MachineStepKind.Mix, Seconds: i * 20), Dose(rice, 2500), Heat(90, 60), new(MachineStepKind.Mix, Seconds: 30)]);
+            return recipe;
+        }).ToArray();
+        var plan = Plan(servings: 2, recipes);
+        var start = _stations.SelectMany(s => s.Vessels).ToDictionary(v => v.Id, v => (v.StationId, v.Slot));
+
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var random = new Random(seed);
+            var places = start.ToDictionary();
+            var open = Enumerable.Range(0, plan.Count).ToList();
+            while (open.Count > 0)
+            {
+                var allowed = open.Where(i => !open.TakeWhile(j => j < i).Any(j => plan[i].MustWaitFor(plan[j]))).ToList();
+                var next = allowed[random.Next(allowed.Count)];
+                open.Remove(next);
+                if (plan[next] is UseStation { Command: { Action: StationAction.MovePot, FromStationId: { } from } } move)
+                    Assert.Equal(from, places[move.After.Single().Id].StationId);
+                foreach (var vessel in plan[next].After)
+                    places[vessel.Id] = (vessel.StationId, vessel.Slot);
+                var occupied = places.Values.Where(p => p.Slot is not null || NameOf(p.StationId) != "Band").ToList();
+                Assert.Equal(occupied.Count, occupied.Distinct().Count());
+                Assert.True(places.Values.Count(p => p.Slot is null && NameOf(p.StationId) == "Band") <= 1, $"Zwei Sachen auf dem Band, Schritt {next}: {plan[next].Text}");
+            }
+        }
+    }
+
+    // Ohne Nummern oder ohne zweiten Herd am Band bleibt es bei einem Topf.
+    [Theory]
+    [InlineData(1, 0.0)]
+    [InlineData(2, 5.0)]
+    public void OnePotOnly_WhenTheKitchenCannotHandleTwo(int pots, double secondHobX)
+    {
+        var second = new Recipe("Reis", "test", servings: 2);
+        foreach (var recipe in new[] { _recipe, second })
+            recipe.ChangeMachineRecipe([Heat(80, 60)]);
+        AddKitchenWithTwoHobs(pots, secondHobX);
+
+        var plan = Plan(servings: 2, _recipe, second);
+
+        Assert.All(plan.Zip(plan.Skip(1)), pair => Assert.True(pair.Second.MustWaitFor(pair.First)));
+        Assert.Single(plan.OfType<UseStation>().Where(s => s.Command.Action == StationAction.Heat).Select(s => s.StationId).Distinct());
+    }
+
     [Theory]
     [InlineData(true, DosingKind.NotDosable)]   // eine ganze Zwiebel gehört nicht in den Topf
     [InlineData(false, DosingKind.Granular)]    // ohne Band bringt niemand die Dose
@@ -430,6 +521,23 @@ public class KitchenPlannerTests
         _products[id] = TestProducts.Food(name, defaultUnit ?? unit, dosing) with { Id = id };
         return _recipe.AddIngredient(id, amount, unit);
     }
+
+    private void AddKitchenWithTwoHobs(int pots = 6, double secondHobX = 0)
+    {
+        Add("Band", StationKind.Transporter);
+        Add("Herd 1", StationKind.Hob);
+        Add("Herd 2", StationKind.Hob, placement: new Placement(secondHobX, 0, 0, 0, 1, 1, 1));
+        Add("Rührer", StationKind.Mixer);
+        Add("Ausgabe 1", StationKind.Serving);
+        Add("Ausgabe 2", StationKind.Serving);
+        Add("Spülmaschine", StationKind.Dishwasher);
+        Add("Kühlschrank", StationKind.Fridge).AddVessel(VesselKind.Box, number: 20);
+        var storage = Add("Topfschrank", StationKind.PotStorage, placement: new Placement(0, 0, 0, 0, 2, 2, 1));
+        for (var number = 1; number <= pots; number++)
+            storage.AddVessel(VesselKind.Pot, number);
+    }
+
+    private string NameOf(Guid stationId) => _stations.Single(s => s.Id == stationId).Name;
 
     private Station AddDoser(Ingredient ingredient) => Add("Dosierer", StationKind.Doser, ingredient.ProductId);
 

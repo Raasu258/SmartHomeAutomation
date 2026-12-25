@@ -13,6 +13,7 @@ public class DishPlanTests
     private static readonly Guid Chicken = Guid.NewGuid();
 
     private readonly List<PlannedStep> _steps = [];
+    private Guid? _potId;
     private readonly Station _belt = New("Band", StationKind.Transporter);
     private readonly Station _cupboard = New("Schrank", StationKind.Cupboard);
     private readonly Station _pots = New("Topfschrank", StationKind.PotStorage);
@@ -91,20 +92,38 @@ public class DishPlanTests
         for (var number = 1; number <= 2; number++)
             _pots.AddVessel(VesselKind.Pot, number);
         var dishes = Start();
-        Assert.Null(dishes.TakePot([Rice]));
+        Assert.Null(TakePot(dishes, [Rice]));
         Cook(dishes, Rice, SoilLevel.Plant);
 
-        Assert.Equal(_hob.Id, dishes.TakePot([Rice, Milk]));
+        Assert.Equal(_hob.Id, TakePot(dishes, [Rice, Milk]));
         Assert.Equal("Topf 1 bei 'Herd' leeren und leer wieder hinstellen", Assert.IsType<AskPerson>(_steps[^1]).Text);
         Cook(dishes, Milk, SoilLevel.Residue);
         _steps.Clear();
 
-        Assert.Null(dishes.TakePot([Rice]));
+        Assert.Null(TakePot(dishes, [Rice]));
 
         Assert.Equal([StationAction.MovePot, StationAction.Store, StationAction.TakePot], _steps.OfType<UseStation>().Select(s => s.Command.Action));
         Assert.Equal((true, _hob.Id), (Command(StationAction.MovePot).IsEmpty, Command(StationAction.MovePot).FromStationId));
         Assert.Equal((_dishwasher.Id, 1, SoilLevel.Residue), Latest(1, VesselKind.Pot));
         Assert.Equal(2, Command(StationAction.TakePot).Slot);
+    }
+
+    // In Topf 1 wird noch gekocht. Den darf niemand leeren, nur weil ein zweites Rezept anfängt.
+    [Fact]
+    public void PotInUse_IsLeftAlone()
+    {
+        for (var number = 1; number <= 2; number++)
+            _pots.AddVessel(VesselKind.Pot, number);
+        var dishes = Start();
+        TakePot(dishes, [Rice]);
+        dishes.Add(new AskPerson(dishes.Section, () => "Herd") { After = dishes.PotMovedTo(_potId, _hob) });
+        Assert.False(dishes.IsFree(_hob));
+        _steps.Clear();
+
+        var (second, _) = dishes.TakePot([Rice]);
+
+        Assert.NotEqual(_potId, second);
+        Assert.Equal("Topf 2 aus 'Topfschrank' holen", Assert.Single(_steps).Text);
     }
 
     // Zwei Töpfe passen in den Korb. Gespült wird also höchstens nach jedem zweiten Gericht.
@@ -117,7 +136,7 @@ public class DishPlanTests
 
         for (var dish = 1; dish <= 5; dish++)
         {
-            Assert.Null(dishes.TakePot([Milk]));
+            Assert.Null(TakePot(dishes, [Milk]));
             Cook(dishes, Milk, SoilLevel.Residue);
         }
 
@@ -130,7 +149,7 @@ public class DishPlanTests
         AddBoxes(2);
         _pots.AddVessel(VesselKind.Pot, 1);
         var dishes = Start();
-        dishes.TakePot([Milk]);
+        TakePot(dishes, [Milk]);
         Bring(dishes, Milk, SoilLevel.Residue);
         Cook(dishes, Milk, SoilLevel.Residue);
 
@@ -153,7 +172,9 @@ public class DishPlanTests
 
         Start().CleanUp();
 
-        Assert.Equal("Dose 1 leeren, spülen und in 'Schrank' stellen, Platz 1", Assert.IsType<AskPerson>(Assert.Single(_steps)).Text);
+        var step = Assert.IsType<AskPerson>(Assert.Single(_steps));
+        Assert.Equal("Dose 1 leeren, spülen und in 'Schrank' stellen, Platz 1", step.Text);
+        Assert.Equal((_belt.Id, StationAction.Clear, _belt.Id), (step.Tell!.Value.StationId, step.Tell.Value.Command.Action, step.Tell.Value.Command.FromStationId));
     }
 
     // ---- Hilfen ----
@@ -171,7 +192,7 @@ public class DishPlanTests
         List<Station> stations = [_belt, _cupboard, _pots, _hob];
         if (withDishwasher)
             stations.Add(_dishwasher);
-        return new DishPlan(stations, DateTime.UtcNow, _steps.Add);
+        return new DishPlan(stations, DateTime.UtcNow, _steps.Add) { Section = new PlanSection(HobId: _hob.Id) };
     }
 
     // Eine ganze Fahrt, wie der KitchenPlanner sie plant. Zurück kommt: welche Dose, und wo sie danach steht.
@@ -183,10 +204,19 @@ public class DishPlanTests
         return (trip.Box.Number, trip.Home, trip.Slot);
     }
 
+    // Zurück kommt, wo der Topf schon steht, oder null: Er wartet auf dem Band.
+    private Guid? TakePot(DishPlan dishes, Guid[] ingredients)
+    {
+        (_potId, var at) = dishes.TakePot(ingredients);
+        return at;
+    }
+
+    // Ein ganzes Gericht. Danach darf der Topf geleert werden.
     private void Cook(DishPlan dishes, Guid productId, SoilLevel soil)
     {
-        _steps.Add(dishes.Remember(new AskPerson(dishes.Section, () => "Herd") { After = dishes.PotMovedTo(_hob) }));
-        _steps.Add(dishes.Remember(new AskPerson(dishes.Section, () => "Zutat") { After = dishes.PotGets(productId, soil) }));
+        dishes.Add(new AskPerson(dishes.Section, () => "Herd") { After = dishes.PotMovedTo(_potId, _hob) });
+        dishes.Add(new AskPerson(dishes.Section, () => "Zutat") { After = dishes.PotGets(_potId, productId, soil) });
+        dishes.Release(_potId!.Value);
     }
 
     private StationCommand Command(StationAction action) => _steps.OfType<UseStation>().Single(s => s.Command.Action == action).Command;

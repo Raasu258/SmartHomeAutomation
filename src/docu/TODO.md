@@ -55,9 +55,9 @@ ob stimmt, was eine Station meldet.
 - **Die eigene Küche nachbauen.** Maße eintragen und schauen, ob das Band überall hinkommt. Bei einer Küche über Eck fehlt noch ein
   zweites Band mit Übergabe.
 - **Vorbereiten:** Was erst geschnitten werden muss, bringt das Band zu einem Platz für den Menschen und danach zum Topf.
-- **Gleichzeitig arbeiten:** Sauce wärmen, während die Nudeln kochen. Braucht mehrere Töpfe im `KitchenPlanner`.
+- **Zwei Töpfe für ein Rezept:** Nudeln und Sauce getrennt, am Ende zusammen. Braucht eine Topf-Nummer pro Maschinenschritt.
+- **Gleichzeitig fertig werden:** Das kürzere Rezept später anfangen. Die Zeiten dafür schätzt `Timeline` schon.
 - **Dosen auskippen und rühren mit einem Greifer** an einer Schiene, statt mit dem Kipper am Band. Er wird dann auch schmutzig (`Hygiene.cs`).
-- **Gewürze und Öl:** ein gemeinsames Gewürzkarussell statt einer Station pro Zutat.
 - **Laufenden Job speichern**, damit er einen Neustart der Api übersteht.
 
 ## 6. ⚪ Ideen
@@ -75,6 +75,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ 3D-Küche: Gewürzkarussell und Auslauf direkt am Herd, zwei Herde mit zwei Töpfen gleichzeitig → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ Rezepte in mehreren Sprachen, Seite "Übersetzen", englische Texte für die Beispielrezepte → [`languages.md`](languages.md), "Rezepte".
 - ✅ Produktnamen pro Sprache, Suche in allen Sprachen, englische Namen für die Beispielprodukte → [`languages.md`](languages.md), "Produktnamen".
 - ✅ Lizenz AGPL-3.0 (`LICENSE`), Link zum Quellcode in den Einstellungen.

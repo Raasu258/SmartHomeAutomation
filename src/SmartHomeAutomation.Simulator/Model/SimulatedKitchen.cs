@@ -2,7 +2,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Alle virtuellen Geräte und der eine Topf. Weiß nichts von MQTT und hat keine eigene Uhr: Zeit vergeht nur durch Advance.
+// Alle virtuellen Geräte, dazu Töpfe und Dosen, die unterwegs sind. Weiß nichts von MQTT und hat keine eigene Uhr: Zeit vergeht nur durch Advance.
 // Dadurch ist das Verhalten immer gleich, und ein Test kann zehn Minuten Kochen in einer Millisekunde nachspielen.
 internal sealed class SimulatedKitchen
 {
@@ -13,19 +13,22 @@ internal sealed class SimulatedKitchen
     private readonly Queue<(Guid StationId, StationResult Result)> _results = new();
     private IReadOnlyList<LayoutStation> _layout = [];
 
-    public Pot Pot { get; private set; } = new();   // der, mit dem gerade gekocht wird
+    private readonly List<Cargo> _cargo = [];        // alle Töpfe und Dosen, die gerade nicht im Schrank sind
+    private readonly Pot _potWithoutBelt = new();    // siehe PotAt
 
-    // Wo der Topf steht. null = unterwegs oder noch keiner geholt.
-    public Guid? PotAt { get; set; }
+    public IEnumerable<Pot> Pots => _cargo.OfType<Pot>();
+    public IEnumerable<Box> Boxes => _cargo.OfType<Box>();
 
-    // Die Dose, die gerade unterwegs ist.
-    public Box? Box { get; set; }
+    // Der Topf, der auf dieser Station steht. Ohne Band fährt ihn ein Mensch oder ein echtes Gerät. Dann weiß der Simulator
+    // nicht, wo er ist, und glaubt der Steuerung, dass er da ist.
+    public Pot? PotAt(Guid stationId) =>
+        _stations.Values.Any(s => s is VirtualTransporter) ? Pots.FirstOrDefault(p => p.At == stationId) : _potWithoutBelt;
 
     private LayoutStation? Belt => _layout.FirstOrDefault(s => s.Kind == StationKind.Transporter);
     public Placement? BeltPlacement => Belt?.Placement;
 
-    // Was gerade bei diesem Gerät steht. Hat das Band beides, dann die Dose: Der Topf bleibt an seiner Station.
-    public Cargo? CargoAt(Guid stationId) => Box?.HolderId == stationId ? Box : Pot.HolderId == stationId ? Pot : null;
+    // Was bei diesem Gerät steht und weiter soll. Töpfe auf dem Herd gehören dem Band auch, stehen aber fest.
+    public Cargo? CargoAt(Guid stationId) => _cargo.FirstOrDefault(c => c.HolderId == stationId && c.IsLoose);
 
     public BeltAccess? FindAccess(LayoutStation station) => BeltPlacement is not { } belt ? null
         : BeltAccess.Find(station.Kind, station.Placement, belt, _layout.Where(s => s.Kind == StationKind.Lift).Select(s => (s.Id, s.Placement)));
@@ -38,14 +41,12 @@ internal sealed class SimulatedKitchen
         if (Belt is not { } belt)
             return null;
         var place = HandoverPoint(belt, station);
-        return IsThere(Box) ? Box : IsThere(Pot) && PotAt is null ? Pot : null;
+        return CargoAt(belt.Id) is { } cargo && IsThere(cargo.Position) ? cargo : null;
 
         // Vielleicht ist es schon halb vom Band geschoben. Entscheidend ist, von welcher Stelle.
-        bool IsThere(Cargo? cargo)
+        bool IsThere(Point position)
         {
-            if (cargo?.HolderId != belt.Id)
-                return false;
-            var (x, z) = BeltTrack.Of(belt.Placement).ClosestTo(cargo.Position.X, cargo.Position.Z);
+            var (x, z) = BeltTrack.Of(belt.Placement).ClosestTo(position.X, position.Z);
             return new Point(x, place.Y, z).DistanceTo(place) < 0.001;
         }
     }
@@ -54,11 +55,27 @@ internal sealed class SimulatedKitchen
     public void HandOver(Cargo cargo, LayoutStation from)
     {
         if (FindAccess(from) is { LiftId: { } liftId } && FindInLayout(liftId) is { } lift)
-            (cargo.HolderId, cargo.Position) = (from.Id, HandoverPoint(from, lift));
+            Put(cargo, from.Id, HandoverPoint(from, lift));
         else if (Belt is { } belt)
-            (cargo.HolderId, cargo.Position) = (belt.Id, HandoverPoint(belt, from));
+            Put(cargo, belt.Id, HandoverPoint(belt, from));
         else
-            cargo.HolderId = from.Id;
+            Put(cargo, from.Id, cargo.Position);
+    }
+
+    // Wo etwas hingestellt wird, war in echt Platz. Stand hier noch etwas, hat es inzwischen jemand weggeräumt.
+    public void Put(Cargo cargo, Guid holderId, Point position)
+    {
+        _cargo.RemoveAll(c => c.HolderId == holderId && c.IsLoose && c != cargo);
+        (cargo.HolderId, cargo.Position) = (holderId, position);
+        if (!_cargo.Contains(cargo))
+            _cargo.Add(cargo);
+    }
+
+    // Der Topf ist auf seiner Station angekommen.
+    public void Place(Pot pot, Guid stationId)
+    {
+        _cargo.RemoveAll(c => c is Pot other && other.At == stationId);
+        pot.At = stationId;
     }
 
     // Wo station etwas an neighbour übergibt oder von dort bekommt. Nur mit einem Band im Bauplan.
@@ -78,20 +95,8 @@ internal sealed class SimulatedKitchen
         return new Point(hatch.X, BeltAccess.HatchHeight(place, belt), hatch.Z);
     }
 
-    // Fährt ein Mensch oder ein echtes Gerät den Topf, weiß der Simulator nicht, wo er ist, und glaubt der Steuerung.
-    public bool KnowsPotPosition => _stations.Values.Any(s => s is VirtualTransporter);
-
-    // Der alte Topf und eine liegen gebliebene Dose sind damit weg, wie wenn jemand die Küche aufgeräumt hätte.
-    public void TakeNewPot() => (Pot, PotAt, Box) = (new Pot(), null, null);
-
-    // Im Schrank oder im Korb. Ab da merkt sich nur noch die Steuerung, wo er steht.
-    public void PutAway(Cargo cargo)
-    {
-        if (cargo == Box)
-            Box = null;
-        else
-            (Pot, PotAt) = (new Pot(), null);
-    }
+    // Im Schrank oder im Korb. Ab da merkt sich nur noch die Steuerung, wo es steht.
+    public void PutAway(Cargo cargo) => _cargo.Remove(cargo);
 
     public LayoutStation? FindInLayout(Guid id) => _layout.FirstOrDefault(s => s.Id == id);
 
@@ -139,9 +144,10 @@ internal sealed class SimulatedKitchen
                     station.PowerOff();
             }
 
-            // Heizt gerade ein Herd, rechnet er den Topf selbst weiter. Sonst kühlt er ab.
-            if (!_stations.Values.Any(s => s is VirtualHob { IsWorking: true }))
-                Pot.Advance(watt: 0, step.TotalSeconds);
+            // Einen Topf auf einem arbeitenden Herd rechnet der Herd weiter. Alle anderen kühlen ab.
+            var heated = _stations.Values.OfType<VirtualHob>().Where(h => h.IsWorking).Select(h => PotAt(h.Layout.Id)).ToList();
+            foreach (var pot in Pots.Append(_potWithoutBelt).Except(heated))
+                pot!.Advance(watt: 0, step.TotalSeconds);
             time -= step;
         }
     }

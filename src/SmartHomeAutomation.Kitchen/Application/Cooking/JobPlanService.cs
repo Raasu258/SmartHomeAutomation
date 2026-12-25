@@ -10,10 +10,10 @@ internal sealed class JobPlanService(RunPreparation preparation, IKitchenRunner 
         // Wird gerade gekocht, zählt der Plan vom Start. Rezept oder Küche könnten sich seitdem geändert haben.
         // Ein Probelauf zählt nicht, danach ist ja nichts gekocht.
         if (runner.Current is { IsTest: false } run && run.JobId == jobId)
-            return new JobPlanDto(run.Steps, run.CurrentStep, []);
+            return new JobPlanDto(run.Steps, []);
 
         return await preparation.PlanAsync(jobId, ct) is { } plan
-            ? new JobPlanDto(plan.Steps.Select(s => s.ToDto()).ToList(), CurrentStep: null, plan.Problems)
+            ? new JobPlanDto(plan.Steps.Select(s => s.ToDto()).ToList(), plan.Problems)
             : null;
     }
 }

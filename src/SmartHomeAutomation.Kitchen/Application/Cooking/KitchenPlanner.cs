@@ -10,7 +10,7 @@ using SmartHomeAutomation.SharedKernel;
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 
 // Verteilt die Maschinenrezepte eines Jobs auf die Küche, die gerade aufgebaut ist. Das Ergebnis ist die Checkliste, die der
-// KitchenRunner Punkt für Punkt abarbeitet und die 3D-Ansicht und die Job-Seite anzeigen.
+// KitchenRunner abarbeitet und die 3D-Ansicht und die Job-Seite anzeigen.
 //
 // Was keine Station kann, macht ein Mensch (AskPerson), ohne Maschinenrezept also alles. So funktioniert die Steuerung mit
 // einer einzigen Station genauso wie mit einer vollen Küche, und jede neue Station nimmt einem ein Stück Handarbeit ab.
@@ -23,16 +23,42 @@ internal static class KitchenPlanner
         Job job, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products, DateTime now)
     {
         var steps = new List<PlannedStep>();
-        var dishes = new DishPlan(stations, now, steps.Add);
-        foreach (var item in job.Items.OrderBy(i => i.Recipe.Name))
+        var timeline = new Timeline();
+        var dishes = new DishPlan(stations, now, step =>
         {
-            // Gekocht wird immer nur in einem Topf. Vor dem nächsten Rezept muss ihn jemand leeren. Hat er eine Nummer, fragt DishPlan danach.
-            if (steps.LastOrDefault() is { } last && !dishes.HasNumberedPot)
-                steps.Add(new AskPerson(new PlanSection(last.Section.Recipe), () => T($"'{last.Section.RecipeName}' ist fertig. Essen entnehmen.")));
+            steps.Add(step);
+            timeline.Add(step);
+        });
 
-            new RecipePlan(item, stations, products, dishes, steps.Add).Build();
+        var places = FindHobs(stations).Select(hob => new CookingPlace(hob)).ToList();
+        var waiting = new Queue<JobItem>(job.Items.OrderBy(i => i.Recipe.Name));
+
+        // Immer den Platz ein Stück weiter planen, der als Nächstes Zeit hat. Ist sein Rezept fertig, bekommt er das nächste.
+        while (places.Where(p => !p.IsFree || waiting.Count > 0).MinBy(p => timeline.FreeAt(p.HobId)) is { } next)
+        {
+            if (next.IsFree)
+            {
+                next.Recipe?.MakeRoom();
+                next.Recipe = new RecipePlan(waiting.Dequeue(), next, places, stations, products, dishes);
+            }
+            next.Recipe!.PlanNext();
         }
         return steps;
+    }
+
+    // So viele Töpfe wie Herde können gleichzeitig kochen. Dafür muss das Band sie fahren, und die Küche muss sie an ihren
+    // Nummern auseinanderhalten können. Sonst gibt es nur einen Platz, und die Rezepte kommen nacheinander dran.
+    private static IReadOnlyList<Station?> FindHobs(IReadOnlyList<Station> stations)
+    {
+        // Zuerst die, an denen der Topf zum Würzen stehen bleiben kann.
+        var hobs = stations.Where(s => s.Kind == StationKind.Hob)
+            .OrderByDescending(hob => stations.Count(s => s.Kind.HasArm() && SwingArm.Reaches(s.Placement, hob.Placement)))
+            .ToList();
+        var connected = hobs.Where(hob => stations.FindAccess(hob) is { IsConnected: true }).ToList();
+        var pots = stations.SelectMany(s => s.Vessels).Count(v => v.Kind == VesselKind.Pot);
+        if (pots > 1 && connected.Count > 1)
+            return connected.Take(pots).ToList();
+        return [connected.FirstOrDefault() ?? hobs.FirstOrDefault()];
     }
 
     // Spülen und wegräumen, ohne zu kochen. Leer = es ist schon alles sauber und an seinem Platz.
@@ -105,10 +131,12 @@ internal static class KitchenPlanner
         IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products)
     {
         var heaviest = new Dictionary<Guid, double>();   // Station mit Motor → Gramm
-        var (pot, box) = (Weight.Pot, Weight.Box);
+        var pots = new Dictionary<Guid, double>();       // Herd → Gramm des Topfs, der dort kocht
+        var box = Weight.Box;
         foreach (var step in plan.OfType<UseStation>())
         {
-            var (stationId, command) = (step.StationId, step.Command);
+            var (stationId, command, hobId) = (step.StationId, step.Command, step.Section.HobId);
+            var pot = pots.GetValueOrDefault(hobId, Weight.Pot);
             switch (command.Action)
             {
                 case StationAction.TakePot:
@@ -134,6 +162,7 @@ internal static class KitchenPlanner
                     Lifts(stationId, pot);
                     break;
             }
+            pots[hobId] = pot;
         }
 
         return
@@ -145,253 +174,5 @@ internal static class KitchenPlanner
 
         double GramsOf(StationCommand command, Guid? productId) =>
             (double)command.Amount!.Value * Weight.GramsPer(products.GetValueOrDefault(productId!.Value)?.DefaultUnit);
-    }
-
-    // Plant ein Rezept. Eigene Klasse, weil sich die Methoden merken müssen, wo der Topf steht. add: hängt einen Schritt an.
-    private sealed class RecipePlan(
-        JobItem item, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products, DishPlan dishes, Action<PlannedStep> add)
-    {
-        private readonly Recipe _recipe = item.Recipe;
-        private readonly Station? _transporter = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter);
-        private Guid? _potAt;
-        private bool _isJustEmptied;   // derselbe Topf wie beim letzten Rezept
-
-        public void Build()
-        {
-            dishes.Section = new PlanSection(_recipe);
-            if (_recipe.MachineRecipe is { } machine)
-                AddMachineSteps(machine);
-            else
-                AddStepsByHand();
-        }
-
-        private void AddMachineSteps(MachineRecipe machine)
-        {
-            TakePot();
-
-            var unused = machine.FindUnused(_recipe).ToList();
-            if (unused.Count > 0)
-                Remind(() => unused.Select(rest => Describe(rest.ProductId, rest.Amount, rest.Unit)));
-
-            foreach (var step in machine.Steps.OrderBy(s => s.Order))
-            {
-                dishes.Section = new PlanSection(_recipe, _recipe.CookingSteps.FirstOrDefault(s => s.Order == step.RecipeStep));
-                Add(step);
-            }
-
-            dishes.Section = new PlanSection(_recipe);
-            if (Find(StationKind.Serving) is { } serving)
-                BringPotTo(serving);
-        }
-
-        private void TakePot()
-        {
-            if (_transporter is null)
-                return;
-            _potAt = dishes.TakePot(_recipe.Ingredients.Select(i => i.ProductId).ToHashSet());
-            _isJustEmptied = _potAt is not null;
-        }
-
-        // Neue Art von Schritt = neuer Fall hier: Welche Station macht das, und was steht in der Checkliste?
-        private void Add(MachineStep step)
-        {
-            // Zusätze am Ende der Zeile. Funktionen, weil sie erst beim Anzeigen übersetzt werden (siehe PlannedStep).
-            string? Instruction() => _recipe.Translate(step.Instruction);
-            string Note() => Instruction() is { } note ? $". {note}" : "";
-            string Power() => step.Power is { } percent ? T($", {percent} % Leistung") : "";
-            string Hold() => step.Seconds > 0 ? T($", {FormatTime(step.Seconds)} halten") : "";
-
-            switch (step.Kind)
-            {
-                case MachineStepKind.Dose:
-                    if (!TryDose(step, Note))
-                        AskFor(step.ProductId!.Value, () => T($"Von Hand zugeben: {Describe(step)}") + Note());
-                    break;
-
-                case MachineStepKind.Heat:
-                    UseOrAsk(StationKind.Hob, () => T($"Auf {step.TargetTemperature} °C erhitzen") + Hold() + Power() + Note(),
-                        StationCommand.New(StationAction.Heat, targetTemperature: step.TargetTemperature, seconds: step.Seconds, power: step.Power));
-                    break;
-
-                case MachineStepKind.Mix:
-                    UseOrAsk(StationKind.Mixer, () => T($"{FormatTime(step.Seconds)} rühren") + Power() + Note(),
-                        StationCommand.New(StationAction.Mix, seconds: step.Seconds, power: step.Power));
-                    break;
-
-                case MachineStepKind.Wait:
-                    add(new WaitTime(dishes.Section, () => T($"{FormatTime(step.Seconds)} warten") + Note(), TimeSpan.FromSeconds(step.Seconds)));
-                    break;
-
-                case MachineStepKind.Manual:
-                    AskFor(step.ProductId, () => step.ProductId is null ? Instruction()!
-                        : step.Instruction is null ? T($"Von Hand zugeben: {Describe(step)}")
-                        : $"{Instruction()}: {Describe(step)}");
-                    break;
-
-                default:
-                    throw new InvalidOperationException($"Unbekannte Art {step.Kind}.");
-            }
-        }
-
-        // Ohne Maschinenrezept weiß niemand, was eine Station tun soll. Der Job funktioniert trotzdem, als Checkliste.
-        private void AddStepsByHand()
-        {
-            var used = _recipe.CookingSteps.SelectMany(s => s.UsedIngredients).ToLookup(u => u.IngredientId, u => u.Amount);
-            var unused = _recipe.Ingredients.Where(i => used[i.Id].Sum() < i.Amount).ToList();
-            if (unused.Count > 0)
-                Remind(() => unused.Select(i => Describe(i.ProductId, i.Amount - used[i.Id].Sum(), i.Unit)));
-
-            foreach (var step in _recipe.CookingSteps.OrderBy(s => s.Order))
-            {
-                dishes.Section = new PlanSection(_recipe, step);
-                Ask(() => Describe(step));
-            }
-        }
-
-        // "Kochen (200 g Nudeln, 10 min). Gelegentlich umrühren"
-        private string Describe(CookingStep step)
-        {
-            var ingredients = step.UsedIngredients
-                .Select(u => (u.Amount, Ingredient: _recipe.Ingredients.First(i => i.Id == u.IngredientId)))
-                .Select(x => Describe(x.Ingredient.ProductId, x.Amount, x.Ingredient.Unit))
-                .Order();   // die Datenbank verspricht keine Reihenfolge
-            var time = step.Duration > TimeSpan.Zero ? FormatTime((int)step.Duration.TotalSeconds) : null;
-            var details = string.Join(", ", ingredients.Append(time).OfType<string>());
-            return $"{_recipe.Translate(step.Name)}{(details == "" ? "" : $" ({details})")}{(step.Description is null ? "" : $". {_recipe.Translate(step.Description)}")}";
-        }
-
-        // Kein Schritt erwähnt diese Zutaten (ganz). Lieber am Anfang daran erinnern als weglassen.
-        private void Remind(Func<IEnumerable<string>> ingredients) =>
-            Ask(() => T($"Bereitlegen, kein Schritt gibt es zu: {string.Join(", ", ingredients())}"));
-
-        private bool TryDose(MachineStep step, Func<string> note)
-        {
-            // Umrechnen kann scheitern: 1 EL Mehl lässt sich nicht in Gramm sagen.
-            if (products.GetValueOrDefault(step.ProductId!.Value) is not { } product
-                || !MeasuringUnitConversion.TryConvert(Scale(step.Amount!.Value), step.Unit!.Value, product.DefaultUnit, out var amount))
-                return false;
-
-            amount = decimal.Round(amount, Quantity.Scale);
-            if (amount <= 0)
-                return false;
-
-            string Text() => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} dosieren") + note();
-
-            // Am liebsten dort, wo der Topf auf dem Herd stehen bleiben kann.
-            if (FindAtHob(product.Id) is var (seasoner, hob))
-            {
-                BringPotTo(hob);
-                var slot = seasoner.SlotOf(product.Id);   // null = Wasser aus der Leitung
-                Use(seasoner, Text, StationCommand.New(StationAction.Dose, amount: amount, targetStationId: hob.Id,
-                    productId: slot is null ? null : product.Id, unit: product.DefaultUnit, slot: slot), PotGets(product.Id));
-                return true;
-            }
-
-            if (stations.FirstOrDefault(s => s.Kind.Doses() && !s.Kind.HasArm() && s.ProductId == product.Id) is not { } doser)
-                return TryFetch(product, amount, note);
-
-            BringPotTo(doser);
-            Use(doser, Text, StationCommand.New(StationAction.Dose, amount: amount), PotGets(product.Id));
-            return true;
-        }
-
-        // Gewürzkarussell oder Auslauf mit diesem Produkt, und ein Herd, über den der Arm reicht.
-        private (Station Seasoner, Station Hob)? FindAtHob(Guid productId)
-        {
-            var places =
-                from seasoner in stations
-                where seasoner.Kind.HasArm() && (seasoner.ProductId == productId || seasoner.AmountOf(productId) > 0)
-                from hob in stations.FindHobsInReach(seasoner)
-                orderby hob.Id == _potAt descending
-                select ((Station, Station)?)(seasoner, hob);
-            return places.FirstOrDefault();
-        }
-
-        // Kein eigener Dosierer, aber in einem Schrank vorhanden: Die Zutat kommt in einer Dose zum Topf. Der bleibt stehen.
-        private bool TryFetch(ProductDto product, decimal amount, Func<string> note)
-        {
-            // Eine ganze Zwiebel in den Topf zu kippen hilft niemandem, die muss erst jemand schneiden.
-            if (product.Food?.Dosing is null or DosingKind.NotDosable)
-                return false;
-
-            // Liegt sie in mehreren, dann aus dem mit dem größten Vorrat.
-            var storage = stations.Where(s => s.Kind.IsStorage() && s.AmountOf(product.Id) > 0).MaxBy(s => s.AmountOf(product.Id));
-            if (_transporter is null || storage is null)
-                return false;
-
-            if (_potAt is null)
-            {
-                if ((Find(StationKind.Hob) ?? Find(StationKind.Mixer) ?? Find(StationKind.Serving)) is not { } place)
-                    return false;
-                BringPotTo(place);
-            }
-
-            // Was nicht in eine Dose passt, kommt in mehreren.
-            var most = decimal.Round((decimal)(Weight.MaxInBox / Weight.GramsPer(product.DefaultUnit)), Quantity.Scale);
-            for (var rest = amount; rest > 0; rest -= most)
-            {
-                var portion = Math.Min(rest, most);
-                if (dishes.PlanTrip(storage, product.Id) is not { } trip)
-                {
-                    AskFor(product.Id, () => T($"Von Hand zugeben: {portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name}. In '{storage.Name}' steht keine Dose") + note());
-                    continue;
-                }
-                dishes.Fetch(trip, () => T($"{portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
-                    StationCommand.New(StationAction.Fetch, amount: portion, productId: product.Id, unit: product.DefaultUnit,
-                        isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)),
-                    product.Id, () => product.Name, SoilOf(product.Id));
-                Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
-                    StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: dishes.NextStop(trip).Id), PotGets(product.Id));
-                dishes.PutAway(trip);
-            }
-            return true;
-        }
-
-        private SoilLevel SoilOf(Guid productId) => Hygiene.SoilOf(products.GetValueOrDefault(productId));
-        private IReadOnlyList<VesselState> PotGets(Guid productId) => dishes.PotGets(productId, SoilOf(productId));
-
-        private void UseOrAsk(StationKind kind, Func<string> text, StationCommand command)
-        {
-            if (Find(kind) is not { } station)
-            {
-                Ask(text);
-                return;
-            }
-            BringPotTo(station);
-            Use(station, text, command);
-        }
-
-        private void BringPotTo(Station station)
-        {
-            if (_potAt == station.Id && !_isJustEmptied)
-                return;
-
-            if (_transporter is null)
-                Ask(() => T($"Topf zu '{station.Name}' stellen"));
-            else
-                Use(_transporter, () => T($"Topf zu '{station.Name}'"), StationCommand.New(StationAction.MovePot, targetStationId: station.Id,
-                    fromStationId: _isJustEmptied ? _potAt : null, isEmpty: _isJustEmptied ? true : null), dishes.PotMovedTo(station));
-            (_potAt, _isJustEmptied) = (station.Id, false);
-        }
-
-        private Station? Find(StationKind kind) => stations.FirstOrDefault(s => s.Kind == kind);
-        private void Use(Station station, Func<string> text, StationCommand command, IReadOnlyList<VesselState>? after = null) =>
-            add(dishes.Remember(new UseStation(dishes.Section, text, station.Id, command) { After = after ?? [] }));
-        private void Ask(Func<string> text) => add(new AskPerson(dishes.Section, text));
-
-        // Jemand gibt etwas von Hand in den Topf.
-        private void AskFor(Guid? productId, Func<string> text) =>
-            add(dishes.Remember(new AskPerson(dishes.Section, text) { After = productId is { } id ? PotGets(id) : [] }));
-
-        // Wie Recipe.IngredientsFor: erst multiplizieren, dann teilen. Zeiten und Temperaturen bleiben gleich.
-        private decimal Scale(decimal amount) => amount * item.Servings / _recipe.Servings;
-
-        private string Describe(MachineStep step) => Describe(step.ProductId!.Value, step.Amount!.Value, step.Unit!.Value);
-        private string Describe(Guid productId, decimal amount, MeasuringUnit unit) =>
-            $"{Scale(amount):0.###} {unit.ToLabel()} {RecipeMappings.NameOf(productId, products)}";
-
-        // 45 → "45 s", 600 → "10 min", 90 → "1:30 min"
-        private static string FormatTime(int seconds) =>
-            seconds < 60 ? $"{seconds} s" : seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds / 60}:{seconds % 60:00} min";
     }
 }

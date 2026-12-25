@@ -27,7 +27,7 @@ public class SimulatedKitchenTests
 
         // Ein Liter braucht auf einem 2-kW-Herd vier bis sechs Minuten, danach kocht er zehn.
         Assert.InRange(heating.TotalMinutes, 14, 16);
-        Assert.InRange(_kitchen.Pot.Temperature, 99, 100);
+        Assert.InRange(Pot.Temperature, 99, 100);
     }
 
     [Fact]
@@ -50,16 +50,17 @@ public class SimulatedKitchenTests
     [Fact]
     public void ColdPasta_CoolsTheWaterDown_AndThePotCoolsWithoutHeat()
     {
-        _kitchen.Pot.Add(1000);
-        while (_kitchen.Pot.Temperature < 100)
-            _kitchen.Pot.Advance(1600, 1);
+        Do(_transporter, StationAction.TakePot);
+        Pot.Add(1000);
+        while (Pot.Temperature < 100)
+            Pot.Advance(1600, 1);
 
-        _kitchen.Pot.Add(200);
-        var afterPasta = _kitchen.Pot.Temperature;
+        Pot.Add(200);
+        var afterPasta = Pot.Temperature;
         Assert.InRange(afterPasta, 80, 95);
 
         _kitchen.Advance(TimeSpan.FromMinutes(10));
-        Assert.InRange(_kitchen.Pot.Temperature, 60, afterPasta - 5);
+        Assert.InRange(Pot.Temperature, 60, afterPasta - 5);
     }
 
     // Der Fall, für den es Dosed gibt: Die Steuerung muss wissen, wie viel noch fehlt.
@@ -77,7 +78,7 @@ public class SimulatedKitchenTests
         _kitchen.Receive(_pasta.Id, StationCommand.New(StationAction.Refill));
         Assert.True(Run(_pasta, StationCommand.New(StationAction.Dose, amount: 200)).Result.Succeeded);
         Assert.Equal(100, State(_pasta).Level);
-        Assert.Equal(500, _kitchen.Pot.Grams, 3);
+        Assert.Equal(500, Pot.Grams, 3);
     }
 
     // MQTT darf eine Nachricht doppelt zustellen.
@@ -122,7 +123,7 @@ public class SimulatedKitchenTests
     public void Stop_EndsTheCommand_AndTheHobIsOff()
     {
         _kitchen.Apply(new KitchenLayout(1, [_hob]));
-        _kitchen.Pot.Add(1000);
+        Pot.Add(1000);
         _kitchen.Receive(_hob.Id, StationCommand.New(StationAction.Heat, targetTemperature: 100, seconds: 600));
         _kitchen.Advance(TimeSpan.FromMinutes(2));
 
@@ -130,9 +131,9 @@ public class SimulatedKitchenTests
 
         Assert.False(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
         Assert.Null(State(_hob).CommandId);
-        var temperature = _kitchen.Pot.Temperature;
+        var temperature = Pot.Temperature;
         _kitchen.Advance(TimeSpan.FromMinutes(1));
-        Assert.True(_kitchen.Pot.Temperature < temperature);
+        Assert.True(Pot.Temperature < temperature);
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public class SimulatedKitchenTests
 
         _kitchen.Receive(_water.Id, StationCommand.New(StationAction.Reset));
         Do(_water, StationAction.Dose, amount: 600);
-        Assert.Equal(1000, _kitchen.Pot.Grams, 3);
+        Assert.Equal(1000, Pot.Grams, 3);
     }
 
     // Auch wenn gerade niemand kocht: Eine undichte Leitung sperrt sich selbst ab.
@@ -214,7 +215,7 @@ public class SimulatedKitchenTests
 
         var duration = Run(_transporter, EmptyBox()).Duration;
 
-        Assert.Equal(300, _kitchen.Pot.Grams, 3);
+        Assert.Equal(300, Pot.Grams, 3);
         Assert.Equal(new BoxState(3, 1.5, 0.3, IsFull: false, IsTipping: false), State(_transporter).Box);
         Assert.InRange(duration.TotalSeconds, 15, 19);   // zweimal 1 m mit Anfahren und Bremsen, dazu 4 s kippen
 
@@ -236,13 +237,13 @@ public class SimulatedKitchenTests
 
         _kitchen.Receive(rack.Id, Salt());
         _kitchen.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal(0, _kitchen.Pot.Grams);   // noch unterwegs
+        Assert.Equal(0, Pot.Grams);   // noch unterwegs
         _kitchen.Advance(TimeSpan.FromSeconds(2));
         Assert.Equal((-90, 5), (State(rack).Arm, State(rack).Rail));   // der Herd ist links
 
         _kitchen.Advance(TimeSpan.FromSeconds(3));
         Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
-        Assert.Equal(5, _kitchen.Pot.Grams, 3);
+        Assert.Equal(5, Pot.Grams, 3);
         _kitchen.Advance(TimeSpan.FromSeconds(3));
         Assert.Equal(180, State(rack).Arm);
 
@@ -266,13 +267,13 @@ public class SimulatedKitchenTests
         Assert.InRange(Assert.Single(_kitchen.TakeResults()).Result.Dosed!.Value, 300, 500);
         _kitchen.Receive(spout.Id, StationCommand.New(StationAction.Reset));
 
-        var before = _kitchen.Pot.Grams;
+        var before = Pot.Grams;
         _kitchen.Receive(spout.Id, StationCommand.New(StationAction.Dose, amount: 50, unit: MeasuringUnit.Milliliter, slot: 2, targetStationId: _hob.Id));
         _kitchen.Advance(TimeSpan.FromSeconds(4));
         Assert.Equal((0, 100, 0), (State(spout).Signals![Signal.Valve], State(spout).Signals![Signal.SecondPump], State(spout).Flow));
         _kitchen.Advance(TimeSpan.FromSeconds(6));
         Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
-        Assert.Equal(before + 50, _kitchen.Pot.Grams, 3);
+        Assert.Equal(before + 50, Pot.Grams, 3);
         Assert.Contains("kennt die Station nicht", Run(spout, StationCommand.New(StationAction.Dose, amount: 50)).Result.Error);
     }
 
@@ -322,14 +323,14 @@ public class SimulatedKitchenTests
         Assert.Equal(1.5, State(lift).Height);
 
         Assert.True(Run(_transporter, StationCommand.New(StationAction.EmptyBox, targetStationId: _hob.Id, fromStationId: lift.Id)).Result.Succeeded);
-        Assert.Equal(300, _kitchen.Pot.Grams, 3);
+        Assert.Equal(300, Pot.Grams, 3);
         Assert.False(State(_transporter).Box!.IsFull);
         Assert.True(Run(lift, Carry(_transporter, cupboard)).Result.Succeeded);
 
         Assert.Equal(2.05, State(lift).Height);
         Assert.Equal(2.05, State(cupboard).Box!.Y);
         Assert.True(Run(cupboard, StationCommand.New(StationAction.Store, slot: 1)).Result.Succeeded);
-        Assert.Null(_kitchen.Box);
+        Assert.Empty(_kitchen.Boxes);
     }
 
     // Not-Aus zwischen den Stockwerken: Die Dose hängt in der Kabine, und die Wiederholung fährt von dort weiter.
@@ -370,20 +371,20 @@ public class SimulatedKitchenTests
 
         Assert.True(Run(pots, TakePot(slot: 2)).Result.Succeeded);
         Assert.Equal(2, State(pots).Rail);
-        Assert.Equal(0.61, State(pots).PotY);   // wartet an der Luke
+        Assert.Equal(0.61, Assert.Single(State(pots).Pots!).Y);   // wartet an der Luke
         Assert.True(Run(lift, Carry(pots, _transporter)).Result.Succeeded);
-        Assert.Equal(1.5, State(_transporter).PotY);
+        Assert.Equal(1.5, Assert.Single(State(_transporter).Pots!).Y);
         MovePotTo(_hob);
-        _kitchen.Pot.Add(500);
+        Pot.Add(500);
 
         MovePotTo(lift);
-        Assert.Null(_kitchen.PotAt);
+        Assert.Null(Pot.At);
         Assert.True(Run(lift, Carry(_transporter, pots)).Result.Succeeded);
         Assert.True(Run(pots, StationCommand.New(StationAction.Store, slot: 5)).Result.Succeeded);
-        Assert.Equal((5, null), (State(pots).Rail, State(pots).PotY));
+        Assert.Equal((5, null), (State(pots).Rail, State(pots).Pots));
 
         Assert.True(Run(pots, TakePot(slot: 1)).Result.Succeeded);
-        Assert.Equal(0, _kitchen.Pot.Grams);   // ein anderer, sauberer Topf
+        Assert.Equal(0, Pot.Grams);   // ein anderer, sauberer Topf
 
         static StationCommand TakePot(int slot) => StationCommand.New(StationAction.TakePot, slot: slot);
     }
@@ -398,7 +399,7 @@ public class SimulatedKitchenTests
         FetchPeas(300);
         Assert.True(Run(_transporter, StationCommand.New(StationAction.EmptyBox, targetStationId: _hob.Id, fromStationId: dishwasher.Id)).Result.Succeeded);
         Assert.True(Run(dishwasher, StationCommand.New(StationAction.Store, slot: 6)).Result.Succeeded);
-        Assert.Null(_kitchen.Box);
+        Assert.Empty(_kitchen.Boxes);
         Assert.Equal(1.5, State(dishwasher).Height);
 
         _kitchen.Receive(dishwasher.Id, StationCommand.New(StationAction.Wash, seconds: 120));
@@ -414,8 +415,8 @@ public class SimulatedKitchenTests
         Assert.True(Run(dishwasher, StationCommand.New(StationAction.TakeBox, slot: 6)).Result.Succeeded);
         Assert.True(Run(_transporter, StationCommand.New(StationAction.MoveBox, targetStationId: _freezer.Id)).Result.Succeeded);
         Assert.True(Run(_freezer, StationCommand.New(StationAction.Store, slot: 2)).Result.Succeeded);
-        Assert.Equal(300, _kitchen.Pot.Grams, 3);   // der Topf auf dem Herd blieb, wo er war
-        Assert.Equal(_hob.Id, _kitchen.PotAt);
+        Assert.Equal(300, Pot.Grams, 3);   // der Topf auf dem Herd blieb, wo er war
+        Assert.Equal(_hob.Id, Pot.At);
     }
 
     // Der Simulator wurde neu gestartet und hat den Topf vergessen, in der Küche steht er aber noch.
@@ -429,7 +430,35 @@ public class SimulatedKitchenTests
         Assert.True(Run(_transporter, command).Result.Succeeded);
         Assert.True(Run(dishwasher, StationCommand.New(StationAction.Store, slot: 1)).Result.Succeeded);
 
-        Assert.Null(State(_transporter).PotX);
+        Assert.Null(State(_transporter).Pots);
+    }
+
+    // Ein Topf kocht, während das Band dem anderen etwas bringt. Keiner bekommt etwas vom Inhalt des anderen.
+    [Fact]
+    public void TwoPots_CookAtTheSameTime()
+    {
+        var second = Device("Herd 2", StationKind.Hob, x: 1);
+        var pots = Device("Topfschrank", StationKind.PotStorage, x: 0) with { Placement = new Placement(0, 1, 0, 0, 0.8, 0.86, 0.4) };
+        _kitchen.Apply(new KitchenLayout(1, [_hob, second, _transporter, _freezer, pots]));
+        foreach (var (hob, slot) in new[] { (_hob, 1), (second, 2) })
+        {
+            Assert.True(Run(pots, StationCommand.New(StationAction.TakePot, slot: slot)).Result.Succeeded);
+            Assert.True(Run(_transporter, StationCommand.New(StationAction.MovePot, targetStationId: hob.Id)).Result.Succeeded);
+        }
+        Assert.Equal([_hob.Id, second.Id], State(_transporter).Pots!.Select(p => p.At));
+        _kitchen.PotAt(_hob.Id)!.Add(500);
+
+        _kitchen.Receive(_hob.Id, StationCommand.New(StationAction.Heat, targetTemperature: 90, seconds: 600));
+        FetchPeas(300);
+        Assert.True(Run(_transporter, StationCommand.New(StationAction.EmptyBox, targetStationId: second.Id, fromStationId: _freezer.Id)).Result.Succeeded);
+
+        Assert.NotNull(State(_hob).CommandId);
+        Assert.Equal((500, 300), (_kitchen.PotAt(_hob.Id)!.Grams, _kitchen.PotAt(second.Id)!.Grams));
+        Assert.True(State(_hob).Temperature > 25 && State(second).Temperature < 15);
+
+        // Der Mensch spült den zweiten von Hand. Danach steht dort keiner mehr.
+        _kitchen.Receive(_transporter.Id, StationCommand.New(StationAction.Clear, fromStationId: second.Id));
+        Assert.Equal(_hob.Id, Assert.Single(State(_transporter).Pots!).At);
     }
 
     [Fact]
@@ -456,7 +485,7 @@ public class SimulatedKitchenTests
 
         Assert.True(Run(_transporter, EmptyBox()).Result.Succeeded);
 
-        Assert.Equal(300, _kitchen.Pot.Grams, 3);
+        Assert.Equal(300, Pot.Grams, 3);
         Assert.Equal(3, State(_transporter).Box!.X);
     }
 
@@ -491,15 +520,15 @@ public class SimulatedKitchenTests
         var controller = Device("ESP32", StationKind.Controller, x: 0);
         var hob = _hob with { ControllerId = controller.Id };
         _kitchen.Apply(new KitchenLayout(1, [controller, hob]));
-        _kitchen.Pot.Add(1000);
+        Pot.Add(1000);
         _kitchen.Receive(hob.Id, StationCommand.New(StationAction.Heat, targetTemperature: 100, seconds: 600));
         _kitchen.Advance(TimeSpan.FromMinutes(2));
 
         _kitchen.Receive(controller.Id, StationCommand.New(StationAction.Break));
 
-        var temperature = _kitchen.Pot.Temperature;
+        var temperature = Pot.Temperature;
         _kitchen.Advance(TimeSpan.FromMinutes(1));
-        Assert.True(_kitchen.Pot.Temperature < temperature);
+        Assert.True(Pot.Temperature < temperature);
     }
 
     // So findet man ein Leck an den Leitungen: Das Ventil ist zu, und der Durchflussmesser zählt trotzdem.
@@ -542,12 +571,13 @@ public class SimulatedKitchenTests
     {
         Do(_transporter, StationAction.TakePot);
         MovePotTo(_water);
-        _kitchen.Receive(_transporter.Id, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id));
+        _kitchen.Receive(_transporter.Id, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id, fromStationId: _water.Id));
 
         _kitchen.Advance(TimeSpan.FromSeconds(7));   // 0,3 m aufs Band schieben, anfahren, 1 m entlang
 
-        Assert.InRange(State(_transporter).PotX!.Value, 0.9, 1.1);
-        Assert.Equal(0.3, State(_transporter).PotZ);
+        var pot = Assert.Single(State(_transporter).Pots!);
+        Assert.InRange(pot.X, 0.9, 1.1);
+        Assert.Equal((0.3, null), (pot.Z, pot.At));
         Assert.Equal((0.2, 1), (State(_transporter).Motor!.Speed, State(_transporter).Motor!.LoadKg));   // leerer Topf, volle Fahrt
     }
 
@@ -580,7 +610,7 @@ public class SimulatedKitchenTests
         MovePotTo(_water);
         Do(_water, StationAction.Dose, amount: 5000);
 
-        var result = Run(_transporter, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id)).Result;
+        var result = Run(_transporter, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id, fromStationId: _water.Id)).Result;
 
         Assert.False(result.Succeeded);
         Assert.Contains("Motor", State(_transporter).Error);
@@ -662,11 +692,15 @@ public class SimulatedKitchenTests
 
     private StationState State(LayoutStation station) => _kitchen.GetStates()[station.Id];
 
-    private void MovePotTo(LayoutStation target) => Do(_transporter, StationAction.MovePot, to: target.Id);
+    // Der eine Topf in Tests, die nur einen brauchen.
+    private Pot Pot => _kitchen.Pots.SingleOrDefault() ?? _kitchen.PotAt(_hob.Id)!;
 
-    private TimeSpan Do(LayoutStation station, StationAction action, decimal? amount = null, int? target = null, int? seconds = null, Guid? to = null)
+    private void MovePotTo(LayoutStation target) =>
+        Assert.True(Run(_transporter, StationCommand.New(StationAction.MovePot, targetStationId: target.Id, fromStationId: Pot.At)).Result.Succeeded);
+
+    private TimeSpan Do(LayoutStation station, StationAction action, decimal? amount = null, int? target = null, int? seconds = null)
     {
-        var (result, duration) = Run(station, StationCommand.New(action, amount, target, seconds, to));
+        var (result, duration) = Run(station, StationCommand.New(action, amount, target, seconds));
         Assert.True(result.Succeeded, result.Error);
         return duration;
     }

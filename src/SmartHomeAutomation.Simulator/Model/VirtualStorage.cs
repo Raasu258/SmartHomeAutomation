@@ -75,8 +75,7 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
         _pushed += time;
         if (_pushed < PushingTime)
             return;
-        Kitchen.Box = new Box(grams, (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature);
-        Kitchen.HandOver(Kitchen.Box, Layout);
+        Kitchen.HandOver(new Box(grams, (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature), Layout);
         Finish();
     }
 

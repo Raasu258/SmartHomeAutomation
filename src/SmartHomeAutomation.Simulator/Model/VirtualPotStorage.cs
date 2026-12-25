@@ -39,10 +39,7 @@ internal sealed class VirtualPotStorage(LayoutStation layout, SimulatedKitchen k
         if (_pushed < PushingTime)
             return;
         if (command.Action == StationAction.TakePot)
-        {
-            Kitchen.TakeNewPot();
-            Kitchen.HandOver(Kitchen.Pot, Layout);
-        }
+            Kitchen.HandOver(new Pot(), Layout);
         else if (Kitchen.WaitingFor(Layout) is { } pot)
             Kitchen.PutAway(pot);
         Finish();

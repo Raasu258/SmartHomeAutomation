@@ -17,11 +17,12 @@ internal readonly record struct Point(double X, double Y, double Z)
     }
 }
 
-// Was durch die Küche fährt: der Topf oder eine Dose. Es ist immer bei genau einem Gerät, und nur das bewegt es und meldet,
+// Was durch die Küche fährt: ein Topf oder eine Dose. Es ist immer bei genau einem Gerät, und nur das bewegt es und meldet,
 // wo es ist. Fällt das Gerät aus, bleibt die Ladung dort stehen, und eine Wiederholung macht dort weiter.
 internal abstract class Cargo
 {
     public Guid? HolderId { get; set; }   // null = noch nirgends
     public Point Position { get; set; }
     public abstract double Kilograms { get; }
+    public virtual bool IsLoose => true;   // kann mitgenommen werden. false = steht fest an seinem Platz
 }

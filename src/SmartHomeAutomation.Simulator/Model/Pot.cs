@@ -2,7 +2,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Der Topf und sein Inhalt. Vereinfacht: Alles darin verhält sich beim Erwärmen wie Wasser. Bei Suppe, Nudeln und Reis
+// Ein Topf und sein Inhalt. Vereinfacht: Alles darin verhält sich beim Erwärmen wie Wasser. Bei Suppe, Nudeln und Reis
 // stimmt das ungefähr, weil das meiste darin wirklich Wasser ist.
 internal sealed class Pot : Cargo
 {
@@ -17,6 +17,11 @@ internal sealed class Pot : Cargo
 
     // Wärme im Topf, ausgedrückt in Grad. Unter 0 heißt: So viel fehlt noch, bis alles aufgetaut ist.
     private double _heat = RoomTemperature;
+
+    // Die Station, auf der er steht. Das Band hat ihn dorthin geschoben und bleibt für ihn zuständig (HolderId).
+    // null = unterwegs oder an einer Luke.
+    public Guid? At { get; set; }
+    public override bool IsLoose => At is null;
 
     public double Grams { get; private set; }
     public override double Kilograms => (Weight.Pot + Grams) / 1000;

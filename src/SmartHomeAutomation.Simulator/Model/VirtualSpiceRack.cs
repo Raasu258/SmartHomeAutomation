@@ -42,7 +42,7 @@ internal sealed class VirtualSpiceRack(LayoutStation layout, SimulatedKitchen ki
         var gramsPerUnit = Weight.GramsPer(command.Unit);
         var portion = Math.Min((decimal)(GramsPerSecond / gramsPerUnit * time.TotalSeconds), command.Amount!.Value - _dosed);
         _dosed += portion;
-        Kitchen.Pot.Add((double)portion * gramsPerUnit);
+        Kitchen.PotAt(hob.Id)?.Add((double)portion * gramsPerUnit);
         if (_dosed >= command.Amount)
             Finish();
     }

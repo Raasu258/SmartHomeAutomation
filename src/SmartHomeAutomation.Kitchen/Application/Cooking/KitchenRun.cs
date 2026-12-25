@@ -3,18 +3,20 @@ using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 
-// Zustand eines laufenden Jobs. Zwei Seiten greifen gleichzeitig darauf zu, deshalb das Lock:
-// der KitchenRunner arbeitet die Schritte ab, und Requests lesen den Stand oder schicken eine Entscheidung.
+// Zustand eines laufenden Jobs. Mehrere Seiten greifen gleichzeitig darauf zu, deshalb das Lock: der KitchenRunner arbeitet
+// die Schritte ab (bei mehreren Töpfen mehrere auf einmal), und Requests lesen den Stand oder schicken eine Entscheidung.
 internal sealed class KitchenRun(Guid? jobId, string jobName, IReadOnlyList<PlannedStep> steps, bool isTest = false)
 {
+    // Message ist eine Funktion aus demselben Grund wie der Text bei PlannedStep.
+    private sealed record Question(bool IsFault, Func<string> Message, bool CanRetry, TaskCompletionSource<RunDecision> Decision);
+
     private readonly Lock _lock = new();
     private readonly DateTime _startedAt = DateTime.UtcNow;
+    private readonly RunStepState[] _states = new RunStepState[steps.Count];
+    private readonly SortedDictionary<int, Question> _questions = [];   // Schritt → worauf er wartet
 
-    private int _current;
-    private RunStatus _status = RunStatus.Cooking;
-    private Func<string>? _message;   // Funktion aus demselben Grund wie bei PlannedStep
-    private bool _canRetry;
-    private TaskCompletionSource<RunDecision>? _decision;   // gesetzt, solange auf den Nutzer gewartet wird
+    private RunStatus? _end;            // null = läuft noch
+    private Func<string>? _endMessage;
 
     public Guid? JobId => jobId;   // null = Aufräumen
     public bool IsTest => isTest;
@@ -22,27 +24,25 @@ internal sealed class KitchenRun(Guid? jobId, string jobName, IReadOnlyList<Plan
 
     public bool IsActive
     {
-        get { lock (_lock) return IsActiveUnlocked; }
+        get { lock (_lock) return _end is null; }
     }
 
-    private bool IsActiveUnlocked => _status is RunStatus.Cooking or RunStatus.WaitingForPerson or RunStatus.Faulted;
+    public void Begin(int step) => SetState(step, RunStepState.Active);
+    public void Finish(int step) => SetState(step, RunStepState.Done);
 
-    public void Advance()
+    private void SetState(int step, RunStepState state)
     {
         lock (_lock)
-            _current++;
+            _states[step] = state;
     }
 
-    // Hält an, bis der Nutzer sich entschieden hat.
-    public async Task<RunDecision> AskAsync(RunStatus status, Func<string> message, bool canRetry, CancellationToken ct)
+    // Dieser Schritt hält an, bis der Nutzer sich entschieden hat. Schritte an anderen Töpfen laufen weiter.
+    public async Task<RunDecision> AskAsync(int step, bool isFault, Func<string> message, bool canRetry, CancellationToken ct)
     {
-        TaskCompletionSource<RunDecision> decision;
+        // RunContinuationsAsynchronously: Sonst liefe das Kochen im Request des Nutzers weiter.
+        var decision = new TaskCompletionSource<RunDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_lock)
-        {
-            // RunContinuationsAsynchronously: Sonst liefe das Kochen im Request des Nutzers weiter.
-            decision = _decision = new TaskCompletionSource<RunDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-            (_status, _message, _canRetry) = (status, message, canRetry);
-        }
+            _questions[step] = new Question(isFault, message, canRetry, decision);
         return await decision.Task.WaitAsync(ct);
     }
 
@@ -51,14 +51,13 @@ internal sealed class KitchenRun(Guid? jobId, string jobName, IReadOnlyList<Plan
         EnumGuard.ThrowIfUndefined(decision);
         lock (_lock)
         {
-            if (_decision is null || !IsActiveUnlocked || step != _current)
+            if (_end is not null || !_questions.TryGetValue(step, out var question))
                 throw new ConflictException(T("Die Küche ist schon weiter."));
-            if (decision == RunDecision.Retry && !_canRetry)
+            if (decision == RunDecision.Retry && !question.CanRetry)
                 throw new ConflictException(T("Dieser Schritt lässt sich nicht wiederholen."));
 
-            _decision.SetResult(decision);
-            _decision = null;
-            (_status, _message, _canRetry) = (RunStatus.Cooking, null, false);
+            _questions.Remove(step);
+            question.Decision.SetResult(decision);
         }
     }
 
@@ -66,14 +65,23 @@ internal sealed class KitchenRun(Guid? jobId, string jobName, IReadOnlyList<Plan
     {
         lock (_lock)
         {
-            _decision = null;
-            (_status, _message, _canRetry) = (status, message, false);
+            _questions.Clear();
+            (_end, _endMessage) = (status, message);
         }
     }
 
     public RunDto ToDto()
     {
         lock (_lock)
-            return new RunDto(jobId, jobName, _startedAt, _status, _current, steps.Select(s => s.ToDto()).ToList(), _message?.Invoke(), _canRetry, isTest);
+        {
+            var status = _end
+                ?? (_questions.Values.Any(q => q.IsFault) ? RunStatus.Faulted
+                    : _questions.Count > 0 ? RunStatus.WaitingForPerson
+                    : RunStatus.Cooking);
+            return new RunDto(jobId, jobName, _startedAt, status,
+                steps.Select((step, i) => step.ToDto(_states[i])).ToList(),
+                _questions.Select(q => new RunQuestionDto(q.Key, q.Value.IsFault, q.Value.Message(), q.Value.CanRetry)).ToList(),
+                _endMessage?.Invoke(), isTest);
+        }
     }
 }

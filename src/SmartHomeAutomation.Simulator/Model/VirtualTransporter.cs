@@ -2,7 +2,8 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Das Band. Trägt immer nur eins: den Topf zu einer Station oder eine Dose zum Topf.
+// Das Band. Trägt immer nur eins: einen Topf zu einer Station oder eine Dose zum Topf. Andere Töpfe stehen derweil auf ihren
+// Stationen und sind nicht im Weg.
 //
 //   Topf:  Station → aufs Band ziehen → fahren → auf die nächste Station schieben
 //   Dose:  steht schon auf dem Band → zum Topf fahren → auskippen → leer zu Schrank, Aufzug oder Spülmaschine
@@ -16,6 +17,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
     private static readonly TimeSpan TippingTime = TimeSpan.FromSeconds(4);
 
     private readonly Motor _motor = new();
+    private Pot? _pot;          // wird gerade gefahren
     private TimeSpan _tipped;
     private bool _isPushing;
     private bool _isForward;
@@ -24,6 +26,12 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
     private MotorDrive Drive => Layout.Drive ?? MotorDrive.Default;
     private BeltTrack Track => BeltTrack.Of(Layout.Placement);
+    private Box? Box => Kitchen.CargoAt(Layout.Id) as Box;
+
+    // Bei einer Wiederholung steht er schon auf dem Band, sonst noch auf seiner Station.
+    private Pot? FindPot(StationCommand command) =>
+        Kitchen.CargoAt(Layout.Id) as Pot ?? (command.FromStationId is { } from ? Kitchen.PotAt(from) : null);
+
     private double Surface => BeltAccess.SurfaceOf(Layout.Placement);
 
     public override StationState GetState() => base.GetState() with { Motor = _motor.State };
@@ -34,8 +42,8 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         Signal.MotorDirection => _isForward ? 1 : 0,
         Signal.MotorEnable => _motor.Speed > 0 ? 1 : 0,
         Signal.Pusher => _isPushing ? 1 : 0,
-        Signal.Tipper => Kitchen.Box is { IsTipping: true } ? 1 : 0,
-        Signal.EndStop => Kitchen.PotAt is not null ? 1 : 0,
+        Signal.Tipper => Box is { IsTipping: true } ? 1 : 0,
+        Signal.EndStop => Kitchen.Pots.Any(p => !p.IsLoose) ? 1 : 0,
         _ => 0
     };
 
@@ -57,9 +65,9 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
     protected override string? Missing(StationCommand command) => command.Action switch
     {
-        StationAction.MovePot when command.IsEmpty != true && Kitchen.Pot.HolderId != Layout.Id => Mark("Auf dem Band steht kein Topf."),
-        StationAction.EmptyBox or StationAction.MoveBox when Kitchen.Box?.HolderId != Layout.Id => Mark("Es steht keine Dose bereit."),
-        StationAction.EmptyBox when Kitchen.Box!.Grams > 0 && Kitchen.PotAt != command.TargetStationId => Mark("Hier steht kein Topf."),
+        StationAction.MovePot when command.IsEmpty != true && FindPot(command) is null => Mark("Auf dem Band steht kein Topf."),
+        StationAction.EmptyBox or StationAction.MoveBox when Box is null => Mark("Es steht keine Dose bereit."),
+        StationAction.EmptyBox when Box!.Grams > 0 && Kitchen.PotAt(command.TargetStationId!.Value) is null => Mark("Hier steht kein Topf."),
         _ => null
     };
 
@@ -69,21 +77,25 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         _motor.Stop();
         if (command.Action == StationAction.TakePot)
         {
-            // Der neue Topf steht am Anfang des Bands bereit.
-            Kitchen.TakeNewPot();
-            (Kitchen.Pot.HolderId, Kitchen.Pot.Position) = (Layout.Id, OnBelt(Track.Start));
+            // Der neue Topf steht am Anfang des Bands bereit. So geht es nur ohne Topfschrank, und dann gibt es immer nur einen.
+            foreach (var old in Kitchen.Pots.ToList())
+                Kitchen.PutAway(old);
+            Kitchen.Put(new Pot(), Layout.Id, OnBelt(Track.Start));
         }
         if (command.Action == StationAction.MovePot)
         {
-            // Nach einem Neustart weiß der Simulator nichts mehr vom Topf, der Mensch sieht ihn aber noch stehen.
-            var before = Kitchen.Pot;
+            _pot = FindPot(command);
             if (command.IsEmpty == true)
             {
-                Kitchen.PutAway(before);
+                // Nach einem Neustart weiß der Simulator nichts mehr vom Topf, der Mensch sieht ihn aber noch stehen.
                 var from = Kitchen.FindInLayout(command.FromStationId ?? command.TargetStationId!.Value)!.Placement;
-                (Kitchen.Pot.HolderId, Kitchen.Pot.Position) = (Layout.Id, before.HolderId == Layout.Id ? before.Position : OnBelt((from.X, from.Z)));
+                var position = _pot?.Position ?? OnBelt((from.X, from.Z));
+                if (_pot is not null)
+                    Kitchen.PutAway(_pot);
+                _pot = new Pot { Position = position };
             }
-            Kitchen.PotAt = null;
+            _pot!.At = null;
+            Kitchen.Put(_pot, Layout.Id, _pot.Position);
         }
     }
 
@@ -94,21 +106,22 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         else if (Kitchen.FindInLayout(command.TargetStationId!.Value) is not { } target)
             Fail(Mark("Die Zielstation gibt es nicht mehr."));
         else if (command.Action == StationAction.MovePot)
-            MovePot(target, time);
+            MovePot(_pot!, target, time);
         else if (command.Action == StationAction.MoveBox)
-            MoveBox(Kitchen.Box!, target, time);
+            MoveBox(Box!, target, time);
         else
-            EmptyBox(Kitchen.Box!, target, time);
+            EmptyBox(Box!, target, time);
     }
 
-    private void MovePot(LayoutStation target, TimeSpan time)
+    private void MovePot(Pot pot, LayoutStation target, TimeSpan time)
     {
         var staysOnBelt = target.Kind.HandsOver() || target.Kind == StationKind.Lift;
         var goal = staysOnBelt ? Before(target) : OnBelt((target.Placement.X, target.Placement.Z));
-        Move(Kitchen.Pot, goal, time);
-        if (Kitchen.Pot.Position != goal)
+        Move(pot, goal, time);
+        if (pot.Position != goal)
             return;
-        Kitchen.PotAt = staysOnBelt ? null : target.Id;
+        if (!staysOnBelt)
+            Kitchen.Place(pot, target.Id);
         Finish();
     }
 
@@ -138,7 +151,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         _tipped += time;
         if (_tipped < TippingTime)
             return;
-        Kitchen.Pot.Add(box.Grams, box.Temperature);
+        Kitchen.PotAt(target.Id)?.Add(box.Grams, box.Temperature);
         (box.Grams, box.IsTipping) = (0, false);
     }
 

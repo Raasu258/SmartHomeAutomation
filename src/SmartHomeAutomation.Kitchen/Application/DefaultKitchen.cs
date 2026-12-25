@@ -8,16 +8,17 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //
 //           A [ Vorratsschrank, hängt ]
 //           u
-//                             Auslauf
-//   Spüle | f |     frei     Karussell  Herd  Rührer  Ausgabe | Spülmaschine | Kühl-Gefrier-Kombi
+//                               Auslauf
+//   Spüle | f | Ausgabe  Herd  Karussell  Herd  Rührer  Ausgabe | Spülmaschine | Kühl-Gefrier-Kombi
 //           z   ═══════════════════════ Band ══════════════════════════
 //           u [ Topfschrank, unter der Arbeitsplatte ]
 //           g
 //
-// Vier Steuerungen (ESP32) an der Wand. Zusammen sind es 60 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
+// Vier Steuerungen (ESP32) an der Wand. Zusammen sind es 62 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
 // steht nur ihre Gruppe.
 //
-// Gewürze, Öl und Wasser kommen am Herd in den Topf (SwingArm), der dafür stehen bleiben kann. Alles andere kommt in Dosen
+// Zwei Herde: Es kochen zwei Töpfe gleichzeitig. Karussell und Auslauf stehen dazwischen und erreichen beide (SwingArm),
+// so können die Töpfe zum Würzen stehen bleiben. Alles andere kommt in Dosen
 // aus den Schränken.
 internal static class DefaultKitchen
 {
@@ -29,14 +30,16 @@ internal static class DefaultKitchen
     {
         List<Station> stations =
         [
-            // Hintereinander: vorne das Karussell, dahinter Rohr und Flaschen. Beide reichen bis zum Herd.
+            // Hintereinander: vorne das Karussell, dahinter Rohr und Flaschen. Beide reichen über beide Herde.
             Filled("Gewürzkarussell", StationKind.SpiceRack, new Placement(-0.5, CounterHeight, -0.04, 0, 0.3, 0.42, 0.26), null,
                 ("salt", 500), ("pepper", 100), ("paprika", 100), ("sugar", 500)),
             Filled("Auslauf", StationKind.Spout, new Placement(-0.5, CounterHeight, -0.24, 0, 0.3, 0.6, 0.12), productIds["water"],
                 ("olive_oil", 750), ("vinegar", 750)),
-            new Station("Herd", StationKind.Hob, OnCounter(-0.1, 0.06)),
+            new Station("Herd links", StationKind.Hob, OnCounter(-0.9, 0.06)),
+            new Station("Herd rechts", StationKind.Hob, OnCounter(-0.1, 0.06)),
             new Station("Rührer", StationKind.Mixer, OnCounter(0.3, 0.6)),
-            new Station("Ausgabe", StationKind.Serving, OnCounter(0.7, 0.03)),
+            new Station("Ausgabe 1", StationKind.Serving, OnCounter(-1.3, 0.03)),
+            new Station("Ausgabe 2", StationKind.Serving, OnCounter(0.7, 0.03)),
             new Station("Band", StationKind.Transporter, new Placement(-0.05, CounterHeight, 0.21, 0, BeltLength, 0.05, 0.2)),
 
             new Station("Aufzug", StationKind.Lift, new Placement(-1.67, 0, 0.06, 0, 0.32, 2.35, 0.5)),

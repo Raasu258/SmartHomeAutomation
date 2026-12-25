@@ -9,9 +9,14 @@ using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 
-// Arbeitet die Schritte eines Jobs nacheinander ab. Lebt so lange wie die Api (Singleton).
+// Arbeitet die Schritte eines Jobs ab. Lebt so lange wie die Api (Singleton).
 //
-// Grundsatz: nie raten. Geht etwas schief, bleibt die Küche stehen und fragt, statt selbst weiterzumachen.
+// Jeder Schritt fängt an, sobald nichts mehr läuft, was vor ihm in der Liste steht und dasselbe braucht
+// (PlannedStep.MustWaitFor). Bei einem Topf ist das immer einer nach dem anderen, bei zweien kocht der eine, während das Band
+// für den anderen etwas holt.
+//
+// Grundsatz: nie raten. Geht etwas schief, wartet alles, was davon abhängt, und die Küche fragt. Ein anderer Topf darf fertig
+// werden: Milch, die auf ein klemmendes Band wartet, brennt an.
 //
 // Der Stand liegt nur im Speicher. Startet die Api mitten im Kochen neu, weiß niemand mehr sicher, was im Topf ist. Die
 // Stationen schalten dann von selbst ab (StationTopics.ControllerStatus), und der Job wird von Hand beendet.
@@ -91,13 +96,7 @@ internal sealed class KitchenRunner(
     {
         try
         {
-            foreach (var step in run.Steps)
-            {
-                await CompleteAsync(run, step, ct);
-                if (step.After.Count > 0)
-                    await RememberVesselsAsync(step.After);
-                run.Advance();
-            }
+            await RunStepsAsync(run, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -137,15 +136,49 @@ internal sealed class KitchenRunner(
             run.End(RunStatus.Finished, () => T("Fertig gekocht, aber das Abbuchen ging schief. Den Job auf seiner Seite abschließen."));
     }
 
+    private async Task RunStepsAsync(KitchenRun run, CancellationToken ct)
+    {
+        // Ein unerwarteter Fehler an einem Topf hält auch die anderen an.
+        using var failed = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var tasks = new List<Task>();
+        foreach (var (index, step) in run.Steps.Index())
+        {
+            var before = tasks.Where((_, i) => step.MustWaitFor(run.Steps[i])).ToList();
+            tasks.Add(RunStepAsync(index, step, before));
+        }
+
+        // Task.WhenEach liefert sie, wie sie fertig werden. Der erste Fehler ist der Grund, alles danach nur seine Folge.
+        await foreach (var task in Task.WhenEach(tasks))
+        {
+            if (task.IsCompletedSuccessfully)
+                continue;
+            await failed.CancelAsync();
+            await Task.WhenAll(tasks).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);   // warten, bis wirklich nichts mehr läuft
+            await task;   // wirft
+        }
+
+        async Task RunStepAsync(int index, PlannedStep step, IReadOnlyList<Task> before)
+        {
+            await Task.WhenAll(before);
+            run.Begin(index);
+            await CompleteAsync(run, index, step, failed.Token);
+            if (step.After.Count > 0)
+                await RememberVesselsAsync(step.After);
+            run.Finish(index);
+        }
+    }
+
     // Kommt erst zurück, wenn der Schritt erledigt ist: von der Station, nach einer Wiederholung oder von Hand.
-    private async Task CompleteAsync(KitchenRun run, PlannedStep step, CancellationToken ct)
+    private async Task CompleteAsync(KitchenRun run, int index, PlannedStep step, CancellationToken ct)
     {
         while (true)
         {
             switch (step)
             {
-                case AskPerson:
-                    await run.AskAsync(RunStatus.WaitingForPerson, step.GetText, canRetry: false, ct);
+                case AskPerson ask:
+                    await run.AskAsync(index, isFault: false, step.GetText, canRetry: false, ct);
+                    if (ask.Tell is var (stationId, command) && gateway.IsConnected)
+                        await TryAsync(() => gateway.SendAsync(stationId, command, ct));
                     return;
                 case WaitTime wait:
                     await clock.DelayAsync(wait.Duration, ct);
@@ -159,7 +192,7 @@ internal sealed class KitchenRunner(
                         return;
 
                     var retry = PlanRetry(work, result);
-                    if (await run.AskAsync(RunStatus.Faulted, () => Explain(result, canRetry: retry is not null), canRetry: retry is not null, ct) == RunDecision.Done)
+                    if (await run.AskAsync(index, isFault: true, () => Explain(result, canRetry: retry is not null), canRetry: retry is not null, ct) == RunDecision.Done)
                         return;
                     step = retry!;   // Retry nimmt KitchenRun nur an, wenn es ein retry gibt
                     break;

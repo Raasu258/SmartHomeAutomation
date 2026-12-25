@@ -42,7 +42,8 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 - **Kann es keine Station, macht es ein Mensch.** Die Küche hält an und fragt ("Von Hand zugeben: 1 Zwiebel"). Deshalb
   funktioniert schon eine leere Küche, und jede Station nimmt ein Stück Arbeit ab.
 - **Vor dem Start wird geprüft**, ob alle nötigen Geräte da sind, keine Störung haben und die Behälter reichen.
-- **Geht etwas schief, bleibt sie stehen und fragt:** wiederholen, von Hand erledigen oder Not-Aus. Sie rät nie.
+- **Geht etwas schief, wartet alles, was davon abhängt, und sie fragt:** wiederholen, von Hand erledigen oder Not-Aus. Sie rät nie. Ein
+  zweiter Topf darf weiterkochen, Milch, die auf ein klemmendes Band wartet, brennt sonst an.
 - **Beim Dosieren zählt, was schon im Topf ist.** Nach einer Störung wird nur der Rest dosiert. Weiß niemand, wie viel drin
   ist (Gerät weg), gibt es kein "Wiederholen".
 - **Nach dem Not-Aus** läuft der Job weiter als "läuft", bis man auf seiner Seite einträgt, was verloren ist.
@@ -51,28 +52,69 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 
 ```
         A  [ Vorratsschrank ]                                    Dose: Schrank → Aufzug → Band → Topf → Spülmaschine
-        u
-Spüle   f  Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Spülmaschine  Kühl-Gefrier-Kombi
-        z  ═══════════════════════ Band ══════════════════════════════════
+        u                             Auslauf
+Spüle   f  Ausgabe 1  Herd links  Karussell  Herd rechts  Rührer  Ausgabe 2  Spülmaschine  Kühl-Gefrier-Kombi
+        z  ══════════════════════════════ Band ══════════════════════════════════════
         u
         g  [ Topfschrank ]                                       Topf: Topfschrank → Aufzug → Band → Herd
 ```
 
 | Woher | Wofür | Was simuliert wird |
 |---|---|---|
-| **Dosierer** | was fast jedes Rezept braucht (Salz, Öl) | eigener Behälter, wird leer |
-| **Wasseranschluss** | Wasser | Druck, Ventil, Durchflussmesser, Leck |
+| **Gewürzkarussell** | Salz, Pfeffer, Zucker … bis zu acht | Teller dreht sich, Arm schwenkt über den Topf und zurück |
+| **Auslauf am Herd** | Wasser, Öl, Essig | Schwenkrohr. Wasser aus der Leitung mit Druck, Ventil, Durchflussmesser und Leck, dazu zwei Flaschen mit Pumpe |
+| **Dosierer** | eine Zutat in großer Menge, z. B. Reis | eigener Behälter, wird leer. Der Topf fährt zu ihm |
+| **Wasseranschluss** | Wasser, wenn der Topf dorthin fahren soll | wie beim Auslauf, ohne Flaschen |
 | **Schrank, Kühlschrank, Gefrierschrank, Kombi** | alles andere | füllt die Menge in eine Dose. Gekühltes und Gefrorenes kühlt den Topf ab, Gefrorenes muss erst auftauen |
 
-- **Der Planer nimmt zuerst einen Dosierer**, sonst den Schrank mit dem größten Vorrat, sonst fragt er einen Menschen. Aus dem Schrank
+- **Der Planer nimmt zuerst Karussell oder Auslauf**, dann einen Dosierer, dann den Schrank mit dem größten Vorrat, sonst fragt er einen Menschen. Aus dem Schrank
   kommt nur, was als dosierbar eingetragen ist: Eine ganze Zwiebel gehört nicht in den Topf.
-- **Das Band trägt immer nur eins**, den Topf oder eine Dose. Zum Arbeiten schiebt es den Topf auf die Station, dadurch ist es für
+- **Das Band trägt immer nur eins**, einen Topf oder eine Dose. Zum Arbeiten schiebt es den Topf auf die Station, dadurch ist es für
   die Dosen frei.
 - **In eine Dose passt 1 l oder 1 kg.** Mehr kommt in mehreren Fahrten.
 - **Das Band kommt 0,6 m weit** (bis zur Mitte der Station, `BeltTrack.Reach`). Steht etwas zu weit weg, sagt die Küche das vor dem
   Start. So merkt man beim Planen, ob es auch in echt passen würde.
   **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Ein kleines Band im
   Modell zeigt, welche Schränke verbunden sind.
+
+### Würzen am Herd
+
+Eine Station pro Gewürz würde schnell die ganze Arbeitsplatte füllen, und der Topf müsste für jede Prise Salz vom Herd. Deshalb kommen
+Gewürze und Flüssiges zum Topf:
+
+- **Gewürzkarussell:** ein Motor dreht den Teller, ein zweiter die Dosierschnecke des Behälters, der gerade vorne ist. Mehr Gewürze brauchen
+  keine weiteren Motoren.
+- **Auslauf:** Jede Flasche hat ihre eigene Schlauchpumpe. Sie misst durch ihre Umdrehungen, und das Öl berührt nur den Schlauch.
+- **Dampf ist der Feind.** Über einem kochenden Topf verklumpt Salz. Beide stehen daneben und schwenken nur zum Dosieren einen Arm darüber.
+- Der Arm reicht 0,5 m weit (`SwingArm.cs`), von Mitte zu Mitte. Stehen sie zwischen zwei Herden, erreichen sie beide.
+- Was darin ist, steht unter **Bauen** → Inhalt, wie bei den Schränken. Dort füllt man auch nach.
+
+> In echt: Rohr und Schnecken lassen sich zum Spülen abnehmen. Für den Auslauf gehören Schläuche, die für Lebensmittel zugelassen sind.
+
+### Zwei Töpfe gleichzeitig
+
+Gibt es zwei Herde am Band und mindestens zwei Töpfe mit Nummer, kochen zwei Rezepte eines Jobs gleichzeitig. Grießbrei und Couscous sind
+zusammen nach 16 statt 31 Minuten fertig.
+
+Die Checkliste bleibt dabei **eine einzige Liste**. Zu jedem Schritt steht, was er für sich allein braucht (`PlannedStep.Needs`): Herd,
+Band, Rührer, Topf, Dose. Daraus folgt eine einzige Regel:
+
+> Ein Schritt fängt an, sobald alles fertig ist, was **vor ihm in der Liste** steht und **etwas davon auch braucht**.
+
+```
+1 Nudeln  Topf zu 'Herd links'      Band, Herd links
+2 Nudeln  kochen, 10 min            Herd links           wartet auf 1
+3 Sauce   Topf zu 'Herd rechts'     Band, Herd rechts    wartet auf 1, nicht auf 2
+4 Sauce   erhitzen                  Herd rechts          wartet auf 3
+```
+
+So kann nichts zusammenstoßen, und niemand muss sich beim Programmieren merken, was sich mit was verträgt.
+
+- **Jeder Topf behält seinen Herd**, bis sein Rezept fertig ist. Band, Aufzug und Rührer teilen sich beide.
+- **Wer nur herumsteht, macht Platz.** Zum Quellen fährt ein Topf vom Rührer zurück auf seinen Herd.
+- **In welcher Reihenfolge die Schritte in der Liste stehen**, schätzt `Timeline.cs`: Es geht immer mit dem Topf weiter, der als Nächstes
+  Zeit hat. Liegt die Schätzung daneben, wartet einer etwas länger. Falsch wird dadurch nichts.
+- Hat ein Job mehr Rezepte als Herde, rückt das nächste nach, sobald ein Herd frei wird.
 
 ### Fächer auf Schienen
 
@@ -169,6 +211,8 @@ Schrank unter **Bauen** antippen. Der Inhalt gehört nur zur 3D-Küche und liegt
 
 ### Wasser
 
+Für Wasseranschluss und Auslauf gilt dasselbe:
+
 ```
 Hausanschluss → Absperrhahn → Magnetventil → Durchflussmesser → Auslauf
 ```
@@ -193,8 +237,8 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 57
-  Leitungen. Drei wären damit bis auf den letzten Pin voll. Sie nimmt vier (Band & Aufzug, Vorrat, Kühlen & Spülen, Kochen), und stürzt eine
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 62
+  Leitungen. Sie nimmt vier (Band & Aufzug, Vorrat, Kühlen & Spülen, Kochen), und stürzt eine
   ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
@@ -236,6 +280,7 @@ Befehle je Gerät:
 | Gerät | `action` | Felder |
 |---|---|---|
 | Dosierer, Wasseranschluss | `Dose` | `amount` in der Einheit des Produkts |
+| Gewürzkarussell, Auslauf | `Dose` | dazu `targetStationId` (der Herd), `productId`, `unit` und `slot` (welcher Behälter). Ohne `slot` gibt der Auslauf Wasser |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
 | Schrank | `Fetch` | `productId`, `amount`, `unit`, `slot` (Nummer des Fachs), `isFrozen` (Gefrierfach der Kombi), `boxSlot` (Fach der leeren Dose). Füllt die Dose und schiebt sie aufs Band oder zur Luke am Aufzug |
@@ -244,10 +289,11 @@ Befehle je Gerät:
 | Schrank, Topfschrank, Spülmaschine | `Store` | `slot`. Holt herein, was vor der Luke steht, und stellt es auf diesen Platz |
 | Spülmaschine | `Wash` | `seconds`. Korb hinunter, spülen, Korb hinauf, trocknen |
 | Aufzug | `Carry` | `fromStationId`, `targetStationId`. Eins davon ist das Band |
-| Band | `MovePot` | `targetStationId`, dessen Position steht im `layout`. Mit `isEmpty`: Jemand hat den Topf bei `fromStationId` gerade geleert |
+| Band | `MovePot` | von `fromStationId` zu `targetStationId`, Positionen stehen im `layout`. Ohne `fromStationId` wartet der Topf schon auf dem Band. Mit `isEmpty`: Jemand hat den Topf bei `fromStationId` gerade geleert |
 | Band | `MoveBox` | `targetStationId`. Bringt eine leere Dose dorthin |
 | Band | `TakePot` | keine. Nur in einer Küche ohne Topfschrank |
 | Band | `EmptyBox` | `targetStationId` (Topf), `fromStationId` (Schrank, Aufzug oder Spülmaschine: wohin sie danach leer kommt). Eine Wiederholung macht dort weiter, wo die Dose steht |
+| Band | `Clear` | Jemand hat weggenommen, was bei `fromStationId` stand. Kein `result` |
 | alle (`Refill` nur Dosierer) | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
 
 Regeln, die jedes Gerät einhalten muss:
@@ -257,7 +303,8 @@ Regeln, die jedes Gerät einhalten muss:
 3. **Erst `result`, dann den neuen `state` schicken.** Ein `state` ohne `commandId` heißt sonst "Befehl vergessen".
 4. **Beim Dosieren immer `dosed` melden**, auch bei einem Fehler.
 
-Wo Topf und Dose sind (`potX`, `potY`, `potZ`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Schränke melden
+Wo Töpfe und Dose sind (`pots`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Das Band meldet
+auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell und Auslauf melden `arm` (wohin er zeigt), Schränke
 außerdem `rail` (welches Fach an der Luke steht), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
 
 Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).
@@ -275,7 +322,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
 1. `Kitchen/Domain/Entities/Station.cs` → ein Gerät oder Möbelstück im Bauplan.
 2. `Kitchen/Application/Cooking/KitchenPlanner.cs` → aus Maschinenrezept und Bauplan wird die Checkliste. **Hier anfangen**, wenn sich ändern
    soll, *was* die Küche tut.
-   Daneben: `DishPlan.cs` (welcher Topf, welche Dose, wann gespült wird) und `Hygiene.cs` (was noch einmal benutzt werden darf).
+   Daneben: `RecipePlan.cs` (ein Rezept), `Timeline.cs` (wer wann dran ist), `PlannedStep.cs` (die Regel für mehrere Töpfe), `DishPlan.cs` (welcher Topf, welche Dose, wann gespült wird) und `Hygiene.cs` (was noch einmal benutzt werden darf).
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
 5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
@@ -288,7 +335,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
    Simulator zusammen ein Rezept kochen.
 
 **Neues Möbelstück:** Wert in `StationKind`, Zeile in `twin/js/kinds.js`, Form in `models.js`.
-**Neues Gerät** zusätzlich: `StationKinds.IsDevice`, Leitungen in `Wiring.SignalsOf`, Unterklasse von `VirtualStation`, neue `StationAction`, Fall in `KitchenPlanner.Add`.
+**Neues Gerät** zusätzlich: `StationKinds.IsDevice`, Leitungen in `Wiring.SignalsOf`, Unterklasse von `VirtualStation`, neue `StationAction`, Fall in `RecipePlan.Add`.
 
 ## Entscheidungen
 
@@ -302,15 +349,16 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
 
 ## Grenzen
 
-- Ein Topf und ein Job gleichzeitig. Schritte laufen nacheinander, auch wenn zwei Stationen parallel arbeiten könnten.
+- Ein Job gleichzeitig, mit so vielen Töpfen, wie es Herde gibt. Zwei Töpfe für **ein** Rezept (Nudeln und Sauce getrennt) gehen noch nicht:
+  Ein Maschinenrezept meint immer einen Topf. Bis dahin zwei Rezepte anlegen und beide in den Job nehmen.
+- Beide Rezepte fangen gleich an. Dass sie auch gleichzeitig fertig werden, plant die Küche noch nicht.
 - Der Stand eines laufenden Jobs liegt nur im Speicher. Startet die Api mitten im Kochen neu, schalten die Geräte ab, und der Job
   muss von Hand beendet werden.
 - Das Band ist eine gerade Strecke. Eine Küche über Eck bräuchte ein zweites und eine Übergabe dazwischen.
 - Der Simulator spielt das Verhalten eines ESP32 nach, nicht sein Programm. Eigene Firmware testet man damit von außen: Sie muss auf
   dieselben Nachrichten genauso antworten.
 - Volle Töpfe leert ein Mensch. Auch Rührer, Band und Ausgabe werden schmutzig, das kennt die Küche noch nicht.
-- Während gespült wird, wartet alles andere. In echt könnte der Herd weiterlaufen.
-- Aufzug und Band warten aufeinander. In echt könnte der Aufzug schon die nächste Dose holen, während das Band noch fährt.
+- Innerhalb eines Rezepts läuft alles nacheinander. Der Aufzug holt also nicht schon die nächste Dose, während die erste noch fährt.
 - Was in einer Dose noch klebt, wird nicht gewogen. Die Küche glaubt, dass alles im Topf gelandet ist.
 - Der Simulator weiß nicht, was jemand von Hand in den Topf gibt. Fast alles zählt für ihn als Wasser, verdampft wird nichts.
 - Füllstand im Dosierer, Inhalt der Schränke und Bestand im Lager sind verschiedene Zahlen. Auffüllen bucht nichts um.

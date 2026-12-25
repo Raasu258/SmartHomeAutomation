@@ -5,6 +5,7 @@ import { OrbitControls } from '../lib/OrbitControls.js';
 import { createModel, createPot, createBox, createLabel } from './models.js';
 import { Links, hatchOf } from './links.js';
 import { KINDS, describeState, handsOver } from './kinds.js';
+import { isActive } from './cookPanel.js';
 
 const SNAP = 0.05;          // Raster beim Verschieben, Meter
 const CLICK_TOLERANCE = 5;  // Pixel: darunter ist es ein Klick, darüber ein Ziehen
@@ -21,10 +22,8 @@ export class KitchenScene {
     #scene = new THREE.Scene();
     #camera = new THREE.PerspectiveCamera(45, 1, 0.2, 60);
     #items = new Map();      // Id → { live, key, group, update, label }
-    #pot = createPot();
-    #potTarget = null;
-    #box = createBox();
-    #boxTarget = null;       // { position, tilt, turn }
+    #pots = [];              // { model, target }: ein Topf im Bild und wohin er gleiten soll
+    #boxes = [];             // dasselbe für Dosen, target = { position, tilt, turn }
     #links = new Links(this.#scene);
     #selectedId = null;
     #drag = null;            // { id, plane, offset, moved, startX, startY }
@@ -55,9 +54,7 @@ export class KitchenScene {
         floor.position.y = -0.01;
         floor.receiveShadow = true;
         const grid = new THREE.GridHelper(40, 40, 0x9e988c, 0xb7b1a6);   // ein Kästchen = 1 m
-        this.#scene.add(floor, grid, this.#pot, this.#box.group);
-        this.#pot.visible = this.#box.group.visible = false;
-        this.#box.group.rotation.order = 'YXZ';   // erst zum Topf drehen, dann kippen
+        this.#scene.add(floor, grid);
 
         this.#camera.position.set(0, 2.6, 5);
         this.#controls = new OrbitControls(this.#camera, this.#renderer.domElement);
@@ -90,15 +87,20 @@ export class KitchenScene {
                 this.#add(entry, key, exit);
             }
             const item = this.#items.get(station.id);
-            // Was darin auf einem Platz steht. Was herumfährt, zeichnen #pot und #box.
+            // Was darin auf einem Platz steht. Was herumfährt, zeichnen #pots und #boxes.
             item.live = { ...entry, vessels: live.vessels.filter(v => v.stationId === station.id && v.slot != null) };
             if (this.#drag?.id !== station.id)
                 place(item.group, station.placement);
             this.#updateLabel(item);
         }
 
-        this.#potTarget = this.#findPot(live);
-        this.#boxTarget = this.#findBox(live);
+        const pots = this.#findPots(live);
+        this.#assign(this.#pots, pots, target => target, () => ({ group: createPot() }));
+        this.#assign(this.#boxes, findBoxes(live, pots), target => target.position, () => {
+            const box = createBox();
+            box.group.rotation.order = 'YXZ';   // erst zum Topf drehen, dann kippen
+            return box;
+        });
         this.#links.show(live);
         this.#markSelected();
         if (!this.#framed && live.stations.length > 0) {
@@ -182,44 +184,45 @@ export class KitchenScene {
         item.group.add(this.#outline);
     }
 
-    // Der Transport meldet, wo der Topf ist. Ohne Transport stellt ihn ein Mensch dorthin, wo gerade gearbeitet wird.
-    #findPot(live) {
+    // Die Geräte melden, wo die Töpfe sind. Ohne Band stellt ihn ein Mensch dorthin, wo gerade gearbeitet wird.
+    #findPots(live) {
+        const stations = live.stations.map(s => s.station);
         const surface = station => station.placement.y + (['Hob', 'Serving'].includes(station.kind) ? station.placement.height : 0.02);
-        const places = live.stations.map(s => s.station)
-            .filter(s => s.kind === 'Serving' || (KINDS[s.kind]?.device && !isQuiet(s.kind)));
+        const pots = live.stations.flatMap(s => s.state?.pots ?? []).map(({ x, y, z, at }) => {
+            const station = stations.find(s => s.id === at);
+            return new THREE.Vector3(x, station ? surface(station) : y, z);
+        });
+        if (stations.some(s => s.kind === 'Transporter') || !isActive(live.run))
+            return pots;
 
-        const moving = live.stations.find(s => s.state?.potX != null);
-        if (moving) {
-            const { potX: x, potY: y, potZ: z } = moving.state;
-            if (moving.station.kind !== 'Transporter')
-                return new THREE.Vector3(x, y, z);   // im Aufzug oder im Schrank
-            const distance = s => Math.hypot(s.placement.x - x, s.placement.z - z);
-            const at = places.find(s => distance(s) < 0.02);
-            return new THREE.Vector3(x, at ? surface(at) : beltSurface(moving.station), z);
-        }
-        const run = live.run;
-        if (!run || !['Cooking', 'WaitingForPerson', 'Faulted'].includes(run.status))
-            return null;
-        const worked = run.steps.slice(0, run.currentStep + 1).reverse().find(step => places.some(s => s.id === step.stationId));
+        const places = stations.filter(s => KINDS[s.kind]?.device && !isQuiet(s.kind));
+        const worked = live.run.steps.findLast(step => step.state !== 'Open' && places.some(s => s.id === step.stationId));
         const at = places.find(s => s.id === worked?.stationId);
-        return at ? new THREE.Vector3(at.placement.x, surface(at), at.placement.z) : null;
+        return at ? [new THREE.Vector3(at.placement.x, surface(at), at.placement.z)] : [];
     }
 
-    #findBox(live) {
-        const holder = live.stations.find(s => s.state?.box);
-        if (!holder)
-            return null;
-        const { x, y, z, isFull, isTipping } = holder.state.box;
-        this.#box.setFull(isFull);
-        const position = new THREE.Vector3(x, y, z);
-        const pot = this.#potTarget;
-        if (!isTipping || !pot)
-            return { position, tilt: 0, turn: 0 };
-
-        // Über den Rand des Topfs heben und zu ihm hin auskippen.
-        const turn = Math.atan2(pot.x - x, pot.z - z);
-        const above = new THREE.Vector3(pot.x - Math.sin(turn) * 0.13, pot.y + 0.24, pot.z - Math.cos(turn) * 0.13);
-        return { position: above, tilt: 2, turn };
+    // Verteilt die gemeldeten Orte auf die Modelle: jeder Ort an das nächste. So gleitet ein Topf weiter, statt mit einem
+    // anderen den Platz zu tauschen. Was übrig bleibt, kommt weg, was fehlt, dazu.
+    #assign(items, targets, positionOf, create) {
+        const free = items.splice(0);
+        for (const target of targets) {
+            const position = positionOf(target);
+            const distance = item => item.model.group.position.distanceTo(position);
+            const nearest = free.toSorted((a, b) => distance(a) - distance(b))[0];
+            if (nearest) {
+                free.splice(free.indexOf(nearest), 1);
+                items.push(Object.assign(nearest, { target }));
+                continue;
+            }
+            const model = create();
+            model.group.position.copy(position);
+            this.#scene.add(model.group);
+            items.push({ model, target });
+        }
+        for (const { model } of free) {
+            this.#scene.remove(model.group);
+            model.group.traverse(child => { child.geometry?.dispose(); child.material?.dispose(); });
+        }
     }
 
     #frame(now) {
@@ -228,31 +231,20 @@ export class KitchenScene {
         for (const item of this.#items.values())
             item.update(item.live, seconds);
 
-        // Der Server meldet den Topf nur einmal pro Sekunde. Dazwischen gleitet er hin.
-        if (this.#potTarget) {
-            if (this.#pot.visible)
-                this.#pot.position.lerp(this.#potTarget, Math.min(1, seconds * 4));
-            else
-                this.#pot.position.copy(this.#potTarget);
-        }
-        this.#pot.visible = this.#potTarget !== null;
-        this.#moveBox(seconds);
-
-        this.#controls.update();
-        this.#renderer.render(this.#scene, this.#camera);
-    }
-
-    #moveBox(seconds) {
-        const { group } = this.#box;
-        const target = this.#boxTarget;
-        if (target) {
-            const step = group.visible ? Math.min(1, seconds * 4) : 1;
+        // Der Server meldet alles nur einmal pro Sekunde. Dazwischen gleiten Töpfe und Dosen hin.
+        const step = Math.min(1, seconds * 4);
+        for (const { model, target } of this.#pots)
+            model.group.position.lerp(target, step);
+        for (const { model: { group, setFull }, target } of this.#boxes) {
+            setFull(target.isFull);
             group.position.lerp(target.position, step);
             group.rotation.x += (target.tilt - group.rotation.x) * step;
             if (target.tilt > 0)
                 group.rotation.y = target.turn;
         }
-        group.visible = target !== null;
+
+        this.#controls.update();
+        this.#renderer.render(this.#scene, this.#camera);
     }
 
     #resize() {
@@ -347,7 +339,20 @@ function findExit(station, stations) {
     return { x: Number(x.toFixed(2)), y: Number((hatch.y - placement.y).toFixed(2)) };
 }
 
-const beltSurface = belt => belt.placement.y + belt.placement.height;
+// Wo Dosen sind, und ob sie gerade über dem nächsten Topf ausgekippt werden.
+function findBoxes(live, pots) {
+    return live.stations.map(s => s.state?.box).filter(Boolean).map(({ x, y, z, isFull, isTipping }) => {
+        const position = new THREE.Vector3(x, y, z);
+        const pot = pots.toSorted((a, b) => a.distanceTo(position) - b.distanceTo(position))[0];
+        if (!isTipping || !pot)
+            return { position, tilt: 0, turn: 0, isFull };
+
+        // Über den Rand des Topfs heben und zu ihm hin auskippen.
+        const turn = Math.atan2(pot.x - x, pot.z - z);
+        const above = new THREE.Vector3(pot.x - Math.sin(turn) * 0.13, pot.y + 0.24, pot.z - Math.cos(turn) * 0.13);
+        return { position: above, tilt: 2, turn, isFull };
+    });
+}
 
 function place(group, placement) {
     group.position.set(placement.x, placement.y, placement.z);

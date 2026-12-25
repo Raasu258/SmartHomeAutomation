@@ -38,6 +38,10 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             case StationAction.Refill:
                 Refill();
                 return;
+            case StationAction.Clear when command.FromStationId is { } from:
+                if ((kitchen.PotAt(from) ?? kitchen.CargoAt(from)) is { } taken)
+                    kitchen.PutAway(taken);
+                return;
         }
 
         // Der Broker darf eine Nachricht doppelt zustellen. Zweimal dosieren wäre schlimm.
@@ -70,19 +74,20 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
         Idle(TimeSpan.Zero);
     }
 
-    // Topf und Dose meldet das Gerät, bei dem sie gerade sind.
+    // Töpfe und Dose meldet das Gerät, bei dem sie gerade sind.
     public virtual StationState GetState()
     {
-        var pot = kitchen.Pot.HolderId == Layout.Id ? kitchen.Pot : null;
-        var box = kitchen.Box?.HolderId == Layout.Id ? kitchen.Box : null;
+        var pots = kitchen.Pots.Where(p => p.HolderId == Layout.Id)
+            .Select(p => new PotState(Round(p.Position.X), Round(p.Position.Y), Round(p.Position.Z), p.At)).ToList();
+        var box = kitchen.Boxes.FirstOrDefault(b => b.HolderId == Layout.Id);
         return new StationState(
             CommandId: Current?.Id, Error: _error,
-            PotX: Round(pot?.Position.X), PotY: Round(pot?.Position.Y), PotZ: Round(pot?.Position.Z),
+            Pots: pots.Count == 0 ? null : pots,
             Box: box is null ? null : new BoxState(
-                Round(box.Position.X)!.Value, Round(box.Position.Y)!.Value, Round(box.Position.Z)!.Value, box.Grams > 0, box.IsTipping),
+                Round(box.Position.X), Round(box.Position.Y), Round(box.Position.Z), box.Grams > 0, box.IsTipping),
             Signals: Layout.Pins?.Keys.ToDictionary(s => s, s => Math.Round(Read(s), 1)));
 
-        static double? Round(double? meters) => meters is { } value ? Math.Round(value, 3) : null;
+        static double Round(double meters) => Math.Round(meters, 3);
     }
 
     protected abstract bool CanDo(StationCommand command);
@@ -130,7 +135,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             return Mark("Diesen Befehl kennt die Station nicht.");
         if (Missing(command) is { } missing)
             return missing;
-        if (NeedsPot && kitchen.KnowsPotPosition && kitchen.PotAt != PotPlace(command))
+        if (NeedsPot && kitchen.PotAt(PotPlace(command)) is null)
             return Mark("Hier steht kein Topf.");
         return null;
     }

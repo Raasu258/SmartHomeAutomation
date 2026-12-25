@@ -70,12 +70,10 @@ internal sealed class VirtualDishwasher(LayoutStation layout, SimulatedKitchen k
         switch (command.Action)
         {
             case StationAction.TakePot:
-                Kitchen.TakeNewPot();
-                Kitchen.HandOver(Kitchen.Pot, Layout);
+                Kitchen.HandOver(new Pot(), Layout);
                 break;
             case StationAction.TakeBox:
-                Kitchen.Box = new Box(grams: 0, Pot.RoomTemperature);
-                Kitchen.HandOver(Kitchen.Box, Layout);
+                Kitchen.HandOver(new Box(grams: 0, Pot.RoomTemperature), Layout);
                 break;
             case StationAction.Store when Kitchen.WaitingFor(Layout) is { } cargo:
                 Kitchen.PutAway(cargo);

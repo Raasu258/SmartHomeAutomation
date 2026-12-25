@@ -8,15 +8,14 @@
     {
         <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">@problem</MudAlert>
     }
-    @for (var i = 0; i < Plan.Steps.Count; i++)
+    @foreach (var (i, step) in Sorted.Index())
     {
-        var step = Plan.Steps[i];
-        @if (i == 0 || Heading(step) != Heading(Plan.Steps[i - 1]))
+        @if (i == 0 || Heading(step) != Heading(Sorted[i - 1]))
         {
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2" Style="display: block;">@Heading(step)</MudText>
         }
         <div class="d-flex align-center gap-2 py-1">
-            @if (i < Plan.CurrentStep)
+            @if (step.State == RunStepState.Done)
             {
                 <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" Title="@T("Erledigt")" />
             }
@@ -32,13 +31,16 @@
             {
                 <MudIcon Icon="@Icons.Material.Filled.PrecisionManufacturing" Size="Size.Small" Color="Color.Primary" Title="@T("Küche")" />
             }
-            <MudText Typo="Typo.body2" Style="@(i == Plan.CurrentStep ? "font-weight: 600;" : null)">@step.Text</MudText>
+            <MudText Typo="Typo.body2" Style="@(step.State == RunStepState.Active ? "font-weight: 600;" : null)">@step.Text</MudText>
         </div>
     }
 </MudPaper>
 
 @code {
     [Parameter, EditorRequired] public JobPlanDto Plan { get; set; } = null!;
+
+    // Mit zwei Herden wechseln sich die Rezepte im Plan ab. Lesen lässt es sich besser eins nach dem anderen.
+    private IReadOnlyList<RunStepDto> Sorted => Plan.Steps.GroupBy(s => s.RecipeName).SelectMany(g => g).ToList();
 
     private int ByHand => Plan.Steps.Count(s => s.IsByHand);
 

@@ -70,7 +70,7 @@ export class CookPanel {
 
     // Nur neu aufbauen, wenn sich etwas geändert hat. Sonst verschwindet ein Knopf genau dann, wenn man ihn drückt.
     #showRun(run) {
-        const key = run && [run.jobId, run.startedAt, run.status, run.currentStep, run.message].join('|');
+        const key = run && [run.jobId, run.startedAt, run.status, run.message, run.steps.map(s => s.state).join(), JSON.stringify(run.questions)].join('|');
         if (key === this.#runKey)
             return;
         this.#runKey = key;
@@ -83,29 +83,35 @@ export class CookPanel {
         const several = run.steps.some(s => s.recipeName !== run.steps[0].recipeName);
         const heading = step => !step ? null : !step.recipeStep ? step.recipeName || null
             : several ? `${step.recipeName} · ${step.recipeStep}` : step.recipeStep;
-        const steps = el('ol', { className: 'steps' }, ...run.steps.flatMap((step, i) => [
-            heading(step) === heading(run.steps[i - 1]) ? null : el('li', { className: 'heading', textContent: heading(step) }),
-            el('li', {
-                className: i < run.currentStep ? 'done' : i === run.currentStep && isActive(run) ? 'now' : '',
-                textContent: step.text,
-            }),
+        // Mit zwei Herden wechseln sich die Rezepte im Plan ab. Lesen lässt es sich besser eins nach dem anderen.
+        const sorted = [...Map.groupBy(run.steps, s => s.recipeName).values()].flat();
+        const classOf = { Done: 'done', Active: isActive(run) ? 'now' : '' };
+        const steps = el('ol', { className: 'steps' }, ...sorted.flatMap((step, i) => [
+            heading(step) === heading(sorted[i - 1]) ? null : el('li', { className: 'heading', textContent: heading(step) }),
+            el('li', { className: classOf[step.state] ?? '', textContent: step.text }),
         ]));
-        this.#run.replaceChildren(el('h2', {}, !run.jobId ? t('Aufräumen') : run.isTest ? t`${run.jobName} (Probelauf)` : run.jobName), this.#createNotice(run) ?? '', steps);
-        steps.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
+        this.#run.replaceChildren(el('h2', {}, !run.jobId ? t('Aufräumen') : run.isTest ? t`${run.jobName} (Probelauf)` : run.jobName),
+            ...run.questions.map(q => this.#createQuestion(q, several ? run.steps[q.step].recipeName : null)), this.#createEnd(run) ?? '', steps);
+        // Wird jemand gebraucht, ist die Frage wichtiger als der laufende Schritt.
+        (this.#run.querySelector('.notice') ?? steps.querySelector('.now'))?.scrollIntoView({ block: 'nearest' });
     }
 
-    #createNotice(run) {
+    // Kocht es in zwei Töpfen, können zwei Fragen gleichzeitig offen sein.
+    #createQuestion({ step, isFault, message, canRetry }, recipeName) {
         const decide = (label, decision, primary) => el('button', {
             className: primary ? 'primary' : '', textContent: label,
-            onclick: () => this.#act(api.decide(run.currentStep, decision)),
+            onclick: () => this.#act(api.decide(step, decision)),
         });
+        const title = text => recipeName ? `${text} · ${recipeName}` : text;
+        return !isFault
+            ? notice('', title(t('Du bist dran')), message, decide(t('Erledigt'), 'Done', true))
+            : notice('bad', title(t('Störung')), message,
+                canRetry ? decide(t('Wiederholen'), 'Retry', true) : null,
+                decide(t('Von Hand erledigt, weiter'), 'Done', !canRetry));
+    }
+
+    #createEnd(run) {
         switch (run.status) {
-            case 'WaitingForPerson':
-                return notice('', t('Du bist dran'), run.message, decide(t('Erledigt'), 'Done', true));
-            case 'Faulted':
-                return notice('bad', t('Störung'), run.message,
-                    run.canRetry ? decide(t('Wiederholen'), 'Retry', true) : null,
-                    decide(t('Von Hand erledigt, weiter'), 'Done', !run.canRetry));
             case 'Finished':
                 return notice('good', t('Fertig'), run.message ?? t('Die Zutaten sind abgebucht.'));
             case 'Stopped':

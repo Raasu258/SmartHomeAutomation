@@ -13,7 +13,7 @@ internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen)
     private double _power;   // %, gerade eingeschaltet
 
     public override StationState GetState() =>
-        base.GetState() with { Temperature = HasPot ? Math.Round(Kitchen.Pot.Temperature, 1) : null };
+        base.GetState() with { Temperature = Pot is { } pot ? Math.Round(pot.Temperature, 1) : null };
 
     protected override bool CanDo(StationCommand command) =>
         command is { Action: StationAction.Heat, TargetTemperature: not null, Seconds: >= 0 };
@@ -22,12 +22,18 @@ internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen)
 
     protected override void Work(StationCommand command, TimeSpan time)
     {
-        // Einfacher Zweipunktregler wie im Backofen: zu kalt = an, sonst aus.
-        var tooCold = Kitchen.Pot.Temperature < command.TargetTemperature!.Value;
-        _power = tooCold ? command.Power ?? 100 : 0;
-        Kitchen.Pot.Advance(Watt * _power / 100, time.TotalSeconds);
+        if (Pot is not { } pot)
+        {
+            Fail(Mark("Hier steht kein Topf."));
+            return;
+        }
 
-        _reached |= Kitchen.Pot.Temperature >= command.TargetTemperature - Tolerance;
+        // Einfacher Zweipunktregler wie im Backofen: zu kalt = an, sonst aus.
+        var tooCold = pot.Temperature < command.TargetTemperature!.Value;
+        _power = tooCold ? command.Power ?? 100 : 0;
+        pot.Advance(Watt * _power / 100, time.TotalSeconds);
+
+        _reached |= pot.Temperature >= command.TargetTemperature - Tolerance;
         if (_reached)
             _held += time;
         if (_reached && _held >= TimeSpan.FromSeconds(command.Seconds!.Value))
@@ -39,9 +45,9 @@ internal sealed class VirtualHob(LayoutStation layout, SimulatedKitchen kitchen)
     protected override double Read(Signal signal) => signal switch
     {
         Signal.Heater => IsWorking ? _power : 0,
-        Signal.TemperatureSensor => HasPot ? Kitchen.Pot.Temperature : Pot.RoomTemperature,
+        Signal.TemperatureSensor => Pot?.Temperature ?? Model.Pot.RoomTemperature,
         _ => 0
     };
 
-    private bool HasPot => !Kitchen.KnowsPotPosition || Kitchen.PotAt == Layout.Id;
+    private Pot? Pot => Kitchen.PotAt(Layout.Id);
 }

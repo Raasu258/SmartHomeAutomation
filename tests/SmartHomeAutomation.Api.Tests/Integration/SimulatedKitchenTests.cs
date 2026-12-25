@@ -72,7 +72,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         var run = await WaitForRunAsync(r => r.Status != RunStatus.Cooking);
 
         Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
-        Assert.Equal(run.Steps.Count, run.CurrentStep);
+        Assert.All(run.Steps, s => Assert.Equal(RunStepState.Done, s.State));
         Assert.Contains(run.Steps, s => s is { RecipeStep: "Milch erhitzen", Text: "Auf 90 °C erhitzen, 50 % Leistung. Milch brennt leicht an, deshalb halbe Leistung" });
         await WaitUntilAsync(async () => (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status == JobStatus.Done);
         Assert.Equal(before - 160, await StockOfAsync(oats));
@@ -82,9 +82,9 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await WaitUntilAsync(async () =>
         {
             var stations = (await GetLiveAsync()).Stations;
-            var serving = stations.Single(s => s.Station.Kind == StationKind.Serving).Station.Placement;
+            var servings = stations.Where(s => s.Station.Kind == StationKind.Serving).Select(s => s.Station.Id);
             return ContentOf(stations, "Vorratsschrank", "Haferflocken") == 840 && ContentOf(stations, "Kühlschrank", "Milch") == 1400
-                   && stations.Single(s => s.Station.Kind == StationKind.Transporter).State!.PotX == serving.X;
+                   && stations.Single(s => s.Station.Kind == StationKind.Transporter).State!.Pots is [{ At: { } at }] && servings.Contains(at);
         });
     }
 
@@ -116,6 +116,54 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         Assert.Equal((497, 740), (ContentOf(stations, "Gewürzkarussell", "Salz"), ContentOf(stations, "Auslauf", "Olivenöl")));
     }
 
+    // Nudeln kochen, während die Suppe köchelt. Zwei Töpfe, ein Band, ein Rührer, und niemand muss helfen.
+    [Fact]
+    public async Task DefaultKitchen_CooksTwoRecipesAtTheSameTime()
+    {
+        var job = await PrepareDefaultKitchenAsync(r => r.Name is "Grießbrei" or "Couscous mit Erbsen");
+        await StartAsync(job.Id, isTest: true);
+
+        var hobsAtOnce = 0;
+        var run = await WaitForLiveAsync(live =>
+        {
+            hobsAtOnce = Math.Max(hobsAtOnce, live.Stations.Count(s => s.Station.Kind == StationKind.Hob && s.State?.CommandId is not null));
+            return live.Run!.Status != RunStatus.Cooking;
+        });
+
+        Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
+        Assert.All(run.Steps, s => Assert.Equal(RunStepState.Done, s.State));
+        Assert.DoesNotContain(run.Steps, s => s.IsByHand);
+        Assert.Equal(2, hobsAtOnce);
+        var live = await GetLiveAsync();
+        var pots = live.Vessels.Where(v => v is { Kind: VesselKind.Pot, Slot: null }).ToList();
+        Assert.Equal(live.Stations.Where(s => s.Station.Kind == StationKind.Serving).Select(s => s.Station.Id).Order(), pots.Select(v => v.StationId).Order());
+        Assert.Empty(pots[0].Contents.Intersect(pots[1].Contents).Except(["Wasser", "Milch", "Salz"]));
+    }
+
+    // Ein Herd fällt aus. Der andere Topf kocht weiter, und nach "Wiederholen" werden beide fertig.
+    [Fact]
+    public async Task DefaultKitchen_FaultAtOnePot_DoesNotStopTheOther()
+    {
+        await SendAsync(HttpMethod.Put, $"{Live}/speed", new ChangeSpeedRequest(60));
+        var job = await PrepareDefaultKitchenAsync(r => r.Name is "Grießbrei" or "Couscous mit Erbsen");
+        await StartAsync(job.Id, isTest: true);
+        await WaitForLiveAsync(live => live.Stations.Count(s => s.Station.Kind == StationKind.Hob && s.State?.CommandId is not null) == 2);
+        var broken = (await GetLiveAsync()).Stations.First(s => s.Station.Kind == StationKind.Hob).Station.Id;
+        await SendAsync(HttpMethod.Post, $"{Stations}/{broken}/break", null);
+
+        var faulted = await WaitForRunAsync(r => r.Status == RunStatus.Faulted);
+        var recipe = faulted.Steps[Assert.Single(faulted.Questions).Step].RecipeName;
+        var before = OthersDone(faulted);
+        await WaitForRunAsync(r => OthersDone(r) > before);
+
+        await SendAsync(HttpMethod.Post, $"{Stations}/{broken}/reset", null);
+        await SendAsync(HttpMethod.Put, $"{Live}/speed", new ChangeSpeedRequest(300));
+        await DecideAsync(RunDecision.Retry);
+        Assert.Equal(RunStatus.Finished, (await WaitForRunAsync(r => r.Status != RunStatus.Cooking)).Status);
+
+        int OthersDone(RunDto run) => run.Steps.Count(s => s.RecipeName != recipe && s.State == RunStepState.Done);
+    }
+
     // Kochen macht Geschirr schmutzig, Aufräumen bringt alles sauber zurück. Dazwischen weiß die Küche, wo jedes Stück steht.
     [Fact]
     public async Task DefaultKitchen_TidiesUpAfterCooking()
@@ -128,9 +176,9 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         Assert.Equal(RunStatus.Finished, (await WaitForRunAsync(r => r.Status != RunStatus.Cooking)).Status);
 
         var live = await GetLiveAsync();
-        var serving = live.Stations.Single(s => s.Station.Kind == StationKind.Serving).Station.Id;
+        var servings = live.Stations.Where(s => s.Station.Kind == StationKind.Serving).Select(s => s.Station.Id);
         var dishwasher = live.Stations.Single(s => s.Station.Kind == StationKind.Dishwasher).Station.Id;
-        Assert.Equal(serving, Assert.Single(live.Vessels, v => v is { Kind: VesselKind.Pot, Slot: null }).StationId);
+        Assert.Contains(Assert.Single(live.Vessels, v => v is { Kind: VesselKind.Pot, Slot: null }).StationId, servings);
         var used = live.Vessels.Where(v => v is { Kind: VesselKind.Box, Soil: not SoilLevel.Clean }).ToList();
         Assert.NotEmpty(used);
         Assert.All(used, v => Assert.Equal((dishwasher, true), (v.StationId, v.UsedAt is not null)));
@@ -139,7 +187,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await SendAsync(HttpMethod.Post, $"{Run}/clean", null);
         var asking = await WaitForRunAsync(r => r.Status == RunStatus.WaitingForPerson);
         Assert.Null(asking.JobId);
-        Assert.Contains("leer wieder hinstellen", asking.Message);
+        Assert.Contains("leer wieder hinstellen", Assert.Single(asking.Questions).Message);
         await DecideAsync(RunDecision.Done);
         var run = await WaitForRunAsync(r => r.Status is not (RunStatus.Cooking or RunStatus.WaitingForPerson));
 
@@ -237,15 +285,17 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await SendAsync(HttpMethod.Post, $"{Stations}/{doser.Id}/break", null);
         await DecideAsync(RunDecision.Done);
         var faulted = await WaitForRunAsync(r => r.Status == RunStatus.Faulted);
-        Assert.True(faulted.CanRetry);
+        var question = Assert.Single(faulted.Questions);
+        Assert.True(question.CanRetry);
 
         // Der Simulator meldet auf Deutsch, gestartet wurde auf Deutsch. Wer auf Englisch zuschaut, liest trotzdem Englisch.
-        Assert.Equal("Gerät reagiert nicht (simulierte Störung).", faulted.Message);
+        Assert.Equal("Gerät reagiert nicht (simulierte Störung).", question.Message);
         var english = await GetLiveAsync(language: "en");
-        Assert.Equal("The device does not react (simulated fault).", english.Run!.Message);
+        var translated = Assert.Single(english.Run!.Questions).Message;
+        Assert.Equal("The device does not react (simulated fault).", translated);
         Assert.StartsWith("Dispense 150 g", english.Run.Steps[^1].Text);
         // Ihren Zustand schickt die Station nur alle zwei Sekunden, das Ergebnis des Befehls sofort.
-        await WaitUntilAsync(async () => (await GetLiveAsync(language: "en")).Stations.Single().State?.Error == english.Run.Message);
+        await WaitUntilAsync(async () => (await GetLiveAsync(language: "en")).Stations.Single().State?.Error == translated);
 
         await SendAsync(HttpMethod.Post, $"{Stations}/{doser.Id}/reset", null);
         await DecideAsync(RunDecision.Retry);
@@ -270,7 +320,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         Assert.Equal((RunStatus.Finished, true), (run.Status, run.IsTest));
         Assert.Equal(JobStatus.Pending, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
         Assert.Equal(before, await GetFreeAsync(doser.ProductId!.Value));
-        Assert.Null((await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.CurrentStep);
+        Assert.All((await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.Steps, s => Assert.Equal(RunStepState.Open, s.State));
     }
 
     [Fact]
@@ -286,7 +336,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await SendAsync(HttpMethod.Post, $"{Run}/stop", null);
 
         Assert.Equal(RunStatus.Stopped, (await GetLiveAsync()).Run!.Status);
-        Assert.NotNull((await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.CurrentStep);
+        Assert.Contains((await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.Steps, s => s.State != RunStepState.Open);
         Assert.Equal(JobStatus.Running, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
         await AssertStatusAsync(await _http.PostAsJsonAsync($"{Kitchen}/jobs/{job.Id}/fail", new FailJobRequest([]), Json), HttpStatusCode.OK);
     }
@@ -305,8 +355,9 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await _simulator.StopAsync(CancellationToken.None);
 
         var run = await WaitForRunAsync(r => r.Status == RunStatus.Faulted);
-        Assert.False(run.CanRetry);
-        Assert.Contains("meldet sich nicht mehr", run.Message);
+        var question = Assert.Single(run.Questions);
+        Assert.False(question.CanRetry);
+        Assert.Contains("meldet sich nicht mehr", question.Message);
     }
 
     // Der Weg einer echten Fehlersuche: Das Band schweigt, schuld ist der ESP32, an dem es hängt.
@@ -378,7 +429,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         var plan = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!;
         Assert.Contains("100 von 150", Assert.Single(plan.Problems));
         Assert.Equal(["Topf zu 'Reis' stellen", "150 g"], plan.Steps.Select(s => s.StationId is null ? s.Text : s.Text[..5]));
-        Assert.Null(plan.CurrentStep);
+        Assert.All(plan.Steps, s => Assert.Equal(RunStepState.Open, s.State));
     }
 
     [Fact]
@@ -448,7 +499,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
     }
 
     private async Task DecideAsync(RunDecision decision) =>
-        await SendAsync(HttpMethod.Post, $"{Run}/decision", new RunDecisionRequest((await GetLiveAsync()).Run!.CurrentStep, decision));
+        await SendAsync(HttpMethod.Post, $"{Run}/decision", new RunDecisionRequest((await GetLiveAsync()).Run!.Questions[0].Step, decision));
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body)
     {
@@ -466,11 +517,13 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         return await ReadAsync<KitchenLiveDto>(await _http.SendAsync(request));
     }
 
-    private async Task<RunDto> WaitForRunAsync(Func<RunDto, bool> condition)
+    private Task<RunDto> WaitForRunAsync(Func<RunDto, bool> condition) => WaitForLiveAsync(live => condition(live.Run!));
+
+    private async Task<RunDto> WaitForLiveAsync(Func<KitchenLiveDto, bool> condition)
     {
         RunDto? run = null;
-        await WaitUntilAsync(async () => (run = (await GetLiveAsync()).Run) is not null && condition(run),
-            () => $"{run?.Status}, Schritt {run?.CurrentStep}: {run?.Message}");
+        await WaitUntilAsync(async () => await GetLiveAsync() is var live && (run = live.Run) is not null && condition(live),
+            () => $"{run?.Status}: {run?.Message} {string.Join(" | ", run?.Questions.Select(q => q.Message) ?? [])}");
         return run!;
     }
 

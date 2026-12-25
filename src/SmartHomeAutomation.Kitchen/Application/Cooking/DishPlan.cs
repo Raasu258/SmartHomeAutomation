@@ -5,7 +5,7 @@ using SmartHomeAutomation.Kitchen.Domain.Entities;
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 
 // Plant alles rund um Töpfe und Dosen: welche genommen werden, wohin sie danach kommen und wann gespült wird. Der
-// KitchenPlanner kümmert sich nur ums Kochen und fragt hier nach.
+// RecipePlan kümmert sich nur ums Kochen und fragt hier nach.
 //
 //   Schrank → Topf → Spülkorb → (voll oder nichts Sauberes mehr da) spülen → zurück in ein freies Fach
 //
@@ -18,24 +18,20 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     private readonly Dictionary<Guid, VesselState> _vessels = stations.SelectMany(s => s.Vessels).ToDictionary(v => v.Id, v => v.ToState());
     private readonly Station? _belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter);
     private readonly Station? _dishwasher = stations.FirstOrDefault(s => s.Kind == StationKind.Dishwasher);
-    private Guid? _potId;   // der Topf, in dem gerade gekocht wird
+    private readonly HashSet<Guid> _inUse = [];   // Töpfe, in denen gerade gekocht wird
 
-    // Zu welchem Rezept die nächsten Schritte gehören.
+    // Zu welchem Rezept und welchem Herd die nächsten Schritte gehören.
     public PlanSection Section { get; set; } = new();
 
     // ---- Topf ----
 
-    public bool HasNumberedPot => _potId is not null;
-
-    // Besorgt einen Topf für ein Rezept. Zurück kommt, wo er schon steht, oder null: Er wartet auf dem Band.
-    public Guid? TakePot(IReadOnlyCollection<Guid> ingredients)
+    // Besorgt einen Topf für ein Rezept. At: wo er schon steht, null = wartet auf dem Band. PotId null = hat keine Nummer.
+    public (Guid? PotId, Guid? At) TakePot(IReadOnlyCollection<Guid> ingredients)
     {
-        _potId = null;
-        var reusable = ClearTable(ingredients);
-        if (reusable is not null)
+        if (ClearTable(ingredients) is { } reusable)
         {
-            _potId = reusable.Id;
-            return reusable.StationId;
+            _inUse.Add(reusable.Id);
+            return (reusable.Id, reusable.StationId);
         }
 
         // Steht im Korb schon ein sauberer, wird es der, und damit ist auch wieder Platz. Sonst erst spülen, wenn er voll ist.
@@ -48,7 +44,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
         {
             // Kein Topfschrank, oder keiner darin: Jemand hat einen an den Anfang des Bands gestellt.
             Use(_belt!, () => T("Leeren Topf holen"), StationCommand.New(StationAction.TakePot));
-            return null;
+            return (null, null);
         }
 
         var from = StationOf(pot);
@@ -56,15 +52,21 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
         Use(from, () => T($"{NameOf(pot)} aus '{from.Name}' holen"), StationCommand.New(StationAction.TakePot, slot: pot.Slot), Move(pot, next));
         if (next != _belt)
             Carry(next, pot, from, _belt!);
-        _potId = pot.Id;
-        return null;
+        _inUse.Add(pot.Id);
+        return (pot.Id, null);
     }
 
+    // Das Rezept ist fertig. Ab jetzt darf jemand gebeten werden, den Topf zu leeren.
+    public void Release(Guid potId) => _inUse.Remove(potId);
+
+    // Hier steht kein Topf.
+    public bool IsFree(Station station) => !_vessels.Values.Any(v => v.StationId == station.Id && v is { Kind: VesselKind.Pot, Slot: null });
+
     // Der Topf steht jetzt bei station.
-    public IReadOnlyList<VesselState> PotMovedTo(Station station) => Pot is { } pot ? [Move(pot, station)] : [];
+    public IReadOnlyList<VesselState> PotMovedTo(Guid? potId, Station station) => potId is { } id ? [Move(_vessels[id], station)] : [];
 
     // Diese Zutat ist jetzt im Topf.
-    public IReadOnlyList<VesselState> PotGets(Guid productId, SoilLevel soil) => Pot is { } pot ? [Fill(pot, productId, soil)] : [];
+    public IReadOnlyList<VesselState> PotGets(Guid? potId, Guid productId, SoilLevel soil) => potId is { } id ? [Fill(_vessels[id], productId, soil)] : [];
 
     // ---- Dosen ----
 
@@ -124,7 +126,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     private VesselState? ClearTable(IReadOnlyCollection<Guid>? ingredients)
     {
         VesselState? reusable = null;
-        foreach (var vessel in _vessels.Values.Where(v => v.Slot is null).OrderBy(v => v.Kind).ThenBy(v => v.Number).ToList())
+        foreach (var vessel in _vessels.Values.Where(v => v.Slot is null && !_inUse.Contains(v.Id)).OrderBy(v => v.Kind).ThenBy(v => v.Number).ToList())
         {
             var place = StationOf(vessel);
             // Mitten im Weg stehen geblieben (Not-Aus, Störung). Wo genau, sieht nur ein Mensch.
@@ -134,8 +136,9 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
                 continue;
             }
 
-            Ask(() => T($"{NameOf(vessel)} bei '{place.Name}' leeren und leer wieder hinstellen"));
-            if (reusable is null && ingredients is not null && Hygiene.CanReuse(vessel, ingredients, now))
+            Ask(() => T($"{NameOf(vessel)} bei '{place.Name}' leeren und leer wieder hinstellen"), vessel);
+            var isOnForeignHob = place.Kind == StationKind.Hob && place.Id != Section.HobId;   // dort kocht gleich ein anderer
+            if (reusable is null && ingredients is not null && !isOnForeignHob && Hygiene.CanReuse(vessel, ingredients, now))
                 reusable = vessel;
             else
                 Discard(vessel);
@@ -210,12 +213,14 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
             return;
         }
         if (FindHome(vessel.Kind) is var (home, slot))
-            Ask(() => T($"{NameOf(vessel)} leeren, spülen und in '{home.Name}' stellen, Platz {slot}"), Clean(vessel) with { StationId = home.Id, Slot = slot });
+            Add(new AskPerson(Section, () => T($"{NameOf(vessel)} leeren, spülen und in '{home.Name}' stellen, Platz {slot}"))
+            {
+                After = [Clean(vessel) with { StationId = home.Id, Slot = slot }],
+                Tell = _belt is null ? null : (_belt.Id, StationCommand.New(StationAction.Clear, fromStationId: vessel.StationId))
+            });
     }
 
     // ---- Was ist wo? ----
-
-    private VesselState? Pot => _potId is { } id ? _vessels[id] : null;
 
     // Als Liste, weil sich der Stand beim Durchgehen ändert.
     private IReadOnlyList<VesselState> InRack =>
@@ -280,15 +285,22 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
         Use(lift, () => T($"'{lift.Name}' bringt {NameOf(vessel)} zu '{to.Name}'"), CarryCommand(from, to), Move(vessel, to == _belt ? to : lift));
 
     private void Use(Station station, Func<string> text, StationCommand command, params VesselState[] after) =>
-        add(Remember(new UseStation(Section, text, station.Id, command) { After = after }));
+        Add(new UseStation(Section, text, station.Id, command) { After = after });
 
-    private void Ask(Func<string> text, params VesselState[] after) => add(Remember(new AskPerson(Section, text) { After = after }));
+    private void Ask(Func<string> text, params VesselState[] after) => Add(new AskPerson(Section, text) { After = after });
 
-    // Auch für Schritte, die der KitchenPlanner selbst schreibt.
-    public TStep Remember<TStep>(TStep step) where TStep : PlannedStep
+    // Hier kommt jeder Schritt vorbei, auch die vom RecipePlan. Merkt sich den neuen Stand und trägt ein, was der Schritt
+    // für sich allein braucht: seinen Herd, die beteiligten Stationen, Töpfe und Dosen und wo diese vorher und nachher stehen.
+    public void Add(PlannedStep step)
     {
+        var needs = new HashSet<Guid?> { step.Section.HobId };
+        if (step is UseStation work)
+            needs.UnionWith([work.StationId, work.Command.FromStationId, work.Command.TargetStationId]);
         foreach (var vessel in step.After)
+        {
+            needs.UnionWith([vessel.Id, _vessels[vessel.Id].StationId, vessel.StationId]);
             _vessels[vessel.Id] = vessel;
-        return step;
+        }
+        add(step with { Needs = needs.OfType<Guid>().ToHashSet() });
     }
 }
