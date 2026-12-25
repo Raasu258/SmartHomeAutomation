@@ -1,7 +1,13 @@
 # SmartHome Automation
 
-**The goal: a home that takes care of its own food.** That's more than a kitchen that cooks. It also means everything the kitchen needs
-around it: storing food, using it up before it spoils, planning meals, ordering what's missing, cooking, and cleaning up afterwards.
+**The goal: a home that does its own chores.** Cooking and washing up, but also opening and closing the windows, turning the heating and the
+lights on and off, cleaning the floor and emptying the bin. If it's a chore, it should run by itself one day.
+
+**The kitchen comes first.** It's the biggest chore of all, and it needs a lot around it: storing food, using it up before it spoils,
+planning meals, ordering what's missing, cooking and cleaning up. That's where the work goes right now.
+
+**You can use it today without any machines**, as a storage and household manager in the spirit of [Grocy](https://grocy.info): stock,
+best-before dates, recipes, week plan and shopping list. It's built from the start to grow into the automation parts.
 
 - **Everything in one loop.** Plan a meal, and whatever is missing lands on the shopping list. Scan the receipt, and the pantry is up to
   date. Cook, and the ingredients are taken out of stock.
@@ -16,14 +22,14 @@ around it: storing food, using it up before it spoils, planning meals, ordering 
 | **Recipes and week plan** | Decide what to cook and check whether everything is there | works |
 | **Shopping list** | Fills itself from planned meals and minimum stock | works |
 | **Ordering** | Order the missing food and ingredients from the list | planned |
-| **Home Assistant** | Notifications, dashboards and voice, using the data from here | built, not yet tried with a real installation |
 | **Automatic kitchen** | Fetches ingredients, cooks, washes up and puts everything away | works as a 3D simulation, no real hardware yet |
+| **Home Assistant** | The link to the rest of the house: notifications, dashboards, voice | built, not yet tried with a real installation |
+| **Windows, heating, lights** | Open, close and switch by themselves | planned |
+| **Floor and bin** | Clean the floor, empty the bin | planned |
 
 | Everyday app | Simulated kitchen |
 |---|---|
 | ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: the lift brings a pot from the cupboard under the counter up to the belt](src/docu/images/kitchen-lift.png) |
-
-The app is useful without any machines. The kitchen is an extra on top, and it can grow one device at a time.
 
 > This is a learning project and a work in progress.
 
@@ -57,7 +63,8 @@ The app is useful without any machines. The kitchen is an extra on top, and it c
 
 ### Home Assistant
 
-The app knows about food, and Home Assistant knows about the house. Connecting them means neither has to be rebuilt inside the other.
+The app knows about food, and Home Assistant knows about the house. Connecting them
+means neither has to be rebuilt inside the other. Later it's meant to be the bridge to windows, heating and lights.
 
 - **Sensors** over MQTT for the shopping list, food that expires soon, low stock, the next planned meal, and what the kitchen is doing
 - **Example automations** to copy: send the shopping list on Saturday, warn about low stock, call for help when the kitchen is waiting
@@ -90,17 +97,12 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 
 ## What's planned
 
-**Ordering**
+The kitchen comes first, the rest of the house follows.
 
+**Shopping and pantry**
+
+- [ ] Scan a shopping list from a photo or PDF, match each line to a product, and choose which ones to add
 - [ ] Order missing food and ingredients straight from the shopping list, once you've confirmed it
-
-**Home Assistant**
-
-- [ ] Run it with a real installation, with notifications on the phone and a kitchen dashboard
-- [ ] Start and follow cooking from Home Assistant
-
-**Pantry and app**
-
 - [ ] Use the history to show consumption per week and suggest a minimum stock
 - [ ] Remember prices from receipts
 - [ ] Installable web app for the phone
@@ -120,17 +122,48 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - [ ] First real station: a dispenser with a scale
 - [ ] Replace the virtual devices with real ones, one at a time
 
+**The rest of the house**
+
+- [ ] Run with a real Home Assistant installation, with notifications on the phone and a kitchen dashboard
+- [ ] Start and follow cooking from Home Assistant
+- [ ] Open and close windows
+- [ ] Start and stop the heating
+- [ ] Turn lights on and off
+- [ ] Clean the floor
+- [ ] Empty the bin
+
 ## The end goal
 
-A home that takes care of the whole round, with a real kitchen line doing the work:
+A home that takes care of its chores and only asks when it needs you. In the kitchen, that's the whole round:
 
 ```
 plan → order → store → fetch → cook → serve → wash → store again
 ```
 
-You choose what you'd like to eat. The app checks the stock, starts with what expires first, and orders what's missing. Home
-Assistant tells you when something needs you, or when dinner is ready. The kitchen brings the ingredients out of the cupboards, cooks, and puts clean
-boxes and pots back in their place. Whatever it can't do, it asks a person to do, so it's useful from the first real station on.
+You choose what you'd like to eat. The app checks the stock, starts with what expires first, and orders what's missing. The kitchen brings
+the ingredients out of the cupboards, cooks, and puts clean boxes and pots back in their place. Meanwhile the house airs the rooms, keeps
+them warm, and looks after the lights, the floor and the bin. Whatever it can't do, it asks a person to do, so every part is useful on its own.
+
+## Running it yourself, updates and cloud
+
+Running it on your own hardware is free. Two paid options are planned for later, once the project works well enough. **Neither exists yet:**
+
+- **Update subscription:** for people who'd rather get updates and patches delivered than look after them themselves
+- **Cloud version, by subscription:** hosted by me in my homelab, for people who don't want to run a server
+
+Both are optional. The source code is open under the AGPL-3.0 either way.
+
+## Contributing
+
+Everyone is welcome, whether you write code or just have an idea.
+
+- **You miss a feature or found a bug?** Tell me in the [discussions](https://github.com/Raasu258/SmartHomeAutomation/discussions) or open
+  an [issue](https://github.com/Raasu258/SmartHomeAutomation/issues). You don't need to write any code.
+- **You want to build a feature?** Please ask in the discussions first. That way nobody spends time on something that doesn't fit or is
+  already being worked on. After that, open a pull request.
+- **Small fixes**, such as typos or an obvious bug, can go straight into a pull request.
+
+Contributions are published under the same license as the project, the AGPL-3.0.
 
 ## Try it
 
