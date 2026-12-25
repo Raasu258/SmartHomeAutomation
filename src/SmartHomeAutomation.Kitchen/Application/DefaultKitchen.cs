@@ -14,12 +14,12 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //           u [ Topfschrank, unter der Arbeitsplatte ]
 //           g
 //
-// Fünf Steuerungen (ESP32) an der Wand. Zusammen sind es 74 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
+// Sechs Steuerungen (ESP32) an der Wand. Zusammen sind es 88 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
 // steht nur ihre Gruppe.
 //
 // Zwei Herde: Es kochen zwei Töpfe gleichzeitig. Karussell und Auslauf stehen dazwischen und erreichen beide (SwingArm),
-// so können die Töpfe zum Würzen stehen bleiben. Alles andere kommt in Dosen
-// aus den Schränken.
+// so können die Töpfe zum Würzen stehen bleiben. Alles andere kommt aus den Schränken, und ein
+// Greifer darüber kippt es langsam hinein.
 internal static class DefaultKitchen
 {
     private const double CounterHeight = 0.9;
@@ -41,6 +41,8 @@ internal static class DefaultKitchen
             new Station(Mark("Rührer"), StationKind.Mixer, OnCounter(0.3, 0.6)),
             new Station(Mark("Ausgabe 1"), StationKind.Serving, OnCounter(-1.3, 0.03)),
             new Station(Mark("Ausgabe 2"), StationKind.Serving, OnCounter(0.7, 0.03)),
+            // Unter dem Hängeschrank, vom linken bis zum rechten Herd.
+            new Station(Mark("Greifer"), StationKind.Gripper, new Placement(-0.5, 1.56, 0.05, 0, 1.3, 0.1, 0.5)),
             new Station(Mark("Band"), StationKind.Transporter, new Placement(-0.05, CounterHeight, 0.21, 0, BeltLength, 0.05, 0.2)),
 
             new Station(Mark("Aufzug"), StationKind.Lift, new Placement(-1.67, 0, 0.06, 0, 0.32, 2.35, 0.5)),
@@ -64,6 +66,8 @@ internal static class DefaultKitchen
         stations.Add(Controller(Mark("ESP32 Kühlen"), 0.45, s => s.Kind is StationKind.FridgeFreezer));
         stations.Add(Controller(Mark("ESP32 Geschirr"), 0.7, s => s.Kind is StationKind.PotStorage or StationKind.Dishwasher));
         stations.Add(Controller(Mark("ESP32 Kochen"), 0.95, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
+
+        stations.Add(Controller(Mark("ESP32 Greifer"), 1.2, s => s.Kind is StationKind.Gripper));
 
         foreach (var (kind, count) in new[] { (VesselKind.Pot, Pots), (VesselKind.Box, Boxes) })
         {

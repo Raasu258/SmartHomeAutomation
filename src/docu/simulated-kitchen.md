@@ -56,7 +56,7 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 ## Wie die Zutaten in den Topf kommen
 
 ```
-        A  [ Vorratsschrank ]                                    Dose: Schrank → Aufzug → Band → Topf → Spülmaschine
+        A  [ Vorratsschrank ]                                    Dose: Schrank → Aufzug → Band → Greifer → Topf → Spülmaschine
         u                             Auslauf
 Spüle   f  Ausgabe 1  Herd links  Karussell  Herd rechts  Rührer  Ausgabe 2  Spülmaschine  Kühl-Gefrier-Kombi
         z  ══════════════════════════════ Band ══════════════════════════════════════
@@ -95,6 +95,34 @@ Gewürze und Flüssiges zum Topf:
 - Was darin ist, steht unter **Bauen** → Inhalt, wie bei den Schränken. Dort füllt man auch nach.
 
 > In echt: Rohr und Schnecken lassen sich zum Spülen abnehmen. Für den Auslauf gehören Schläuche, die für Lebensmittel zugelassen sind.
+
+### Der Greifer kippt es hinein
+
+Früher hob das Band die Dose einfach durch die Luft über den Topf. In echt geht das nicht, und von oben gekippt würde es spritzen. Jetzt hängt
+über Band und Herden ein **Greifer an einer Schiene**:
+
+```
+Schiene  ══════╤═══════════
+               │ 2 hinüber, dann hinunter
+          ┌──┐ │
+   1 hoch │▣ │ ▼
+ ▔▔▔▔▔▔▔▔ Band   ╲▣╱  3 erst in der Öffnung kippen, langsam
+                 │  │ Topf
+```
+
+- **Die Dose taucht 2 cm in den Topf ein**, bevor sie kippt. Je kürzer der Fall, desto weniger spritzt es. Sie dreht sich mit 40° pro Sekunde, und
+  die Kante bleibt über der Mitte des Topfs.
+- **Er wiegt mit, was er hält**, und kann deshalb auch nur einen Teil ausschütten.
+- **Gefrorenes fährt in seinem eigenen Behälter zum Topf.** Der Greifer schüttet 150 g Erbsen aus, und der Behälter fährt zurück ins Gefrierfach.
+  Das dauert etwa eine Minute, so schnell taut nichts auf, und keine Dose muss danach gespült werden.
+- **Alles andere kommt weiter in Dosen.** Über dem Dampf würde Mehl im Behälter klumpen, und aus einem vollen Milchbehälter gießt niemand sauber
+  200 ml. Die Regel steht in `RecipePlan.IsUsedDirectly`.
+- **Bei Not-Aus hält er fest, was er hat.** "Wiederholen" schüttet nur noch den Rest. Bricht man ab, bittet die Küche beim nächsten Mal jemanden,
+  den Behälter zurückzustellen (`StoredItem.IsOut`).
+- **Ohne Greifer** kippt das Band wie früher. Das ist vereinfacht und so nicht nachzubauen.
+
+> In echt: drei Schrittmotoren (zur Seite, vor und zurück, hoch und runter), ein Servo zum Kippen, eine Klaue und eine Wägezelle. Am ehesten
+> gibt es das als Portal aus einem 3D-Drucker. Kabel und Motoren gehören aus dem Dampf heraus.
 
 ### Zwei Töpfe gleichzeitig
 
@@ -263,8 +291,8 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 74
-  Leitungen. Sie nimmt fünf (Band & Aufzug, Vorrat, Kühlen, Geschirr, Kochen), und stürzt eine
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 88
+  Leitungen. Sie nimmt sechs (Band & Aufzug, Vorrat, Kühlen, Geschirr, Kochen, Greifer), und stürzt eine
   ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
@@ -336,6 +364,8 @@ Befehle je Gerät:
 | Band | `MoveBox` | `targetStationId`. Bringt eine leere Dose dorthin |
 | Band | `TakePot` | keine. Nur in einer Küche ohne Topfschrank |
 | Band | `EmptyBox` | `targetStationId` (Topf), `fromStationId` (Schrank, Aufzug oder Spülmaschine: wohin sie danach leer kommt). Eine Wiederholung macht dort weiter, wo die Dose steht |
+| Schränke | `TakeContainer` | der ganze Behälter aus Fach `slot`, `amount`: so viel ist darin. Zurück mit `Store` und `isFrozen` |
+| Greifer | `EmptyBox` | was vor `targetStationId` auf dem Band steht, in den Topf dort. Mit `amount` und `unit` nur so viel |
 | Band | `Clear` | Jemand hat weggenommen, was bei `fromStationId` stand. Kein `result` |
 | alle (`Refill` nur Dosierer) | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
 
@@ -348,7 +378,7 @@ Regeln, die jedes Gerät einhalten muss:
 
 Wo Töpfe und Dose sind (`pots`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Das Band meldet
 auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell und Auslauf melden `arm` (wohin er zeigt), Schränke
-`shuttle` (wo es ist und was es trägt), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
+`shuttle` (wo es ist und was es trägt), der Greifer `gripper`, Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
 
 Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).
 
@@ -369,7 +399,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
 5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
-   `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `VirtualShelf.cs` und `Shuttle.cs` die Schränke,
+   `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `VirtualShelf.cs` und `Shuttle.cs` die Schränke, `VirtualGripper.cs` der Greifer,
    `VirtualDishwasher.cs` die Spülmaschine.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
    `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `picker.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,

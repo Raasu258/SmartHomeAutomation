@@ -167,6 +167,8 @@ internal sealed class KitchenRunner(
             await CompleteAsync(run, index, step, failed.Token);
             if (step.After.Count > 0)
                 await RememberVesselsAsync(step.After);
+            if (step.Container is var (storage, product, isOut))
+                await ChangeContentsAsync(contents => contents.MarkContainerAsync(storage, product, isOut));
             run.Finish(index);
         }
     }
@@ -180,17 +182,17 @@ internal sealed class KitchenRunner(
             {
                 case AskPerson ask:
                     await run.AskAsync(index, isFault: false, step.GetText, canRetry: false, ct);
-                    if (ask.Tell is var (stationId, command) && gateway.IsConnected)
-                        await TryAsync(() => gateway.SendAsync(stationId, command, ct));
+                    foreach (var place in gateway.IsConnected ? ask.Cleared : [])
+                        await TryAsync(() => gateway.SendAsync(ask.Cleared[^1], StationCommand.New(StationAction.Clear, fromStationId: place), ct));
                     return;
                 case WaitTime wait:
                     await clock.DelayAsync(wait.Duration, ct);
                     return;
                 case UseStation work:
                     var result = await ExecuteAsync(work, ct);
-                    var taken = result.Succeeded ? work.Command.Amount : result.Dosed;   // auch nach einer Störung fehlt, was schon im Topf ist
-                    if (work.TakesFromContents && taken > 0 && !run.IsDemo)   // die Demo soll man beliebig oft ansehen können
-                        await TakeFromStorageAsync(work.StationId, work.Command.ProductId!.Value, taken.Value);
+                    var taken = result.Succeeded ? work.Takes?.Amount : result.Dosed;   // auch nach einer Störung fehlt, was schon im Topf ist
+                    if (work.Takes is { } takes && taken > 0 && !run.IsDemo)   // die Demo soll man beliebig oft ansehen können
+                        await ChangeContentsAsync(contents => contents.TakeAsync(takes.StationId, takes.ProductId, taken.Value));
                     if (result.Succeeded)
                         return;
 
@@ -206,10 +208,10 @@ internal sealed class KitchenRunner(
     }
 
     // Das Gerät hat etwas herausgegeben, also ist jetzt weniger darin.
-    private Task<bool> TakeFromStorageAsync(Guid stationId, Guid productId, decimal amount) => TryAsync(async () =>
+    private Task<bool> ChangeContentsAsync(Func<IStorageContentService, Task> change) => TryAsync(async () =>
     {
         await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IStorageContentService>().TakeAsync(stationId, productId, amount, CancellationToken.None);
+        await change(scope.ServiceProvider.GetRequiredService<IStorageContentService>());
     });
 
     // Der Schritt ist geschafft, von einer Station oder von Hand. Ab jetzt stehen Töpfe und Dosen dort, wo der Plan es sagt.

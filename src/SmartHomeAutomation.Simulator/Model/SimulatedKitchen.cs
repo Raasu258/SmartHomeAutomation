@@ -24,7 +24,7 @@ internal sealed class SimulatedKitchen
     public Pot? PotAt(Guid stationId) =>
         _stations.Values.Any(s => s is VirtualTransporter) ? Pots.FirstOrDefault(p => p.At == stationId) : _potWithoutBelt;
 
-    private LayoutStation? Belt => _layout.FirstOrDefault(s => s.Kind == StationKind.Transporter);
+    public LayoutStation? Belt => _layout.FirstOrDefault(s => s.Kind == StationKind.Transporter);
     public Placement? BeltPlacement => Belt?.Placement;
 
     // Was bei diesem Gerät steht und weiter soll. Töpfe auf dem Herd gehören dem Band auch, stehen aber fest.
@@ -183,6 +183,7 @@ internal sealed class SimulatedKitchen
         StationKind.Spout => new VirtualSpout(layout, this),
         StationKind.Hob => new VirtualHob(layout, this),
         StationKind.Mixer => new VirtualMixer(layout, this),
+        StationKind.Gripper => new VirtualGripper(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),
         StationKind.Lift => new VirtualLift(layout, this),
         StationKind.PotStorage => new VirtualPotStorage(layout, this),

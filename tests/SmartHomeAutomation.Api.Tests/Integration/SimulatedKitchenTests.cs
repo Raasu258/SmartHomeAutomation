@@ -110,9 +110,10 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         var run = await WaitForRunAsync(r => r.Status != RunStatus.Cooking);
 
         Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
-        Assert.Contains(run.Steps, s => s.Text == "150 g Erbsen, tiefgekühlt aus 'Kühlschrank' holen");
+        Assert.Contains(run.Steps, s => s.Text == "150 g Erbsen, tiefgekühlt in den Topf schütten");
         var stations = (await GetLiveAsync()).Stations;
         Assert.Equal(1350, ContentOf(stations, "Kühlschrank", "Erbsen, tiefgekühlt"));
+        Assert.All(stations.SelectMany(s => s.Station.Contents), i => Assert.False(i.IsOut));   // der Behälter ist wieder an seinem Platz
         Assert.Equal((497, 740), (ContentOf(stations, "Gewürzkarussell", "Salz"), ContentOf(stations, "Auslauf", "Olivenöl")));
     }
 
@@ -120,6 +121,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
     [Fact]
     public async Task DefaultKitchen_CooksTwoRecipesAtTheSameTime()
     {
+        await SendAsync(HttpMethod.Put, $"{Live}/speed", new ChangeSpeedRequest(100));   // sonst heizen beide nur eine halbe Sekunde zusammen
         var job = await PrepareDefaultKitchenAsync(r => r.Name is "Grießbrei" or "Couscous mit Erbsen");
         await StartAsync(job.Id, isTest: true);
 
@@ -241,7 +243,8 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         var used = live.Vessels.Where(v => v is { Kind: VesselKind.Box, Soil: not SoilLevel.Clean }).ToList();
         Assert.NotEmpty(used);
         Assert.All(used, v => Assert.Equal((dishwasher, true), (v.StationId, v.UsedAt is not null)));
-        Assert.Contains(used, v => v.Contents.SequenceEqual(["Erbsen, tiefgekühlt"]));
+        Assert.Contains(used, v => v.Contents.SequenceEqual(["Couscous"]));
+        Assert.DoesNotContain(live.Vessels, v => v is { Kind: VesselKind.Box } && v.Contents.Contains("Erbsen, tiefgekühlt"));   // brauchte keine Dose
 
         await SendAsync(HttpMethod.Post, $"{Run}/clean", null);
         var asking = await WaitForRunAsync(r => r.Status == RunStatus.WaitingForPerson);

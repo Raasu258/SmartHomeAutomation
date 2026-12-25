@@ -12,4 +12,7 @@ public interface IStorageContentService
 
     // Für den KitchenRunner: Das Gerät hat diese Menge gerade herausgegeben.
     Task TakeAsync(Guid stationId, Guid productId, decimal amount, CancellationToken ct = default);
+
+    // Ebenso: Der ganze Behälter ist jetzt unterwegs oder wieder in seinem Fach.
+    Task MarkContainerAsync(Guid stationId, Guid productId, bool isOut, CancellationToken ct = default);
 }

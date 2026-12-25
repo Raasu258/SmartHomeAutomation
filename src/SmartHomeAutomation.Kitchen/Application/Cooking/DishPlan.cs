@@ -1,3 +1,5 @@
+using SmartHomeAutomation.Inventory.Contracts.Products;
+using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
 using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
@@ -18,6 +20,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     private readonly Dictionary<Guid, VesselState> _vessels = stations.SelectMany(s => s.Vessels).ToDictionary(v => v.Id, v => v.ToState());
     private readonly Station? _belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter);
     private readonly Station? _dishwasher = stations.FirstOrDefault(s => s.Kind == StationKind.Dishwasher);
+    private readonly Dictionary<(Guid StationId, Guid ProductId), decimal> _taken = [];
     private readonly HashSet<Guid> _inUse = [];   // Töpfe, in denen gerade gekocht wird
 
     // Zu welchem Rezept und welchem Herd die nächsten Schritte gehören.
@@ -105,6 +108,27 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
 
     // Die leere Dose steht vor dem nächsten Halt und kommt an ihren Platz.
     public void PutAway(Trip trip) => Store(Current(trip.Box), trip.Home, trip.Slot);
+
+    // ---- Behälter mit Zutaten ----
+
+    // Nach einem Not-Aus steht vielleicht noch ein Behälter mitten in der Küche.
+    public void PutContainersBack(IReadOnlyDictionary<Guid, ProductDto> products)
+    {
+        foreach (var storage in stations)
+            foreach (var item in storage.Contents.Where(i => i.IsOut))
+                Add(new AskPerson(Section, () => T($"Behälter mit {RecipeMappings.NameOf(item.ProductId, products)} zurück in '{storage.DisplayName}' stellen, Fach {item.Slot}"))
+                {
+                    Container = new ContainerMove(storage.Id, item.ProductId, IsOut: false),
+                    Cleared = PlacesToClear(storage.Id)
+                });
+    }
+
+    // So viel ist nach den bisher geplanten Schritten noch darin.
+    public decimal AmountLeft(Station storage, Guid productId) => storage.AmountOf(productId) - _taken.GetValueOrDefault((storage.Id, productId));
+
+    // Wo etwas genau stehen geblieben ist, weiß niemand: Das Band hatte es, der Greifer oder der Aufzug.
+    private IReadOnlyList<Guid> PlacesToClear(Guid lastSeen) => _belt is null ? [] :
+        [lastSeen, .. stations.Where(s => s != _belt && s.Kind is StationKind.Gripper or StationKind.Lift).Select(s => s.Id), _belt.Id];
 
     // ---- Spülen und aufräumen ----
 
@@ -216,7 +240,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
             Add(new AskPerson(Section, () => T($"{NameOf(vessel)} leeren, spülen und in '{home.DisplayName}' stellen, Platz {slot}"))
             {
                 After = [Clean(vessel) with { StationId = home.Id, Slot = slot }],
-                Tell = _belt is null ? null : (_belt.Id, StationCommand.New(StationAction.Clear, fromStationId: vessel.StationId))
+                Cleared = PlacesToClear(vessel.StationId)
             });
     }
 
@@ -296,6 +320,8 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
         var needs = new HashSet<Guid?> { step.Section.HobId };
         if (step is UseStation work)
             needs.UnionWith([work.StationId, work.Command.FromStationId, work.Command.TargetStationId]);
+        if (step is UseStation { Takes: { } takes })
+            _taken[(takes.StationId, takes.ProductId)] = _taken.GetValueOrDefault((takes.StationId, takes.ProductId)) + takes.Amount;
         foreach (var vessel in step.After)
         {
             needs.UnionWith([vessel.Id, _vessels[vessel.Id].StationId, vessel.StationId]);

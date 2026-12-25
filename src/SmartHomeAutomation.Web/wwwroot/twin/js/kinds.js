@@ -11,6 +11,7 @@ export const KINDS = {
     Spout:       { label: t('Auslauf am Herd'), device: true, y: COUNTER, size: [0.3, 0.6, 0.12] },
     Hob:         { label: t('Herd'),          device: true,  y: COUNTER, size: [0.32, 0.06, 0.4] },
     Mixer:       { label: t('Rührer'),        device: true,  y: COUNTER, size: [0.32, 0.6, 0.4] },
+    Gripper:     { label: t('Greifer'),       device: true,  y: 1.56,    size: [1.3, 0.1, 0.5] },
     Transporter: { label: t('Band'),          device: true,  y: COUNTER, size: [2, 0.05, 0.2] },
     Lift:        { label: t('Aufzug'),        device: true,  y: 0,       size: [0.32, 2.35, 0.5] },
     Cupboard:    { label: t('Schrank'),       device: true,  y: 1.7,     size: [0.6, 0.65, 0.35] },

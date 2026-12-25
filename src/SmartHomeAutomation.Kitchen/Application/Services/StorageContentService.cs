@@ -56,6 +56,12 @@ internal sealed class StorageContentService(
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task MarkContainerAsync(Guid stationId, Guid productId, bool isOut, CancellationToken ct = default)
+    {
+        (await FindAsync(stationId, ct))?.MarkContainer(productId, isOut);
+        await db.SaveChangesAsync(ct);
+    }
+
     // Durch eine Dosierschnecke läuft kein Öl, und durch eine Pumpe kein Salz.
     private static void EnsureFits(Station station, ProductDto product)
     {

@@ -6,7 +6,8 @@ namespace SmartHomeAutomation.Simulator.Model;
 //
 //   Fetch:  leere Dose zur Luke bringen → Behälter mit der Zutat holen → Menge in die Dose füllen → Behälter zurück in sein
 //           Fach → Dose hinausschieben, aufs Band oder zum Aufzug
-//   Store:  leere Dose hereinholen und in ihr Fach stellen
+//   TakeContainer:  den ganzen Behälter zur Luke bringen und hinausschieben
+//   Store:  leere Dose oder Behälter hereinholen und in sein Fach stellen
 //
 // Das Shuttle fährt immer im kühlen oder warmen Teil, nie im gefrorenen: Tiefgekühltes steht hinter isolierten Klappen, die
 // es beim Herausziehen aufdrückt. So vereist es nicht, und bei der Kombi reicht eins für beide Teile.
@@ -30,16 +31,25 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
     public override StationState GetState() => base.GetState() with { Temperature = Fridge, FreezerTemperature = Freezer };
 
     protected override bool CanDo(StationCommand command) =>
-        command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null, Slot: > 0 } or { Action: StationAction.Store, Slot: > 0 };
+        command is { Action: StationAction.Fetch or StationAction.TakeContainer, ProductId: not null, Amount: > 0, Unit: not null, Slot: > 0 } or { Action: StationAction.Store, Slot: > 0 };
 
     protected override void PlanTake(StationCommand command)
     {
-        var (slot, isFrozen) = (command.Slot!.Value, command.IsFrozen == true || Layout.Kind == StationKind.Freezer);
+        var (slot, isFrozen) = (command.Slot!.Value, IsFrozen(command));
         var grams = (double)command.Amount!.Value * Weight.GramsPer(command.Unit);
-        var box = _box = new Box(grams: 0, (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature);
+        var temperature = (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature;
+        if (command.Action == StationAction.TakeContainer)
+        {
+            var container = new Box(grams, temperature, command.ProductId);
+            ThenBringOut(container, slot, isFrozen);
+            ThenPushOut(container);
+            return;
+        }
+
+        var box = _box = new Box(grams: 0, temperature);
 
         if (command.BoxSlot is { } boxSlot)
-            ThenBringOut(box, boxSlot);
+            ThenBringOut(box, boxSlot, isFrozen: Layout.Kind == StationKind.Freezer);   // Dosen stehen bei der Kombi im Kühlteil
         else
             ThenDo(() => SetDown(box));
 

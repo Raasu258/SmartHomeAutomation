@@ -15,7 +15,7 @@ internal sealed class VirtualPotStorage(LayoutStation layout, SimulatedKitchen k
     protected override void PlanTake(StationCommand command)
     {
         var pot = new Pot();
-        ThenBringOut(pot, command.Slot!.Value);
+        ThenBringOut(pot, command.Slot!.Value, isFrozen: false);
         ThenPushOut(pot);
     }
 }

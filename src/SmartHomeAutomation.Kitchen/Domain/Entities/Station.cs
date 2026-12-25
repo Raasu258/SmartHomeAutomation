@@ -121,6 +121,13 @@ internal sealed class Station
         (item.Amount, item.IsFrozen, item.Slot) = (amount, frozen, slot);
     }
 
+    // Ist inzwischen nichts mehr davon da, gibt es auch nichts zu merken.
+    public void MarkContainer(Guid productId, bool isOut)
+    {
+        if (_contents.FirstOrDefault(i => i.ProductId == productId) is { } item)
+            item.IsOut = isOut;
+    }
+
     public int? SlotOf(Guid productId) => _contents.FirstOrDefault(i => i.ProductId == productId)?.Slot;
 
     // null = hat keine Fächer. isFrozen zählt nur bei der Kombi.

@@ -219,7 +219,18 @@ internal sealed class RecipePlan
         if (_transporter is null || storage is null)
             return false;
 
-        if (_potAt is null)
+        // Mit einem Greifer steht der Topf dafür auf dem Herd, nur dort kommt er hin.
+        var gripper = FindGripper();
+        if (gripper is not null)
+        {
+            BringPotTo(_place.Hob!);
+            if (IsUsedDirectly(storage, product))
+            {
+                PourFromContainer(gripper, storage, product, amount, note);
+                return true;
+            }
+        }
+        else if (_potAt is null)
         {
             if ((_place.Hob ?? FindNearest(StationKind.Mixer) ?? FindNearest(StationKind.Serving)) is not { } place)
                 return false;
@@ -240,12 +251,66 @@ internal sealed class RecipePlan
                 StationCommand.New(StationAction.Fetch, amount: portion, productId: product.Id, unit: product.DefaultUnit,
                     isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)),
                 product.Id, () => product.Name, SoilOf(product.Id));
-            Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
-                StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: _dishes.NextStop(trip).Id), PotGets(product.Id));
+            var nextStop = _dishes.NextStop(trip);
+            if (gripper is null)
+            {
+                Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
+                    StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: nextStop.Id), PotGets(product.Id));
+            }
+            else
+            {
+                MoveBox(_place.Hob!, () => T($"Dose mit {product.Name} zu '{_place.Hob!.DisplayName}'"));
+                Use(gripper, () => T($"Dose mit {product.Name} in den Topf leeren"),
+                    StationCommand.New(StationAction.EmptyBox, targetStationId: _place.Hob!.Id, fromStationId: _transporter.Id), PotGets(product.Id));
+                MoveBox(nextStop, () => T($"Leere Dose zu '{nextStop.DisplayName}'"));
+            }
             _dishes.PutAway(trip);
         }
         return true;
     }
+
+    private Station? FindGripper() => _place.Hob is { } hob && _transporter is not null
+        ? _stations.FirstOrDefault(s => s.Kind == StationKind.Gripper && GripperRail.Reaches(s.Placement, hob.Placement))
+        : null;
+
+    // Gefrorenes rieselt und wäre in einer Dose nur unnötig umgefüllt. Milch oder Mehl bleiben im Schrank: Über dem Dampf würde Mehl
+    // klumpen, und aus einem vollen Milchbehälter gießt niemand sauber 200 ml.
+    private static bool IsUsedDirectly(Station storage, ProductDto product) =>
+        storage.IsFrozen(product.Id) && product.Food?.Dosing == DosingKind.Granular
+        && (double)storage.AmountOf(product.Id) * Weight.GramsPer(product.DefaultUnit) <= Weight.MaxInContainer;
+
+    // Der Behälter selbst fährt zum Topf, der Greifer schüttet mit seiner Waage genau so viel aus wie nötig, und er fährt gleich wieder
+    // zurück. Das dauert etwa eine Minute, so schnell taut nichts auf. Keine Dose, die danach gespült werden muss.
+    private void PourFromContainer(Station gripper, Station storage, ProductDto product, decimal amount, Func<string> note)
+    {
+        var (belt, hob, slot) = (_transporter!, _place.Hob!, storage.SlotOf(product.Id)!.Value);
+        var exit = _stations.FindLift(storage) ?? belt;   // hier steht er, wenn der Schrank ihn herausgegeben hat
+
+        Use(storage, () => T($"Behälter mit {product.Name} aus '{storage.DisplayName}' holen"),
+            StationCommand.New(StationAction.TakeContainer, amount: Math.Max(amount, _dishes.AmountLeft(storage, product.Id)), productId: product.Id,
+                unit: product.DefaultUnit, isFrozen: true, slot: slot, targetStationId: exit.Id),
+            container: new ContainerMove(storage.Id, product.Id, IsOut: true));
+        if (exit != belt)
+            Use(exit, () => T($"'{exit.DisplayName}' bringt den Behälter mit {product.Name} zu '{belt.DisplayName}'"),
+                StationCommand.New(StationAction.Carry, fromStationId: storage.Id, targetStationId: belt.Id));
+
+        MoveBox(hob, () => T($"Behälter mit {product.Name} zu '{hob.DisplayName}'"));
+        Use(gripper, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} in den Topf schütten") + note(),
+            StationCommand.New(StationAction.EmptyBox, amount: amount, unit: product.DefaultUnit, targetStationId: hob.Id, fromStationId: belt.Id),
+            PotGets(product.Id), takes: new TakenAmount(storage.Id, product.Id, amount));
+
+        var back = exit == belt ? storage : exit;
+        MoveBox(back, () => T($"Behälter mit {product.Name} zu '{back.DisplayName}'"));
+        if (exit != belt)
+            Use(exit, () => T($"'{exit.DisplayName}' bringt den Behälter mit {product.Name} zu '{storage.DisplayName}'"),
+                StationCommand.New(StationAction.Carry, fromStationId: belt.Id, targetStationId: storage.Id));
+        Use(storage, () => T($"Behälter mit {product.Name} in '{storage.DisplayName}' stellen, Fach {slot}"),
+            StationCommand.New(StationAction.Store, slot: slot, isFrozen: true, fromStationId: exit.Id),
+            container: new ContainerMove(storage.Id, product.Id, IsOut: false));
+    }
+
+    private void MoveBox(Station target, Func<string> text) =>
+        Use(_transporter!, text, StationCommand.New(StationAction.MoveBox, targetStationId: target.Id));
 
     private SoilLevel SoilOf(Guid productId) => Hygiene.SoilOf(_products.GetValueOrDefault(productId));
     private IReadOnlyList<VesselState> PotGets(Guid productId) => _dishes.PotGets(_potId, productId, SoilOf(productId));
@@ -316,8 +381,9 @@ internal sealed class RecipePlan
             .MinBy(s => from is null ? 0 : Math.Pow(s.Placement.X - from.X, 2) + Math.Pow(s.Placement.Z - from.Z, 2));
     }
 
-    private void Use(Station station, Func<string> text, StationCommand command, IReadOnlyList<VesselState>? after = null, TimeSpan heatUp = default) =>
-        _dishes.Add(new UseStation(_dishes.Section, text, station.Id, command) { After = after ?? [], HeatUp = heatUp });
+    private void Use(Station station, Func<string> text, StationCommand command, IReadOnlyList<VesselState>? after = null, TimeSpan heatUp = default,
+        TakenAmount? takes = null, ContainerMove? container = null) =>
+        _dishes.Add(new UseStation(_dishes.Section, text, station.Id, command) { After = after ?? [], HeatUp = heatUp, Takes = takes, Container = container });
     private void Ask(Func<string> text) => _dishes.Add(new AskPerson(_dishes.Section, text));
 
     // Jemand gibt etwas von Hand in den Topf.

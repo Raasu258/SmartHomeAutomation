@@ -44,11 +44,13 @@ public enum StationAction
     TakeBox,    // Spülmaschine: Dose vom Platz Slot herausgeben
     MovePot,    // Band: Topf von FromStationId zu TargetStationId bringen. Ohne FromStationId wartet er schon auf dem Band.
                 // IsEmpty: Jemand hat ihn gerade geleert, er steht leer bei FromStationId
-    MoveBox,    // Band: leere Dose zu TargetStationId bringen
+    MoveBox,    // Band: Dose oder Behälter zu TargetStationId bringen
     Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und herausgeben. BoxSlot: Fach der Dose, Slot: Fach der Zutat, IsFrozen: aus dem Gefrierfach
-    EmptyBox,   // Band: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank, Aufzug oder Spülmaschine) bringen
+    TakeContainer, // Schrank: den ganzen Behälter aus Fach Slot herausgeben. Amount (in Unit): so viel von ProductId ist darin
+    EmptyBox,   // Greifer: Was vor TargetStationId auf dem Band steht, in den Topf dort kippen und zurückstellen. Mit Amount (in Unit) nur so viel
+                // Band, wenn es keinen Greifer gibt: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank, Aufzug oder Spülmaschine) bringen
     Carry,      // Aufzug: was bei FromStationId bereitsteht, zu TargetStationId bringen. Eins davon ist das Band
-    Store,      // Schränke, Spülmaschine: hereinholen, was vor der Luke steht, und auf Platz Slot stellen
+    Store,      // Schränke, Spülmaschine: hereinholen, was vor der Luke steht, und auf Platz Slot stellen. IsFrozen: ins Gefrierfach
     Wash,       // Spülmaschine: Korb hinunter, Seconds lang spülen, Korb hinauf, trocknen
 
     // Wirkt sofort, ohne StationResult.
@@ -99,6 +101,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 // Height: Boden der Kabine (Aufzug) oder des Korbs (Spülmaschine) über dem Fußboden.
 // Shuttle (Schränke): wo der Wagen vor den Fächern ist und was er trägt.
+// Gripper: wo der Greifer ist (GripperRail).
 // Rail (Gewürzkarussell): welcher Platz gerade vorne steht, siehe Carousel.
 // Arm (Gewürzkarussell, Auslauf): wohin der Arm zeigt, in Grad (SwingArm).
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
@@ -116,18 +119,24 @@ public sealed record StationState(
     IReadOnlyDictionary<Signal, double>? Signals = null,
     double? Rail = null,
     ShuttleState? Shuttle = null,
+    GripperState? Gripper = null,
     double? Height = null,
     double? Arm = null);
 
 // Along, Height, Reach: siehe ShelfGrid.
 // Container: Der Behälter aus diesem Fach (IsFrozen: im Gefrierteil) ist gerade auf der Gabel.
-// Taken: Topf oder Dose aus diesem Fach sind schon unterwegs, wo genau steht in Pots und Box. Im Schrank steht dort nichts mehr.
-public sealed record ShuttleState(double Along, double Height, double Reach, int? Container, bool IsFrozen, int? Taken, bool IsPouring);
+// Taken: Topf, Dose oder Behälter aus diesem Fach (TakenIsFrozen: im Gefrierteil) sind schon unterwegs, wo genau steht in Pots und
+// Box. Im Schrank steht dort nichts mehr.
+public sealed record ShuttleState(double Along, double Height, double Reach, int? Container, bool IsFrozen, int? Taken, bool TakenIsFrozen, bool IsPouring);
+
+public sealed record GripperState(double Along, double Side, double Height, bool IsClosed, bool IsPouring);
 
 // At: die Station, auf der er steht. null = unterwegs oder an einer Luke.
 public sealed record PotState(double X, double Y, double Z, Guid? At);
 
-public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool IsTipping);
+// ProductId: Es ist keine Dose, sondern der Behälter mit dieser Zutat. Tilt: so schräg hält ihn der Greifer, in Grad. IsTipping: Das
+// Band kippt die Dose aus, weil es keinen Greifer gibt.
+public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool IsTipping, double Tilt = 0, Guid? ProductId = null);
 
 // Antrieb von Band oder Aufzug. Speed in m/s, Effort: wie viel Prozent seiner Kraft der Motor gerade braucht.
 public sealed record MotorState(double Speed, double LoadKg, double Effort);

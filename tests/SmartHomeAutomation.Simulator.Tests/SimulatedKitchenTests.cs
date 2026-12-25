@@ -277,6 +277,56 @@ public class SimulatedKitchenTests
         Assert.Contains("kennt die Station nicht", Run(spout, StationCommand.New(StationAction.Dose, amount: 50)).Result.Error);
     }
 
+    // Tief in die Öffnung, langsam kippen, und nur so viel, wie die Waage verlangt. Der Rest fährt im selben Behälter zurück.
+    [Fact]
+    public void Gripper_PoursOnlyTheAmount_FromInsideThePot()
+    {
+        var gripper = ApplyGripper();
+        Assert.True(Run(_freezer, TakePeas()).Result.Succeeded);
+        Assert.NotNull(State(_transporter).Box!.ProductId);
+        Assert.True(Run(_transporter, StationCommand.New(StationAction.MoveBox, targetStationId: _hob.Id)).Result.Succeeded);
+
+        _kitchen.Receive(gripper.Id, PourPeas(150));
+        var whilePouring = new List<BoxState>();
+        while (_kitchen.TakeResults() is not [{ Result.Succeeded: true }])
+        {
+            if (State(gripper).Gripper!.IsPouring)
+                whilePouring.Add(State(gripper).Box!);
+            _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+        }
+
+        Assert.Equal(150, Pot.Grams, 3);
+        Assert.InRange(Pot.Temperature, 0, 5);   // kam gefroren an, nicht aufgetaut
+        // Der Boden der Dose ist beim Kippen unter dem Rand des Topfs, direkt über dessen Mitte.
+        Assert.All(whilePouring, b => Assert.True(b.Y < _hob.Placement.Y + _hob.Placement.Height + GripperRail.PotRim && b.X == _hob.Placement.X && b.Z == _hob.Placement.Z));
+        Assert.All(whilePouring, b => Assert.InRange(b.Tilt, -110, -50));   // zum Topf hin, der hinter dem Band steht
+        Assert.Equal((true, 0), (State(_transporter).Box!.IsFull, State(_transporter).Box!.Tilt));
+
+        Assert.True(Run(_transporter, StationCommand.New(StationAction.MoveBox, targetStationId: _freezer.Id)).Result.Succeeded);
+        Assert.True(Run(_freezer, StationCommand.New(StationAction.Store, slot: 3, isFrozen: true)).Result.Succeeded);
+        Assert.Empty(_kitchen.Boxes);
+    }
+
+    // Mitten im Schütten gestoppt: Er hält fest, was er hat, und gibt danach nur noch den Rest.
+    [Fact]
+    public void StoppedGripper_HoldsTheContainer_AndPoursOnlyTheRest()
+    {
+        var gripper = ApplyGripper();
+        Run(_freezer, TakePeas());
+        Run(_transporter, StationCommand.New(StationAction.MoveBox, targetStationId: _hob.Id));
+        _kitchen.Receive(gripper.Id, PourPeas(300));
+        while (Pot.Grams < 100)
+            _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+        _kitchen.StopAll();
+        _kitchen.TakeResults();
+        Assert.True(State(gripper).Gripper!.IsClosed);
+
+        Assert.True(Run(gripper, PourPeas(300)).Result.Succeeded);
+
+        Assert.Equal(300, Pot.Grams, 3);
+        Assert.False(State(gripper).Gripper!.IsClosed);
+    }
+
     // Ein Shuttle holt erst die Dose, dann die Zutat, und stellt den Behälter wieder zurück.
     [Fact]
     public void Shuttle_FillsTheBox_AndPutsTheContainerBack()
@@ -291,7 +341,7 @@ public class SimulatedKitchenTests
         var seen = new List<(int? Taken, int? Container, bool IsPouring)>();
         while (_kitchen.TakeResults() is not [{ Result.Succeeded: true }])
         {
-            var (along, height, reach, container, _, taken, isPouring) = State(_freezer).Shuttle!;
+            var (along, height, reach, container, _, taken, _, isPouring) = State(_freezer).Shuttle!;
             if (seen.Count == 0 || seen[^1] != (taken, container, isPouring))
                 seen.Add((taken, container, isPouring));
             if (reach == 1 && container is null && taken is null)
@@ -736,6 +786,22 @@ public class SimulatedKitchenTests
         _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, _freezer, dishwasher]));
         return dishwasher;
     }
+
+    // Greifer über Herd und Band, der Topf steht schon auf dem Herd.
+    private LayoutStation ApplyGripper()
+    {
+        var gripper = Device("Greifer", StationKind.Gripper, x: 2) with { Placement = new Placement(2, 2.1, 0.15, 0, 1, 0.1, 0.5) };
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, _freezer, gripper]));
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        return gripper;
+    }
+
+    private static StationCommand TakePeas() => StationCommand.New(
+        StationAction.TakeContainer, amount: 1500, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, isFrozen: true, slot: 3);
+
+    private StationCommand PourPeas(decimal grams) =>
+        StationCommand.New(StationAction.EmptyBox, amount: grams, unit: MeasuringUnit.Gram, targetStationId: _hob.Id);
 
     private static StationCommand Carry(LayoutStation from, LayoutStation to) =>
         StationCommand.New(StationAction.Carry, fromStationId: from.Id, targetStationId: to.Id);

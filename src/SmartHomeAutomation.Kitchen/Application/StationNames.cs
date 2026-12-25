@@ -17,6 +17,7 @@ internal static class StationNames
         StationKind.Spout => Mark("Auslauf am Herd"),
         StationKind.Hob => Mark("Herd"),
         StationKind.Mixer => Mark("Rührer"),
+        StationKind.Gripper => Mark("Greifer"),
         StationKind.Transporter => Mark("Band"),
         StationKind.Lift => Mark("Aufzug"),
         StationKind.Cupboard => Mark("Schrank"),

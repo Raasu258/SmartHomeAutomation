@@ -10,6 +10,10 @@ internal sealed class StoredItem
     public bool IsFrozen { get; internal set; }   // liegt im Gefrierfach
     public int Slot { get; internal set; }        // Nummer des Fachs, ab 1. Kombi: jedes Abteil zählt für sich
 
+    // Der Behälter ist gerade beim Topf (siehe Station.MarkContainer). Bleibt er nach einem Not-Aus irgendwo stehen, bittet die
+    // Küche beim nächsten Mal jemanden, ihn zurückzustellen.
+    public bool IsOut { get; internal set; }
+
     private StoredItem() { }  // für EF Core
 
     internal StoredItem(Guid stationId, Guid productId) => (StationId, ProductId) = (stationId, productId);

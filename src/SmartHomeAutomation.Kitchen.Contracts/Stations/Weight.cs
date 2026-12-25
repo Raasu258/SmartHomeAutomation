@@ -7,6 +7,7 @@ public static class Weight
 {
     public const double Pot = 1000;   // leer
     public const double Box = 250;    // leer, Edelstahl
+    public const double MaxInContainer = 3000;   // so viel hält der Greifer, wenn er einen ganzen Behälter holt
     public const double MaxInBox = 1000;   // 1 l. Mehr kommt in mehreren Dosen
 
     // Ein Milliliter wiegt hier immer ein Gramm. Stück ist grob geschätzt: eine Tomate, ein Ei mit Schale.

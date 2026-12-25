@@ -5,6 +5,7 @@ import { material, box, cylinder, STEEL } from './shapes.js';
 import { createShelf } from './shelf.js';
 import { Glide } from './glide.js';
 
+const GRIP = 0.07;    // so weit über ihrem Boden greift der Greifer eine Dose
 const STRIPE = 0.1;   // Abstand der Streifen auf dem Band, Meter
 
 function createBeltTexture(length) {
@@ -28,15 +29,11 @@ function createBeltTexture(length) {
 function createStorage(group, w, h, d, { color, inside, parts, exit }) {
     createCabinet(group, w, h, d, color, inside);
     const show = createShelf(group, w, h, d, { parts, exit });
-    const size = { width: 0.12, height: 0.12, depth: 0.13 };
     const slots = new Map(parts.flatMap(({ shelf, isFrozen }) => Array.from({ length: shelf.columns * shelf.rows }, (_, i) => {
-        const jar = new THREE.Group();
-        const fill = box(size.width * 0.92, 1, size.depth * 0.92, material(0xffffff));   // Höhe 1, wird unten skaliert
-        jar.add(box(size.width, size.height, size.depth, material(0xffffff, { transparent: true, opacity: 0.3, depthWrite: false })),
-            box(size.width * 0.5, 0.02, 0.004, material(0x37474f), 0, size.height * 0.75, size.depth / 2), fill);   // Griff für die Gabel
+        const container = createContainer();
         const dish = createSteelBox();
-        group.add(jar, dish.group);
-        return [keyOf(i + 1, isFrozen), { jar, fill, dish }];
+        group.add(container.group, dish.group);
+        return [keyOf(i + 1, isFrozen), { container, dish }];
     })));
 
     return ({ station, state, vessels }, seconds) => {
@@ -44,18 +41,16 @@ function createStorage(group, w, h, d, { color, inside, parts, exit }) {
         const dishes = new Map(vessels.map(vessel => [keyOf(vessel.slot, false), vessel]));   // Dosen stehen nie im Gefrierteil der Kombi
         show(state?.shuttle, seconds, (slot, isFrozen, position) => {
             const key = keyOf(slot, isCombination(parts) && isFrozen);
-            const { jar, fill, dish } = slots.get(keyOf(slot, isFrozen));
+            const { container, dish } = slots.get(keyOf(slot, isFrozen));
             const item = items.get(key);
-            // Ist die Dose schon unterwegs, zeichnet sie scene.js.
-            dish.show(slot === state?.shuttle?.taken ? null : dishes.get(key));
+            // Ist etwas schon unterwegs, zeichnet es scene.js.
+            const isTaken = slot === state?.shuttle?.taken && isFrozen === state.shuttle.takenIsFrozen;
+            dish.show(isTaken ? null : dishes.get(key));
             dish.group.position.copy(position);
-            jar.visible = Boolean(item);
-            jar.position.copy(position);
-            if (!item)
-                return;
-            fill.material.color.setHSL(hueOf(item.productId), 0.7, 0.5);
-            fill.scale.y = size.height * 0.95 * Math.max(0.06, fillLevel(item));
-            fill.position.y = 0.003 + fill.scale.y / 2;
+            container.group.visible = Boolean(item) && !item.isOut && !isTaken;
+            container.group.position.copy(position);
+            if (item)
+                container.fill(item);
         });
     };
 }
@@ -277,6 +272,49 @@ const SHAPES = {
         };
     },
 
+    // Brücke an zwei Schienen: Sie fährt zur Seite, daran ein Wagen nach vorne und hinten, daran der Arm mit der Klaue.
+    Gripper(group, w, h, d) {
+        const [steel, orange] = [material(0x7d878f, STEEL), material(0xff8f00)];
+        for (const side of [-1, 1])
+            group.add(box(w, h * 0.35, 0.025, steel, 0, h * 0.6, side * (d / 2 - 0.0125)));
+        const bridge = new THREE.Group();
+        bridge.add(box(0.06, 0.035, d, steel, 0, h * 0.25));
+        const wagon = new THREE.Group();
+        wagon.add(box(0.08, 0.05, 0.08, orange, 0, h * 0.1));
+        const mast = box(0.025, 1, 0.025, steel);   // Höhe 1, wird unten skaliert
+        const claw = new THREE.Group();
+        claw.add(box(0.19, 0.012, 0.03, orange, 0, 0.1));
+        const fingers = [-1, 1].map(side => {
+            const finger = new THREE.Group();
+            finger.add(box(0.01, 0.11, 0.03, orange), box(0.012, 0.03, 0.05, material(0x37474f), 0, -0.015));
+            finger.userData.side = side;
+            claw.add(finger);
+            return finger;
+        });
+        const stream = cylinder(0.012, 0.006, 0.09, material(0xd9b26a), 0, -0.15);
+        claw.add(stream);
+        wagon.add(mast, claw);
+        bridge.add(wagon);
+        group.add(bridge);
+
+        const glide = new Glide();
+        let gap = 0.1;
+        return ({ state }, seconds) => {
+            const { along, side, height, isClosed, isPouring } = state?.gripper ?? { along: 0, side: 0, height: -0.12 };
+            const [x, z, y] = glide.to(along, side, height).step(seconds);
+            bridge.position.x = x;
+            wagon.position.z = z;
+            claw.position.y = y;
+            const top = y + 0.112;
+            mast.scale.y = Math.max(0.01, h * 0.1 - top);
+            mast.position.y = top + mast.scale.y / 2;
+            gap += ((isClosed ? 0.072 : 0.09) - gap) * Math.min(1, seconds * 8);
+            for (const finger of fingers)
+                finger.position.x = finger.userData.side * gap;
+            stream.visible = Boolean(isPouring);
+        };
+    },
+
     // Das Gummi läuft in die Richtung, in die sich Topf oder Dose gerade bewegen.
     Transporter(group, w, h, d, station) {
         const steel = material(0x7d878f, STEEL);
@@ -465,6 +503,33 @@ export function createModel(station, exit = { x: 0, y: 0 }) {
     const update = shape(group, width, height, depth, station, exit) ?? (() => {});
     group.traverse(child => { child.castShadow = child.receiveShadow = child.isMesh && !child.material.transparent; });
     return { group, update };
+}
+
+// Behälter mit einer Zutat, im Schrank oder unterwegs zum Topf.
+export function createContainer() {
+    const [width, height, depth] = [0.12, 0.12, 0.13];
+    const group = new THREE.Group();
+    const content = box(width * 0.92, 1, depth * 0.92, material(0xffffff));   // Höhe 1, wird unten skaliert
+    group.add(box(width, height, depth, material(0xffffff, { transparent: true, opacity: 0.3, depthWrite: false })),
+        box(width * 0.5, 0.02, 0.004, material(0x37474f), 0, height * 0.75, depth / 2), content);   // Griff für die Gabel
+    return {
+        group,
+        fill(item) {
+            content.material.color.setHSL(hueOf(item.productId), 0.7, 0.5);
+            content.scale.y = height * 0.95 * Math.max(0.06, fillLevel(item));
+            content.position.y = 0.003 + content.scale.y / 2;
+        },
+    };
+}
+
+// Lässt sich um den Punkt kippen, an dem der Greifer zupackt (GripperRail.GripHeight).
+export function createTiltable(model) {
+    const [group, pivot] = [new THREE.Group(), new THREE.Group()];
+    pivot.position.y = GRIP;
+    model.group.position.y = -GRIP;
+    pivot.add(model.group);
+    group.add(pivot);
+    return { ...model, group, pivot };
 }
 
 export function createPot() {

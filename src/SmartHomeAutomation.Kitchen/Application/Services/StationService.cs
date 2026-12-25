@@ -224,7 +224,7 @@ internal sealed class StationService(
         var productName = station.ProductId is { } known ? RecipeMappings.NameOf(known, products) : null;
         var contents = station.Contents
             .Select(i => new StoredItemDto(
-                i.ProductId, RecipeMappings.NameOf(i.ProductId, products), products.GetValueOrDefault(i.ProductId)?.DefaultUnit, i.Amount, i.IsFrozen, i.Slot))
+                i.ProductId, RecipeMappings.NameOf(i.ProductId, products), products.GetValueOrDefault(i.ProductId)?.DefaultUnit, i.Amount, i.IsFrozen, i.Slot, i.IsOut))
             .OrderBy(i => i.ProductName)
             .ToList();
         var wires = station.Wires
@@ -237,6 +237,6 @@ internal sealed class StationService(
             stations.FindAccess(station), station.Drive, station.MaxLoadKg, station.ControllerId, wires,
             station.CountPlaces(isFrozen: false), station.FindShelf(isFrozen: false),
             station.Kind == StationKind.FridgeFreezer ? station.FindShelf(isFrozen: true) : null,
-            station.Kind.HasArm() ? stations.FindHobsInReach(station).Any() : null);
+            station.Kind.HasArm() || station.Kind == StationKind.Gripper ? stations.FindHobsInReach(station).Any() : null);
     }
 }

@@ -15,6 +15,11 @@ public enum Signal
     HeightStep,        // zweiter Motor des Shuttles: hoch und runter
     HeightDirection,
     HeightHomeSwitch,
+    DepthStep,         // dritter Motor des Greifers: vor und zurück
+    DepthDirection,
+    DepthHomeSwitch,
+    Claw,              // Greifer zu
+    Tilt,              // Servo, der die Dose kippt
     Fork,              // Gabel des Shuttles: zieht ein Fach heraus und schiebt es zurück
     EndStop,           // Schalter: Topf steht an der Station
     OutletDrive,       // öffnet an der Luke den Auslass eines Behälters, damit die Zutat in die Dose läuft
@@ -51,6 +56,12 @@ public static class Wiring
     {
         StationKind.Transporter =>
             [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Pusher, Signal.Tipper, Signal.EndStop],
+        StationKind.Gripper =>
+        [
+            Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch,
+            Signal.HeightStep, Signal.HeightDirection, Signal.HeightHomeSwitch, Signal.DepthStep, Signal.DepthDirection, Signal.DepthHomeSwitch,
+            Signal.Claw, Signal.Tilt, Signal.ScaleClock, Signal.ScaleData
+        ],
         StationKind.Lift =>
         [
             Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Brake, Signal.Pusher,
@@ -78,7 +89,7 @@ public static class Wiring
 
     public static PinMode ModeOf(Signal signal) => signal switch
     {
-        Signal.HomeSwitch or Signal.HeightHomeSwitch or Signal.ProgramRunning or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
+        Signal.HomeSwitch or Signal.HeightHomeSwitch or Signal.DepthHomeSwitch or Signal.ProgramRunning or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
         Signal.PressureSensor or Signal.TemperatureSensor or Signal.FreezerSensor => PinMode.Analog,
         _ => PinMode.Output
     };

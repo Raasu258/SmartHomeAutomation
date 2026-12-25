@@ -249,6 +249,58 @@ public class KitchenPlannerTests
         Assert.Equal("Von Hand zugeben: 5 g Salz", Plan()[^1].Text);
     }
 
+    // Gefrorenes wird nicht umgefüllt: Sein Behälter fährt hin, der Greifer schüttet 150 g aus, und er fährt zurück. Milch kommt in einer Dose.
+    [Fact]
+    public void Gripper_UsesFrozenContainersDirectly_AndBoxesForTheRest()
+    {
+        var (peas, milk) = (AddIngredient("Erbsen", 150, MeasuringUnit.Gram), AddIngredient("Milch", 200, MeasuringUnit.Milliliter, dosing: DosingKind.Liquid));
+        _recipe.ChangeMachineRecipe([Heat(80, 60), Dose(peas, 100), Dose(peas, 50), Dose(milk, 200)]);
+        var belt = Add("Band", StationKind.Transporter);
+        var hob = Add("Herd", StationKind.Hob);
+        var gripper = Add("Greifer", StationKind.Gripper);
+        var fridge = Add("Kühlschrank", StationKind.FridgeFreezer);
+        fridge.Store(peas.ProductId, 1500, isFrozen: true);
+        fridge.Store(milk.ProductId, 1000);
+
+        var plan = Plan();
+
+        var trip = plan.OfType<UseStation>().SkipWhile(s => s.Command.Action != StationAction.TakeContainer).ToList();
+        Assert.Equal(
+            [
+                (fridge.Id, StationAction.TakeContainer, 1500m), (belt.Id, StationAction.MoveBox, null), (gripper.Id, StationAction.EmptyBox, 100m),
+                (belt.Id, StationAction.MoveBox, null), (fridge.Id, StationAction.Store, null),
+                (fridge.Id, StationAction.TakeContainer, 1400m),   // beim zweiten Mal ist weniger darin
+            ],
+            trip.Take(6).Select(s => (s.StationId, s.Command.Action, s.Command.Amount)));
+        Assert.Equal([true, null, null, null, false], trip.Take(5).Select(s => s.Container?.IsOut));
+        Assert.All(trip.Zip(trip.Skip(1)), pair => Assert.True(pair.Second.MustWaitFor(pair.First)));   // dazwischen fährt nichts anderes
+        Assert.Single(plan.OfType<UseStation>(), s => s.Command.Action == StationAction.Fetch);         // nur die Milch
+        Assert.Equal("100 g Erbsen in den Topf schütten", trip[2].Text);
+        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState()));
+
+        fridge.Store(peas.ProductId, 120);
+        Assert.Equal("In 'Kühlschrank' fehlt Erbsen: 120 von 150 da.", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState())));
+    }
+
+    // Nach einem Not-Aus steht der Behälter irgendwo. Bevor es weitergeht, stellt ihn jemand zurück.
+    [Fact]
+    public void ContainerLeftOutside_IsPutBackFirst()
+    {
+        var peas = AddIngredient("Erbsen", 150, MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Heat(80, 60)]);
+        var belt = Add("Band", StationKind.Transporter);
+        Add("Herd", StationKind.Hob);
+        var freezer = Add("Gefrierschrank", StationKind.Freezer);
+        freezer.Store(peas.ProductId, 1500);
+        freezer.MarkContainer(peas.ProductId, isOut: true);
+
+        var first = Assert.IsType<AskPerson>(Plan()[0]);
+
+        Assert.Equal("Behälter mit Erbsen zurück in 'Gefrierschrank' stellen, Fach 2", first.Text);
+        Assert.Equal((new ContainerMove(freezer.Id, peas.ProductId, IsOut: false), belt.Id), (first.Container, first.Cleared[^1]));
+        Assert.Equal(first.Text, Assert.Single(KitchenPlanner.PlanCleaning(_stations, _products, DateTime.UtcNow)).Text);
+    }
+
     // In eine Dose passt ein Kilo.
     [Fact]
     public void LargeAmounts_ComeInSeveralBoxes()

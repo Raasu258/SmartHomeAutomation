@@ -41,7 +41,8 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
             return new Plan(job.Name, [], outdated);
 
         var stations = await LoadStationsAsync(ct);
-        var products = await catalog.GetByIdsAsync(job.Items.SelectMany(i => i.Recipe.Ingredients).Select(i => i.ProductId), ct);
+        var products = await catalog.GetByIdsAsync(job.Items.SelectMany(i => i.Recipe.Ingredients).Select(i => i.ProductId)
+            .Concat(stations.SelectMany(s => s.Contents).Where(i => i.IsOut).Select(i => i.ProductId)), ct);
 
         var steps = KitchenPlanner.Plan(job, stations, products, DateTime.UtcNow);
         var problems = FindProblems(steps, stations, products);
@@ -86,10 +87,11 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
     public async Task<KitchenRun> PrepareCleaningAsync(CancellationToken ct)
     {
         var stations = await LoadStationsAsync(ct);
-        var steps = KitchenPlanner.PlanCleaning(stations, DateTime.UtcNow);
+        var products = await catalog.GetByIdsAsync(stations.SelectMany(s => s.Contents).Where(i => i.IsOut).Select(i => i.ProductId), ct);
+        var steps = KitchenPlanner.PlanCleaning(stations, products, DateTime.UtcNow);
         if (steps.Count == 0)
             throw new ConflictException(T("Es ist schon alles sauber und an seinem Platz."));
-        var problems = FindProblems(steps, stations, new Dictionary<Guid, ProductDto>());
+        var problems = FindProblems(steps, stations, products);
         return problems.Count == 0 ? new KitchenRun(jobId: null, jobName: "", steps) : throw new ConflictException(string.Join(" ", problems));
     }
 

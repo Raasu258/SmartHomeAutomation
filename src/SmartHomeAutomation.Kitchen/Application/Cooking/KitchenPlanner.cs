@@ -30,6 +30,7 @@ internal static class KitchenPlanner
             timeline.Add(step);
         });
 
+        dishes.PutContainersBack(products);
         var places = FindHobs(stations).Select(hob => new CookingPlace(hob)).ToList();
         var waiting = new Queue<JobItem>(job.Items.OrderBy(i => i.Recipe.Name));
 
@@ -62,10 +63,13 @@ internal static class KitchenPlanner
     }
 
     // Spülen und wegräumen, ohne zu kochen. Leer = es ist schon alles sauber und an seinem Platz.
-    public static IReadOnlyList<PlannedStep> PlanCleaning(IReadOnlyList<Station> stations, DateTime now)
+    public static IReadOnlyList<PlannedStep> PlanCleaning(
+        IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products, DateTime now)
     {
         var steps = new List<PlannedStep>();
-        new DishPlan(stations, now, steps.Add).CleanUp();
+        var dishes = new DishPlan(stations, now, steps.Add);
+        dishes.PutContainersBack(products);
+        dishes.CleanUp();
         return steps;
     }
 
@@ -94,8 +98,8 @@ internal static class KitchenPlanner
             else if (state.Level < needed)
                 problems.Add(T($"'{station.DisplayName}' reicht nicht: {state.Level:0.###} von {needed:0.###} da. Auffüllen."));
 
-            problems.AddRange(FindMissingContents(station, work, products));
         }
+        problems.AddRange(FindMissingContents(plan, stations, products));
         problems.AddRange(FindUnconnected(plan, stations));
         problems.AddRange(FindTooHeavy(plan, stations, products));
         return problems;
@@ -103,14 +107,14 @@ internal static class KitchenPlanner
 
     // Was in den Schränken liegt, weiß die Steuerung selbst, nicht das Gerät.
     private static IEnumerable<string> FindMissingContents(
-        Station storage, IEnumerable<UseStation> work, IReadOnlyDictionary<Guid, ProductDto> products) =>
-        from step in work
-        where step.TakesFromContents
-        group step.Command.Amount!.Value by step.Command.ProductId!.Value into fetched
-        let needed = fetched.Sum()
-        let there = storage.AmountOf(fetched.Key)
+        IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products) =>
+        from takes in plan.OfType<UseStation>().Select(s => s.Takes).OfType<TakenAmount>()
+        group takes.Amount by (takes.StationId, takes.ProductId) into taken
+        let storage = stations.First(s => s.Id == taken.Key.StationId)
+        let needed = taken.Sum()
+        let there = storage.AmountOf(taken.Key.ProductId)
         where there < needed
-        select T($"In '{storage.DisplayName}' fehlt {RecipeMappings.NameOf(fetched.Key, products)}: {there:0.###} von {needed:0.###} da.");
+        select T($"In '{storage.DisplayName}' fehlt {RecipeMappings.NameOf(taken.Key.ProductId, products)}: {there:0.###} von {needed:0.###} da.");
 
     // Zu weit weg vom Band, oder zu hoch und kein Aufzug daneben.
     private static IEnumerable<string> FindUnconnected(IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations)
@@ -145,7 +149,7 @@ internal static class KitchenPlanner
                 case StationAction.Dose:
                     pot += GramsOf(command, command.ProductId ?? stations.First(s => s.Id == stationId).ProductId);
                     break;
-                case StationAction.Fetch:
+                case StationAction.Fetch or StationAction.TakeContainer:
                     box = Weight.Box + GramsOf(command, command.ProductId);
                     break;
                 case StationAction.Carry:
@@ -153,8 +157,12 @@ internal static class KitchenPlanner
                     break;
                 case StationAction.EmptyBox:
                     Lifts(stationId, box);
-                    pot += box - Weight.Box;
-                    box = Weight.Box;
+                    var poured = step.Takes is { } takes ? GramsOf(command, takes.ProductId) : box - Weight.Box;
+                    pot += poured;
+                    box -= poured;
+                    break;
+                case StationAction.MoveBox:
+                    Lifts(stationId, box);
                     break;
                 case StationAction.MovePot:
                     if (command.IsEmpty == true)

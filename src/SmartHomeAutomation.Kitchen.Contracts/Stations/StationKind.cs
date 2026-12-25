@@ -9,6 +9,7 @@ public enum StationKind
     Spout,         // Auslauf am Herd: Wasser aus der Leitung und zwei Flaschen, ebenfalls ohne den Topf zu bewegen
     Hob,           // erhitzt den Topf und hält die Temperatur
     Mixer,         // rührt
+    Gripper,       // Greifer an einer Schiene über Band und Herden: kippt Dosen langsam in den Topf (GripperRail)
     Transporter,   // Band: bringt den Topf zu den Stationen und Dosen mit Zutaten zum Topf
 
     Lift,          // Aufzug: überbrückt die Höhe zwischen Band und Schränken, die darüber oder darunter sind
@@ -34,7 +35,7 @@ public static class StationKinds
 {
     // Hat eine Steuerung, bekommt Befehle und meldet ihren Zustand.
     public static bool IsDevice(this StationKind kind) =>
-        kind.Doses() || kind.HasArm() || kind.HandsOver() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Transporter or StationKind.Lift or StationKind.Controller;
+        kind.Doses() || kind.HasArm() || kind.HandsOver() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Gripper or StationKind.Transporter or StationKind.Lift or StationKind.Controller;
 
     // Gibt ein bestimmtes, fest eingestelltes Produkt in den Topf (Station.ProductId).
     public static bool Doses(this StationKind kind) => kind is StationKind.Doser || kind.IsOnMains();
@@ -60,5 +61,5 @@ public static class StationKinds
 
     // Hierhin muss das Band kommen, mit dem Topf oder um eine Dose zu holen.
     public static bool NeedsBelt(this StationKind kind) =>
-        kind == StationKind.Serving || kind.IsDevice() && !kind.HasArm() && kind is not (StationKind.Transporter or StationKind.Controller);
+        kind == StationKind.Serving || kind.IsDevice() && !kind.HasArm() && kind is not (StationKind.Gripper or StationKind.Transporter or StationKind.Controller);
 }

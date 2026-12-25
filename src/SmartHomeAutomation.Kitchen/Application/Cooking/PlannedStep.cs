@@ -25,6 +25,9 @@ internal abstract record PlannedStep(PlanSection Section, Func<string> GetText)
     // Stand der Töpfe und Dosen, die dieser Schritt verändert hat. Gilt, sobald er geschafft ist (siehe DishPlan).
     public IReadOnlyList<VesselState> After { get; init; } = [];
 
+    // Ein ganzer Behälter hat sein Fach verlassen oder ist zurück. Gilt wie After erst, wenn der Schritt geschafft ist.
+    public ContainerMove? Container { get; init; }
+
     // Was dieser Schritt für sich allein braucht: Herd, Stationen, Topf, Dose. Trägt DishPlan.Add ein.
     public IReadOnlySet<Guid> Needs { get; init; } = new HashSet<Guid>();
 
@@ -41,8 +44,15 @@ internal abstract record PlannedStep(PlanSection Section, Func<string> GetText)
 
 internal sealed record UseStation(PlanSection Section, Func<string> GetText, Guid StationId, StationCommand Command) : PlannedStep(Section, GetText)
 {
-    // Nimmt etwas aus einem Schrank, dem Gewürzkarussell oder einer Flasche. Danach ist dort weniger (Station.Contents).
-    public bool TakesFromContents => Command is { Action: StationAction.Fetch or StationAction.Dose, ProductId: not null };
+    // Was danach in einem Schrank, dem Gewürzkarussell oder einer Flasche fehlt (Station.Contents). Meist steht es im Befehl. Nur der
+    // Greifer schüttet etwas aus einem Behälter, der einem anderen gehört.
+    public TakenAmount? Takes
+    {
+        get => field ?? (Command is { Action: StationAction.Fetch or StationAction.Dose, ProductId: { } product, Amount: { } amount }
+            ? new TakenAmount(StationId, product, amount)
+            : null);
+        init;
+    }
 
     // Nur beim Heizen: Bis dahin dauert es, bis alles heiß ist. Danach zählt erst die Haltezeit.
     public TimeSpan HeatUp { get; init; }
@@ -51,6 +61,7 @@ internal sealed record UseStation(PlanSection Section, Func<string> GetText, Gui
     {
         StationAction.Heat or StationAction.Mix => Command.Seconds ?? 0,
         StationAction.Wash => DishRack.WashSeconds + DishRack.DrySeconds,
+        StationAction.EmptyBox => 30,
         StationAction.Fetch => 40,   // Dose holen, Behälter holen, füllen, zurückstellen
         _ => 15
     });
@@ -64,8 +75,13 @@ internal sealed record WaitTime(PlanSection Section, Func<string> GetText, TimeS
 // Kann keine Station. Die Küche wartet, bis jemand bestätigt.
 internal sealed record AskPerson(PlanSection Section, Func<string> GetText) : PlannedStep(Section, GetText)
 {
-    // Hat der Mensch etwas weggenommen, merkt das Band es nicht von selbst. Dann bekommt es diese Nachricht.
-    public (Guid StationId, StationCommand Command)? Tell { get; init; }
+    // Hat der Mensch etwas weggenommen, merkt das Band es nicht von selbst. An diesen Stationen steht jetzt nichts mehr.
+    // Die letzte ist das Band selbst, es sagt es den anderen weiter.
+    public IReadOnlyList<Guid> Cleared { get; init; } = [];
 
     public override TimeSpan Estimate => TimeSpan.FromMinutes(1);
 }
+
+internal sealed record TakenAmount(Guid StationId, Guid ProductId, decimal Amount);
+
+internal sealed record ContainerMove(Guid StorageId, Guid ProductId, bool IsOut);

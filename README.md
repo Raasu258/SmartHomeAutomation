@@ -87,6 +87,7 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **Build your own kitchen** in the browser, or start with the default one
 - **Everything has to travel:** a shuttle that pulls boxes out of the shelves, a lift, a conveyor belt, and a cupboard for pots
 - **Two pots at once:** one simmers while the belt brings ingredients to the other
+- **Gentle pouring:** a gripper on a rail lowers each box into the pot before tipping it, so nothing splashes. Frozen food is poured straight from its own container.
 - **Seasoning at the hob:** a spice carousel and a spout for water and oil swing over the pot, so it can stay where it is
 - **Every box and pot is tracked:** where it is, what was in it, and whether it may be reused or has to be washed first
 - **Dishwasher in the loop:** its rack comes up to the belt, washes, dries, and everything goes back to a free compartment
@@ -96,9 +97,9 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **Demo mode** to watch it cook without planning anything, and test runs for planned meals that leave your real stock untouched
 - **People fill the gaps:** if no station can do a step, the kitchen stops and asks you
 
-![Two pots heating at the same time, with the spice carousel and the spout between them](src/docu/images/kitchen-two-pots.png)
+![One pot heats up while the gripper pours milk into the other](src/docu/images/kitchen-two-pots.png)
 
-![Dishwasher: the rack is down and washing both pots](src/docu/images/kitchen-dishwasher.png)
+![Dishwasher: the rack is down and washing a pot and the used boxes](src/docu/images/kitchen-dishwasher.png)
 
 ![Build mode with a selected ESP32 controller and everything that can be added](src/docu/images/kitchen-build.png)
 
@@ -130,7 +131,7 @@ The kitchen comes first, the rest of the house follows.
 
 - [ ] Two pots for one recipe, for example pasta and sauce, ready at the same time
 - [ ] Warning when the order makes no sense, such as pasta before water
-- [ ] Gripper on a rail that tips boxes into the pot without splashing, and stirs
+- [ ] Let the gripper stir as well, so the pot never has to leave the hob
 - [ ] Draining pasta
 - [ ] A spot where a person cuts or prepares ingredients before they go into the pot
 

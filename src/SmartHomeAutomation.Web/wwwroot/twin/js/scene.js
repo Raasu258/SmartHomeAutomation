@@ -2,7 +2,7 @@
 // (onSelect, onMove). show(live) zeichnet den Stand vom Server.
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { createModel, createPot, createBox, createLabel } from './models.js';
+import { createModel, createPot, createBox, createContainer, createTiltable, createLabel } from './models.js';
 import { Links, hatchOf } from './links.js';
 import { KINDS, describeState, handsOver } from './kinds.js';
 import { isActive } from './cookPanel.js';
@@ -12,7 +12,7 @@ const SNAP = 0.05;          // Raster beim Verschieben, Meter
 const CLICK_TOLERANCE = 5;  // Pixel: darunter ist es ein Klick, darüber ein Ziehen
 
 // Bekommen nur ein Schild, wenn sie ausgewählt sind oder etwas nicht stimmt. Sonst sieht man vor Schildern die Küche nicht.
-const isQuiet = kind => ['Transporter', 'Controller', 'Lift'].includes(kind) || handsOver(kind);
+const isQuiet = kind => ['Transporter', 'Controller', 'Lift', 'Gripper'].includes(kind) || handsOver(kind);
 
 export class KitchenScene {
     onSelect = () => {};
@@ -24,9 +24,11 @@ export class KitchenScene {
     #camera = new THREE.PerspectiveCamera(45, 1, 0.2, 60);
     #items = new Map();      // Id → { live, key, group, update, label }
     #pots = [];              // { model, target, glide }: ein Topf im Bild und wohin er gleitet
-    #boxes = [];             // dasselbe für Dosen, target = { position, tilt, turn }
+    #boxes = [];             // dasselbe für Dosen, target: siehe findBoxes
+    #containers = [];        // und für Behälter, die selbst zum Topf fahren
     #links = new Links(this.#scene);
     #selectedId = null;
+    #gripper = null;         // wo der Greifer gerade arbeitet
     #drag = null;            // { id, plane, offset, moved, startX, startY }
     #lastFrame = performance.now();
     #framed = false;
@@ -74,6 +76,7 @@ export class KitchenScene {
 
     show(live) {
         markReport();
+        this.#gripper = findWorkingGripper(live);
         const ids = new Set(live.stations.map(s => s.station.id));
         for (const id of [...this.#items.keys()])
             if (!ids.has(id)) this.#remove(id);
@@ -98,11 +101,14 @@ export class KitchenScene {
 
         const pots = this.#findPots(live);
         this.#assign(this.#pots, pots, target => target, () => ({ group: createPot() }));
-        this.#assign(this.#boxes, findBoxes(live, pots), target => target.position, () => {
-            const box = createBox();
-            box.group.rotation.order = 'YXZ';   // erst zum Topf drehen, dann kippen
-            return box;
-        });
+        const boxes = findBoxes(live, pots);
+        const create = model => {
+            const tiltable = createTiltable(model);
+            tiltable.group.rotation.order = 'YXZ';   // erst drehen, dann kippen
+            return tiltable;
+        };
+        this.#assign(this.#boxes, boxes.filter(b => !b.item), target => target.position, () => create(createBox()));
+        this.#assign(this.#containers, boxes.filter(b => b.item), target => target.position, () => create(createContainer()));
         this.#links.show(live);
         this.#markSelected();
         if (!this.#framed && live.stations.length > 0) {
@@ -168,8 +174,10 @@ export class KitchenScene {
     #updateLabel({ live, label }) {
         const { station } = live;
         const { text, tone } = live.isDevice ? describeState(live) : { text: '', tone: '' };
-        label.sprite.visible = station.id === this.#selectedId || station.kind === 'Serving'
-            || (live.isDevice && (!isQuiet(station.kind) || tone === 'bad'));
+        // Unter dem Greifer ist das Schild genau dort im Weg, wo man hinsehen will.
+        const isCovering = this.#gripper && Math.hypot(this.#gripper.x - station.placement.x, this.#gripper.z - station.placement.z) < 0.5;
+        label.sprite.visible = station.id === this.#selectedId || tone === 'bad'
+            || !isCovering && (station.kind === 'Serving' || live.isDevice && !isQuiet(station.kind));
         label.set(station.name, text, tone);
     }
 
@@ -237,12 +245,15 @@ export class KitchenScene {
         const step = Math.min(1, seconds * 4);
         for (const { model, target, glide } of this.#pots)
             model.group.position.set(...glide.to(...target).step(seconds));
-        for (const { model: { group, setFull }, target, glide } of this.#boxes) {
-            setFull(target.isFull);
-            group.position.set(...glide.to(...target.position).step(seconds));
-            group.rotation.x += (target.tilt - group.rotation.x) * step;
-            if (target.tilt > 0)
-                group.rotation.y = target.turn;
+        for (const { model, target, glide } of [...this.#boxes, ...this.#containers]) {
+            model.setFull?.(target.isFull);
+            if (target.item)
+                model.fill(target.item);
+            const [x, y, z, tilt] = glide.to(...target.position, target.tilt).step(seconds);
+            model.group.position.set(x, y, z);
+            model.pivot.rotation.x = tilt;
+            model.group.rotation.x += (target.flip - model.group.rotation.x) * step;
+            model.group.rotation.y = target.turn;
         }
 
         this.#controls.update();
@@ -341,18 +352,34 @@ function findExit(station, stations) {
     return { x: Number(x.toFixed(2)), y: Number((hatch.y - placement.y).toFixed(2)) };
 }
 
-// Wo Dosen sind, und ob sie gerade über dem nächsten Topf ausgekippt werden.
-function findBoxes(live, pots) {
-    return live.stations.map(s => s.state?.box).filter(Boolean).map(({ x, y, z, isFull, isTipping }) => {
-        const position = new THREE.Vector3(x, y, z);
-        const pot = pots.toSorted((a, b) => a.distanceTo(position) - b.distanceTo(position))[0];
-        if (!isTipping || !pot)
-            return { position, tilt: 0, turn: 0, isFull };
+function findWorkingGripper(live) {
+    const working = live.stations.find(s => s.state?.gripper && s.state.commandId);
+    if (!working)
+        return null;
+    const { placement } = working.station;
+    const { along, side } = working.state.gripper;
+    const angle = THREE.MathUtils.degToRad(placement.rotation);
+    return {
+        x: placement.x + along * Math.cos(angle) + side * Math.sin(angle),
+        z: placement.z - along * Math.sin(angle) + side * Math.cos(angle),
+    };
+}
 
-        // Über den Rand des Topfs heben und zu ihm hin auskippen.
-        const turn = Math.atan2(pot.x - x, pot.z - z);
-        const above = new THREE.Vector3(pot.x - Math.sin(turn) * 0.13, pot.y + 0.24, pot.z - Math.cos(turn) * 0.13);
-        return { position: above, tilt: 2, turn, isFull };
+// Wo Dosen und Behälter sind. tilt: so schräg hält sie der Greifer. item: Es ist der Behälter mit dieser Zutat.
+function findBoxes(live, pots) {
+    const contents = live.stations.flatMap(s => s.station.contents);
+    return live.stations.filter(s => s.state?.box).map(({ station, state: { box: { x, y, z, isFull, isTipping, tilt, productId } } }) => {
+        const position = new THREE.Vector3(x, y, z);
+        const item = productId ? contents.find(c => c.productId === productId && c.isOut) ?? contents.find(c => c.productId === productId) ?? { productId, amount: 0 } : null;
+        const turn = THREE.MathUtils.degToRad(station.kind === 'Gripper' ? station.placement.rotation : 0);
+        const pot = isTipping && pots.toSorted((a, b) => a.distanceTo(position) - b.distanceTo(position))[0];
+        if (!pot)
+            return { position, tilt: THREE.MathUtils.degToRad(tilt), flip: 0, turn, isFull, item };
+
+        // Ohne Greifer kippt das Band selbst. Vereinfacht: Die Dose steht dann einfach über dem Topf.
+        const towards = Math.atan2(pot.x - x, pot.z - z);
+        const above = new THREE.Vector3(pot.x - Math.sin(towards) * 0.13, pot.y + 0.24, pot.z - Math.cos(towards) * 0.13);
+        return { position: above, tilt: 0, flip: 2, turn: towards, isFull, item };
     });
 }
 

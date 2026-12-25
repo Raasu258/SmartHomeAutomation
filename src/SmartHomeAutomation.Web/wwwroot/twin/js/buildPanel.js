@@ -181,6 +181,9 @@ export class BuildPanel {
     }
 
     #createArmInfo({ kind, reachesHob }) {
+        if (kind === 'Gripper')
+            return el('div', { className: `wide belt ${reachesHob ? 'ok' : 'bad'}` },
+                reachesHob ? t('✓ Der Greifer erreicht den Herd') : t('Erreicht keinen Herd. Die Schiene muss über Herd und Band hängen.'));
         return !hasArm(kind) ? null : el('div', { className: `wide belt ${reachesHob ? 'ok' : 'bad'}` },
             reachesHob ? t('✓ Der Arm reicht über den Herd') : t('Zu weit weg vom Herd (höchstens 0,5 m von Mitte zu Mitte)'));
     }

@@ -174,7 +174,7 @@ public class DishPlanTests
 
         var step = Assert.IsType<AskPerson>(Assert.Single(_steps));
         Assert.Equal("Dose 1 leeren, spülen und in 'Schrank' stellen, Platz 1", step.Text);
-        Assert.Equal((_belt.Id, StationAction.Clear, _belt.Id), (step.Tell!.Value.StationId, step.Tell.Value.Command.Action, step.Tell.Value.Command.FromStationId));
+        Assert.Equal(_belt.Id, step.Cleared[^1]);
     }
 
     // ---- Hilfen ----

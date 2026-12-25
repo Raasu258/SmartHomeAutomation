@@ -57,7 +57,7 @@ ob stimmt, was eine Station meldet.
 - **Vorbereiten:** Was erst geschnitten werden muss, bringt das Band zu einem Platz für den Menschen und danach zum Topf.
 - **Zwei Töpfe für ein Rezept:** Nudeln und Sauce getrennt, am Ende zusammen. Braucht eine Topf-Nummer pro Maschinenschritt.
 - **Gleichzeitig fertig werden:** Das kürzere Rezept später anfangen. Die Zeiten dafür schätzt `Timeline` schon.
-- **Dosen auskippen und rühren mit einem Greifer** an einer Schiene, statt mit dem Kipper am Band. Er wird dann auch schmutzig (`Hygiene.cs`).
+- **Der Greifer rührt auch:** Dann braucht es keinen eigenen Rührer mehr, und der Topf bleibt auf dem Herd. Er wird dann auch schmutzig (`Hygiene.cs`).
 - **Laufenden Job speichern**, damit er einen Neustart der Api übersteht.
 
 ## 6. ⚪ Ideen
@@ -75,6 +75,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ 3D-Küche: Greifer, der Dosen langsam im Topf auskippt, Gefrorenes direkt aus seinem Behälter, Namen der Stationen in jeder Sprache.
 - ✅ 3D-Küche: Demo ohne Job, mit Beispielen oder einem eigenen Rezept.
 - ✅ Maschinenrezept direkt beim Anlegen und Bearbeiten eines Rezepts erreichbar. "Über diese App" und "Unterstützen" in den Einstellungen.
 - ✅ 3D-Küche: feste Fächer mit Shuttle in allen Schränken, gleichmäßige Bewegungen → [`simulated-kitchen.md`](simulated-kitchen.md), "Fächer und Shuttle".
