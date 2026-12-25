@@ -49,6 +49,6 @@ internal sealed class RecipeImageService(KitchenDbContext db, IRecipeService rec
             await transaction.CommitAsync(ct);
         }
 
-        return await recipes.GetByIdAsync(recipeId, ct);
+        return await recipes.GetByIdAsync(recipeId, ct: ct);
     }
 }

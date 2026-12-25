@@ -58,6 +58,11 @@ public abstract class ApiClientBase(IHttpClientFactory factory)
         return await ReadAsync<T>(response, ct);
     }
 
+    protected async Task PutAsync(string url, object body, CancellationToken ct)
+    {
+        using var _ = await SendAsync(http => http.PutAsJsonAsync(url, body, Json, ct));
+    }
+
     protected async Task DeleteAsync(string url, CancellationToken ct)
     {
         using var _ = await SendAsync(http => http.DeleteAsync(url, ct));

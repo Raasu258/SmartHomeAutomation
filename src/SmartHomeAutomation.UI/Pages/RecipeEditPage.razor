@@ -26,6 +26,12 @@ else if (_loading)
 }
 else
 {
+    @if (!IsNew)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+            @T("Hier steht das Original. Ein geänderter Satz verliert seine Übersetzung, die anderen behalten ihre.")
+        </MudText>
+    }
     <MudStack Spacing="4">
         <MudPaper Outlined="true" Class="pa-4">
             <MudGrid Spacing="2">
@@ -192,7 +198,7 @@ else
                 _ingredients = [new IngredientRow()];
                 _steps = [new StepRow()];
             }
-            else if (await RecipesApi.GetByIdAsync(Id!.Value) is { } recipe)
+            else if (await RecipesApi.GetByIdAsync(Id!.Value, original: true) is { } recipe)
             {
                 FillFrom(recipe);
             }

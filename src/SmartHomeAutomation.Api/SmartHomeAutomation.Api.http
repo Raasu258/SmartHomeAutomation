@@ -366,6 +366,18 @@ Content-Type: application/json
   ]
 }
 
+### Rezept im Original, zum Bearbeiten. Ohne original=true kommen die Texte in der Sprache aus Accept-Language
+GET {{host}}/api/kitchen/recipes/{{recipeId}}?original=true
+
+### Rezept übersetzen: alle Texte und was schon übersetzt ist
+GET {{host}}/api/kitchen/recipes/{{recipeId}}/translations
+
+### Übersetzungen ersetzen. Schlüssel ist der Originaltext
+PUT {{host}}/api/kitchen/recipes/{{recipeId}}/translations
+Content-Type: application/json
+
+{ "translations": { "en": { "Pasta mit Parmesan": "Pasta with parmesan", "Nudeln kochen": "Cook the pasta" } } }
+
 ### Maschinenrezept: Vorschlag aus dem Text des Rezepts (wird nicht gespeichert)
 GET {{host}}/api/kitchen/recipes/{{recipeId}}/machine/draft
 

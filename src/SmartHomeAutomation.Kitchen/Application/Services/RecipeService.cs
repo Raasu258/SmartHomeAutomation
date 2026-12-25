@@ -7,6 +7,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
+using SmartHomeAutomation.Localization;
 using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Services;
@@ -28,14 +29,14 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         return recipe.ToDto(products);
     }
 
-    public async Task<RecipeDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task<RecipeDto?> GetByIdAsync(Guid id, bool original = false, CancellationToken ct = default)
     {
         var recipe = await db.Recipes.WithDetails().AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (recipe is null)
             return null;
 
         var products = await catalog.GetByIdsAsync(recipe.Ingredients.Select(i => i.ProductId), ct);
-        return recipe.ToDto(products);
+        return recipe.ToDto(products, original);
     }
 
     public async Task<IReadOnlyList<RecipeSummaryDto>> GetAllAsync(CancellationToken ct = default)
@@ -43,12 +44,19 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         // Projektion: holt nur die benötigten Spalten statt kompletter Entities.
         var rows = await db.Recipes
             .AsNoTracking()
-            .OrderBy(r => r.Name)
-            .Select(r => new { r.Id, r.Name, r.Servings, r.ImageId, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
+            .Select(r => new { r.Id, r.Name, r.Translations, r.Servings, r.ImageId, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
             .ToListAsync(ct);
 
         return rows
-            .Select(r => new RecipeSummaryDto(r.Id, r.Name, r.Servings, r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b), r.ImageId))
+            .Select(r => new RecipeSummaryDto(
+                r.Id,
+                r.Translations?.Find(Languages.Current, r.Name) ?? r.Name,
+                r.Servings,
+                r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b),
+                r.ImageId,
+                Languages.All.Select(l => r.Translations?.Find(l.Code, r.Name)).OfType<string>().Prepend(r.Name).Distinct().ToList()))
+            // Hier sortieren statt in der Datenbank: Nach welchem Namen, hängt von der Sprache des Nutzers ab.
+            .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
@@ -97,6 +105,21 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         await transaction.CommitAsync(ct);
 
         return deleted > 0;
+    }
+
+    public async Task<RecipeTranslationsDto?> GetTranslationsAsync(Guid id, CancellationToken ct = default) =>
+        await db.Recipes.WithDetails().AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct) is { } recipe
+            ? new RecipeTranslationsDto(recipe.Texts(), recipe.CurrentTranslations())
+            : null;
+
+    public async Task<bool> SaveTranslationsAsync(Guid id, SaveRecipeTranslationsRequest request, CancellationToken ct = default)
+    {
+        if (await db.Recipes.WithDetails().FirstOrDefaultAsync(r => r.Id == id, ct) is not { } recipe)
+            return false;
+
+        recipe.ChangeTranslations(request.Translations);
+        await db.SaveChangesAsync(ct);
+        return true;
     }
 
     // Alles, was fürs Kochen zählt, als ein Text zum Vergleichen. Wer nur den Namen oder das Bild ändert, muss das

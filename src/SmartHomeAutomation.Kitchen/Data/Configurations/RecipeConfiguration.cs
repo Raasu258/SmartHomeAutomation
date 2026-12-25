@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SmartHomeAutomation.Kitchen.Domain;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 using SmartHomeAutomation.SharedKernel.Images;
 
@@ -16,6 +17,12 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
         builder.Property(r => r.Name).HasMaxLength(Recipe.MaxNameLength);
         builder.Property(r => r.Description).HasMaxLength(Recipe.MaxDescriptionLength);
         builder.Property(r => r.Creator).HasMaxLength(Recipe.MaxCreatorLength);
+
+        // Eine Spalte statt einer Tabelle: Die Übersetzungen braucht man immer zusammen mit dem Rezept und sucht nie darin.
+        // So ist auch kein Include nötig, das man irgendwo vergessen könnte.
+        builder.Property(r => r.Translations)
+            .HasColumnType("jsonb")
+            .HasConversion(t => t!.ToJson(), json => RecipeTranslations.FromJson(json));
 
         // Berechnete Werte, keine Spalten.
         builder.Ignore(r => r.CookingTime);

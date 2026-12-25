@@ -25,7 +25,7 @@ internal static class RecipeAutomation
         string NameOf(Guid? productId) => RecipeMappings.NameOf(productId, products);
         string? FindIssue(MachineStep step, string product) => step.Kind switch
         {
-            MachineStepKind.Manual => T($"Schritt {step.Order} ist Handarbeit: {step.Instruction ?? product}"),
+            MachineStepKind.Manual => T($"Schritt {step.Order} ist Handarbeit: {recipe.Translate(step.Instruction) ?? product}"),
             MachineStepKind.Dose => products.GetValueOrDefault(step.ProductId!.Value)?.Food?.Dosing switch
             {
                 null => T($"Bei '{product}' ist nicht angegeben, ob es dosierbar ist."),

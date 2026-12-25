@@ -55,7 +55,7 @@ else
     // Die API liefert nach Name sortiert. Gefiltert wird im Browser, die Liste ist klein.
     private IEnumerable<RecipeSummaryDto> Visible => string.IsNullOrWhiteSpace(_search)
         ? _recipes
-        : _recipes.Where(r => r.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
+        : _recipes.Where(r => r.IsCalled(_search.Trim()));
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

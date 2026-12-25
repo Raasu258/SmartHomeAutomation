@@ -76,7 +76,7 @@ else
         _error = null;
         try
         {
-            var recipe = await RecipesApi.GetByIdAsync(Id);
+            var recipe = await RecipesApi.GetByIdAsync(Id, original: true);
             if (recipe is null)
             {
                 _error = T("Dieses Rezept gibt es nicht (mehr).");

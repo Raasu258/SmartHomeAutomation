@@ -77,8 +77,7 @@ internal class Product
     // Zwei Produkte dürfen in einer anderen Sprache gleich heißen. Eindeutig sein muss nur Name.
     public void Translate(string language, string? name)
     {
-        if (Languages.All.All(l => l.Code != language))
-            throw new ArgumentException(T($"Die Sprache '{language}' gibt es nicht. Möglich: {string.Join(", ", Languages.All.Select(l => l.Code))}."));
+        LanguageGuard.ThrowIfUnknown(language);
 
         var existing = _translations.FirstOrDefault(t => t.Language == language);
         if (string.IsNullOrWhiteSpace(name))

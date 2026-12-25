@@ -4,6 +4,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Data.Seed;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
+using SmartHomeAutomation.Localization;
 using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Services;
@@ -14,23 +15,59 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
 {
     private const string ResourceName = "SmartHomeAutomation.Kitchen.Data.Seed.recipes.json";
 
+    // Deutscher Text → Übersetzung, für alle Rezepte zusammen. Mit Bindestrich: "recipes.en.json" hielte der Build für eine
+    // Sprachdatei von .NET und legte sie in eine eigene DLL.
+    private static string TranslationsOf(string language) => $"SmartHomeAutomation.Kitchen.Data.Seed.recipes-{language}.json";
+
     public async Task<int> SeedAsync(IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct = default)
     {
         var entries = await EmbeddedJson.ReadAsync<List<RecipeSeedEntry>>(typeof(RecipeSeeder).Assembly, ResourceName, ct);
+
+        var translations = await ReadTranslationsAsync(ct);
 
         var created = 0;
         foreach (var entry in entries)
         {
             // Idempotent: Rezepte haben keinen eindeutigen Namen, deshalb Name + Creator ("Seed") als Erkennungszeichen.
-            if (await db.Recipes.AnyAsync(r => r.Name == entry.Name && r.Creator == entry.Creator, ct))
-                continue;
+            var recipes = await db.Recipes.WithDetails().Where(r => r.Name == entry.Name && r.Creator == entry.Creator).ToListAsync(ct);
+            if (recipes.Count == 0)
+            {
+                recipes.Add(db.Recipes.Add(BuildRecipe(entry, productIds)).Entity);
+                created++;
+            }
 
-            db.Recipes.Add(BuildRecipe(entry, productIds));
-            created++;
+            // Auch bei Rezepten aus einem früheren Lauf, als es noch keine Übersetzungen gab.
+            foreach (var recipe in recipes)
+                AddMissingTranslations(recipe, translations);
         }
 
         await db.SaveChangesAsync(ct);
         return created;
+    }
+
+    // Neue Sprache: recipes-<code>.json daneben legen. Ohne Datei bleiben die Rezepte in dieser Sprache deutsch.
+    private static async Task<Dictionary<string, Dictionary<string, string>>> ReadTranslationsAsync(CancellationToken ct)
+    {
+        var assembly = typeof(RecipeSeeder).Assembly;
+        var translations = new Dictionary<string, Dictionary<string, string>>();
+        foreach (var language in Languages.All.Select(l => l.Code).Where(code => assembly.GetManifestResourceInfo(TranslationsOf(code)) is not null))
+            translations[language] = await EmbeddedJson.ReadAsync<Dictionary<string, string>>(assembly, TranslationsOf(language), ct);
+        return translations;
+    }
+
+    // Was der Nutzer selbst übersetzt hat, bleibt. Sätze, die er im Original geändert hat, kennt die Datei nicht.
+    private static void AddMissingTranslations(Recipe recipe, Dictionary<string, Dictionary<string, string>> known)
+    {
+        var translations = recipe.CurrentTranslations();
+        var added = false;
+        foreach (var (language, texts) in known)
+        {
+            var target = translations.TryGetValue(language, out var existing) ? existing : translations[language] = [];
+            foreach (var original in recipe.Texts().Where(texts.ContainsKey))
+                added |= target.TryAdd(original, texts[original]);
+        }
+        if (added)
+            recipe.ChangeTranslations(translations);
     }
 
     private static Recipe BuildRecipe(RecipeSeedEntry entry, IReadOnlyDictionary<string, Guid> productIds)

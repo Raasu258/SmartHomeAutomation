@@ -37,7 +37,7 @@ internal sealed class RecipeSuggestionService(KitchenDbContext db, IProductCatal
         return recipes
             .Select(recipe => new UseUpSuggestionDto(
                 recipe.Id,
-                recipe.Name,
+                recipe.DisplayName,
                 recipe.ImageId,
                 // Eine Prise verwertet nichts. Und was laufende Jobs schon ganz reserviert haben, ist nicht mehr zu retten.
                 recipe.Ingredients

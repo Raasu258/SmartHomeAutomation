@@ -29,7 +29,7 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
         // Veraltet heißt: Mengen oder Zeiten passen vielleicht nicht mehr. Dann lieber gar nicht erst planen.
         var outdated = job.Items.Select(i => i.Recipe)
             .Where(r => r.MachineRecipe?.IsOutdated(r) == true)
-            .Select(r => T($"'{r.Name}' wurde geändert. Erst das Maschinenrezept prüfen und speichern."))
+            .Select(r => T($"'{r.DisplayName}' wurde geändert. Erst das Maschinenrezept prüfen und speichern."))
             .ToList();
         if (outdated.Count > 0)
             return new Plan(job.Name, [], outdated);

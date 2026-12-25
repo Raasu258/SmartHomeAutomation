@@ -21,7 +21,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     private Guid? _potId;   // der Topf, in dem gerade gekocht wird
 
     // Zu welchem Rezept die nächsten Schritte gehören.
-    public PlanSection Section { get; set; } = new("");
+    public PlanSection Section { get; set; } = new();
 
     // ---- Topf ----
 

@@ -1,6 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Stock;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
+using SmartHomeAutomation.Localization;
+using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
 
@@ -10,6 +13,7 @@ internal sealed class Recipe
     public const int MaxNameLength = 200;
     public const int MaxDescriptionLength = 500;
     public const int MaxCreatorLength = 100;
+    public const int MaxTranslationLength = CookingStep.MaxDescriptionLength;   // der längste Text, den ein Rezept haben kann
 
     private readonly List<Ingredient> _ingredients = [];
     private readonly List<CookingStep> _cookingSteps = [];
@@ -30,6 +34,12 @@ internal sealed class Recipe
 
     // Die Fassung für die automatische Küche. Null = noch keine, dann ist alles Handarbeit.
     public MachineRecipe? MachineRecipe { get; private set; }
+
+    // Null = noch keine. Zum Lesen Translate nehmen.
+    public RecipeTranslations? Translations { get; private set; }
+
+    // Name in der Sprache des Nutzers. Nicht in Abfragen: Die Datenbank kennt seine Sprache nicht.
+    public string DisplayName => Translate(Name);
 
     public IReadOnlyList<Ingredient> Ingredients => _ingredients;
     public IReadOnlyList<CookingStep> CookingSteps => _cookingSteps;
@@ -137,6 +147,50 @@ internal sealed class Recipe
     }
 
     public void ClearSteps() => _cookingSteps.Clear();
+
+    // Irgendein Text dieses Rezepts in der Sprache des Nutzers. Ohne Übersetzung der Originaltext.
+    [return: NotNullIfNotNull(nameof(text))]
+    public string? Translate(string? text) =>
+        text is null ? null : Translations?.Find(Languages.Current, text) ?? text;
+
+    // Alles, was man übersetzen kann, in der Reihenfolge des Rezepts. Was doppelt vorkommt, nur einmal.
+    // Neues Textfeld am Rezept = neue Zeile hier, dazu Translate dort, wo es angezeigt wird.
+    public IReadOnlyList<string> Texts() =>
+        new[] { Name, Description }
+            .Concat(_ingredients.Select(i => i.Note))
+            .Concat(_cookingSteps.OrderBy(s => s.Order).SelectMany(s => new[] { s.Name, s.Description }))
+            .Concat(MachineRecipe?.Steps.OrderBy(s => s.Order).Select(s => s.Instruction) ?? [])
+            .OfType<string>()
+            .Distinct()
+            .ToList();
+
+    // Ohne Übersetzungen von Sätzen, die es im Rezept nicht mehr gibt.
+    public Dictionary<string, Dictionary<string, string>> CurrentTranslations()
+    {
+        var texts = Texts().ToHashSet();
+        return (Translations?.Texts ?? new Dictionary<string, Dictionary<string, string>>())
+            .ToDictionary(language => language.Key, language => language.Value.Where(t => texts.Contains(t.Key)).ToDictionary());
+    }
+
+    // Danach gibt es genau diese Übersetzungen. Leere fallen weg. Fürs Kochen ändert sich nichts, also keine neue Revision.
+    public void ChangeTranslations(IReadOnlyDictionary<string, Dictionary<string, string>> translations)
+    {
+        var texts = Texts().ToHashSet();
+        var result = new Dictionary<string, Dictionary<string, string>>();
+        foreach (var (language, entries) in translations)
+        {
+            LanguageGuard.ThrowIfUnknown(language);
+            if (entries.Keys.FirstOrDefault(original => !texts.Contains(original)) is { } unknown)
+                throw new ArgumentException(T($"Den Text '{unknown}' gibt es in diesem Rezept nicht. Vielleicht wurde es inzwischen geändert."));
+
+            var filled = entries.Where(t => !string.IsNullOrWhiteSpace(t.Value)).ToDictionary(t => t.Key, t => t.Value.Trim());
+            foreach (var translation in filled.Values)
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(translation.Length, MaxTranslationLength, nameof(translations));
+            if (filled.Count > 0)
+                result[language] = filled;
+        }
+        Translations = result.Count == 0 ? null : new RecipeTranslations(result);
+    }
 
     public void StartNewRevision() => Revision++;
 

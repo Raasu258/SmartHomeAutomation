@@ -4,6 +4,8 @@ using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Inventory.Contracts.Receipts;
 using SmartHomeAutomation.Inventory.Contracts.Stock;
+using SmartHomeAutomation.Kitchen.Contracts.Jobs;
+using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Contracts.Shopping;
 
@@ -112,6 +114,91 @@ public class LanguageTests(ApiFixture api) : ApiTest(api)
         Assert.NotEmpty(samples);
         Assert.All(samples, p => Assert.True(p.Translations!.ContainsKey("en"), p.OriginalName));
     }
+
+    [Fact]
+    public async Task RecipeTexts_FollowTheRequest_Everywhere()
+    {
+        var (german, english) = (Unique("Rührei"), Unique("Scrambled eggs"));
+        var recipe = await CreateAsync<RecipeDto>($"{Kitchen}/recipes", new CreateRecipeRequest(german, "Schnell.", 1, "Test", [],
+            [new CookingStepInput("Eier verquirlen", "Mit der Gabel.", TimeSpan.Zero)]));
+        var job = await CreateJobAsync((recipe, 1));
+        await TranslateAsync(recipe.Id, new() { [german] = english, ["Eier verquirlen"] = "Whisk the eggs", ["Mit der Gabel."] = "With a fork." });
+
+        foreach (var (language, name, step) in new[]
+                 {
+                     ("de", german, "Eier verquirlen. Mit der Gabel."), ("en", english, "Whisk the eggs. With a fork."), ("fr", german, "Eier verquirlen. Mit der Gabel.")
+                 })
+        {
+            var shown = await GetAsync<RecipeDto>($"{Kitchen}/recipes/{recipe.Id}", language);
+            Assert.Equal((name, "Schnell.", step), (shown.Name, shown.Description, $"{shown.Steps[0].Name}. {shown.Steps[0].Description}"));
+
+            var summary = (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes", language)).Single(r => r.Id == recipe.Id);
+            Assert.Equal(name, summary.Name);
+            Assert.True(summary.IsCalled(german) && summary.IsCalled(english));
+
+            Assert.Equal(name, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}", language)).Items.Single().RecipeName);
+            var planned = (await GetAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", language)).Steps.Single();
+            Assert.Equal((name, step), (planned.RecipeName, planned.Text));
+        }
+    }
+
+    // Wer auf Englisch bearbeitet, darf das deutsche Original nicht mit der Übersetzung überschreiben.
+    [Fact]
+    public async Task EditingInAnotherLanguage_ShowsTheOriginal_AndKeepsTranslations()
+    {
+        var recipe = await CreateAsync<RecipeDto>($"{Kitchen}/recipes", new CreateRecipeRequest("Brühe", null, 1, "Test", [],
+            [new CookingStepInput("Ziehen lassen", null, TimeSpan.Zero), new CookingStepInput("Abgießen", null, TimeSpan.Zero)]));
+        await TranslateAsync(recipe.Id, new() { ["Brühe"] = "Stock", ["Ziehen lassen"] = "Leave to infuse", ["Abgießen"] = "Drain" });
+
+        var original = await GetAsync<RecipeDto>($"{Kitchen}/recipes/{recipe.Id}?original=true", "en");
+        Assert.Equal(("Brühe", "Ziehen lassen"), (original.Name, original.Steps[0].Name));
+
+        await AssertStatusAsync(await SendAsync(HttpMethod.Put, $"{Kitchen}/recipes/{recipe.Id}", "en", new UpdateRecipeRequest(original.Name, null, 1, [],
+            [new CookingStepInput("Ziehen lassen", null, TimeSpan.Zero), new CookingStepInput("Vorsichtig abgießen", null, TimeSpan.Zero)])), HttpStatusCode.OK);
+
+        var translations = await GetAsync<RecipeTranslationsDto>($"{Kitchen}/recipes/{recipe.Id}/translations");
+        Assert.Equal(["Brühe", "Ziehen lassen", "Vorsichtig abgießen"], translations.Texts);
+        Assert.Equal(["Brühe", "Ziehen lassen"], translations.Translations["en"].Keys.Order());
+    }
+
+    [Fact]
+    public async Task RecipeTranslations_RejectUnknownTextsAndRecipes()
+    {
+        var recipe = await CreateRecipeAsync(1);
+
+        await AssertStatusAsync(await PutTranslationsAsync(recipe.Id, new() { ["Gibt es nicht"] = "Nope" }), HttpStatusCode.BadRequest);
+        await AssertStatusAsync(await PutTranslationsAsync(Guid.NewGuid(), []), HttpStatusCode.NotFound);
+        await AssertStatusAsync(await Http.GetAsync($"{Kitchen}/recipes/{Guid.NewGuid()}/translations"), HttpStatusCode.NotFound);
+    }
+
+    // Prüft recipes-en.json: Wer recipes.json ändert, merkt hier, welcher Satz noch fehlt.
+    [Fact]
+    public async Task SampleRecipes_AreFullyTranslated_AndSeedingKeepsOwnTranslations()
+    {
+        await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
+        var recipes = (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).Where(r => r.Name is "Grießbrei" or "Haferbrei mit Milch"
+            or "Couscous mit Erbsen" or "Rote-Linsen-Suppe" or "Reis mit Tomatensauce" || r.Name.StartsWith("Nudeln mit")).ToList();
+        Assert.Equal(8, recipes.Count);
+        foreach (var recipe in recipes)
+        {
+            var translations = await GetAsync<RecipeTranslationsDto>($"{Kitchen}/recipes/{recipe.Id}/translations");
+            Assert.Empty(translations.Texts.Except(translations.Translations["en"].Keys));
+        }
+
+        var pudding = recipes.Single(r => r.Name == "Grießbrei").Id;
+        await TranslateAsync(pudding, new() { ["Grießbrei"] = "Grandma's semolina" });
+        await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
+
+        var english = (await GetAsync<RecipeTranslationsDto>($"{Kitchen}/recipes/{pudding}/translations")).Translations["en"];
+        Assert.Equal(("Grandma's semolina", "Stir in the semolina"), (english["Grießbrei"], english["Grieß einrühren"]));
+    }
+
+    private Task<HttpResponseMessage> PutTranslationsAsync(Guid recipeId, Dictionary<string, string> english) =>
+        Http.PutAsJsonAsync($"{Kitchen}/recipes/{recipeId}/translations",
+            new SaveRecipeTranslationsRequest(new Dictionary<string, Dictionary<string, string>> { ["en"] = english }), Json);
+
+    private async Task TranslateAsync(Guid recipeId, Dictionary<string, string> english) =>
+        await AssertStatusAsync(await PutTranslationsAsync(recipeId, english), HttpStatusCode.NoContent);
 
     private static FoodDetailsInput Food => new(FoodCategory.Other, DietType.Vegan, []);
 

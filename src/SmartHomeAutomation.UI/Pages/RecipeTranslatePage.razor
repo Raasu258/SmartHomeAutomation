@@ -1,0 +1,100 @@
+@page "/recipes/{Id:guid}/translate"
+@inject RecipesApi RecipesApi
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@T("Rezept übersetzen")</PageTitle>
+
+<PageHeader Title="@T("Rezept übersetzen")" BackHref="@($"recipes/{Id}")">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                   OnClick="SaveAsync" Disabled="@(_saving || _texts is null)">@T("Speichern")</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <LoadError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_texts is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudToggleGroup T="string" @bind-Value="_language" Color="Color.Primary" Style="max-width: 320px;" aria-label="@T("Sprache")">
+        @foreach (var language in Languages.All)
+        {
+            <MudToggleItem Value="@language.Code">@language.Name</MudToggleItem>
+        }
+    </MudToggleGroup>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-3">
+        @T($"{Current.Values.Count(t => !string.IsNullOrWhiteSpace(t))} von {_texts.Count} Texten übersetzt. Was leer bleibt, erscheint im Original.")
+    </MudText>
+
+    <MudPaper Outlined="true" Class="pa-4">
+        @foreach (var text in _texts)
+        {
+            @* key mit Sprache: Beim Umschalten sollen es neue Felder sein, nicht die alten mit anderem Inhalt. *@
+            <div class="mb-4" @key="(_language, text)">
+                <MudText Typo="Typo.body2">@text</MudText>
+                <MudTextField T="string" Value="@Current.GetValueOrDefault(text)" ValueChanged="translation => Current[text] = translation"
+                              Lines="@(text.Length > 80 ? 2 : 1)" MaxLength="1000" Margin="Margin.Dense" Immediate="true"
+                              UserAttributes="@(new() { ["aria-label"] = text })" />
+            </div>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private IReadOnlyList<string>? _texts;                                      // im Original, null = noch nicht geladen
+    private Dictionary<string, Dictionary<string, string>> _translations = [];   // Sprache → Original → Übersetzung
+    private string _language = Languages.Current;                               // in diese Sprache wird gerade übersetzt
+    private bool _saving;
+    private string? _error;
+
+    private Dictionary<string, string> Current => _translations[_language];
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            if (await RecipesApi.GetTranslationsAsync(Id) is not { } recipe)
+            {
+                _error = T("Dieses Rezept gibt es nicht (mehr).");
+                return;
+            }
+            _translations = Languages.All.ToDictionary(l => l.Code, l => recipe.Translations.GetValueOrDefault(l.Code) ?? []);
+            _texts = recipe.Texts;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    // Speichert alle Sprachen auf einmal, also auch, was vor dem Umschalten eingetippt wurde.
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await RecipesApi.SaveTranslationsAsync(Id, new SaveRecipeTranslationsRequest(_translations));
+            Snackbar.Add(T("Übersetzung gespeichert."), Severity.Success);
+            Navigation.NavigateTo($"recipes/{Id}");
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

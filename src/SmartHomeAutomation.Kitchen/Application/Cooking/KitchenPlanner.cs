@@ -28,7 +28,7 @@ internal static class KitchenPlanner
         {
             // Gekocht wird immer nur in einem Topf. Vor dem nächsten Rezept muss ihn jemand leeren. Hat er eine Nummer, fragt DishPlan danach.
             if (steps.LastOrDefault() is { } last && !dishes.HasNumberedPot)
-                steps.Add(new AskPerson(new PlanSection(last.Section.Recipe), () => T($"'{last.Section.Recipe}' ist fertig. Essen entnehmen.")));
+                steps.Add(new AskPerson(new PlanSection(last.Section.Recipe), () => T($"'{last.Section.RecipeName}' ist fertig. Essen entnehmen.")));
 
             new RecipePlan(item, stations, products, dishes, steps.Add).Build();
         }
@@ -158,7 +158,7 @@ internal static class KitchenPlanner
 
         public void Build()
         {
-            dishes.Section = new PlanSection(_recipe.Name);
+            dishes.Section = new PlanSection(_recipe);
             if (_recipe.MachineRecipe is { } machine)
                 AddMachineSteps(machine);
             else
@@ -175,11 +175,11 @@ internal static class KitchenPlanner
 
             foreach (var step in machine.Steps.OrderBy(s => s.Order))
             {
-                dishes.Section = new PlanSection(_recipe.Name, _recipe.CookingSteps.FirstOrDefault(s => s.Order == step.RecipeStep)?.Name);
+                dishes.Section = new PlanSection(_recipe, _recipe.CookingSteps.FirstOrDefault(s => s.Order == step.RecipeStep));
                 Add(step);
             }
 
-            dishes.Section = new PlanSection(_recipe.Name);
+            dishes.Section = new PlanSection(_recipe);
             if (Find(StationKind.Serving) is { } serving)
                 BringPotTo(serving);
         }
@@ -196,7 +196,8 @@ internal static class KitchenPlanner
         private void Add(MachineStep step)
         {
             // Zusätze am Ende der Zeile. Funktionen, weil sie erst beim Anzeigen übersetzt werden (siehe PlannedStep).
-            string Note() => step.Instruction is null ? "" : $". {step.Instruction}";
+            string? Instruction() => _recipe.Translate(step.Instruction);
+            string Note() => Instruction() is { } note ? $". {note}" : "";
             string Power() => step.Power is { } percent ? T($", {percent} % Leistung") : "";
             string Hold() => step.Seconds > 0 ? T($", {FormatTime(step.Seconds)} halten") : "";
 
@@ -222,9 +223,9 @@ internal static class KitchenPlanner
                     break;
 
                 case MachineStepKind.Manual:
-                    AskFor(step.ProductId, () => step.ProductId is null ? step.Instruction!
+                    AskFor(step.ProductId, () => step.ProductId is null ? Instruction()!
                         : step.Instruction is null ? T($"Von Hand zugeben: {Describe(step)}")
-                        : $"{step.Instruction}: {Describe(step)}");
+                        : $"{Instruction()}: {Describe(step)}");
                     break;
 
                 default:
@@ -242,7 +243,7 @@ internal static class KitchenPlanner
 
             foreach (var step in _recipe.CookingSteps.OrderBy(s => s.Order))
             {
-                dishes.Section = new PlanSection(_recipe.Name, step.Name);
+                dishes.Section = new PlanSection(_recipe, step);
                 Ask(() => Describe(step));
             }
         }
@@ -256,7 +257,7 @@ internal static class KitchenPlanner
                 .Order();   // die Datenbank verspricht keine Reihenfolge
             var time = step.Duration > TimeSpan.Zero ? FormatTime((int)step.Duration.TotalSeconds) : null;
             var details = string.Join(", ", ingredients.Append(time).OfType<string>());
-            return $"{step.Name}{(details == "" ? "" : $" ({details})")}{(step.Description is null ? "" : $". {step.Description}")}";
+            return $"{_recipe.Translate(step.Name)}{(details == "" ? "" : $" ({details})")}{(step.Description is null ? "" : $". {_recipe.Translate(step.Description)}")}";
         }
 
         // Kein Schritt erwähnt diese Zutaten (ganz). Lieber am Anfang daran erinnern als weglassen.

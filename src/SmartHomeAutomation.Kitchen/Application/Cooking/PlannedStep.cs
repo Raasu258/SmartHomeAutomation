@@ -4,8 +4,13 @@ using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 
-// Zu welchem Rezept und welchem seiner Schritte etwas gehört. Step null = gehört zu keinem ("Topf holen").
-internal sealed record PlanSection(string Recipe, string? Step = null);
+// Zu welchem Rezept und welchem seiner Schritte etwas gehört. Ohne Schritt = gehört zu keinem ("Topf holen"), ohne Rezept =
+// Aufräumen. Merkt sich das Rezept statt seines Namens, damit jeder Zuschauer die Überschrift in seiner Sprache bekommt.
+internal sealed record PlanSection(Recipe? Recipe = null, CookingStep? CookingStep = null)
+{
+    public string RecipeName => Recipe?.DisplayName ?? "";
+    public string? Step => Recipe?.Translate(CookingStep?.Name);
+}
 
 // Ein Arbeitsschritt der Küche. Feiner als ein Maschinenschritt: Aus "5 g Salz dosieren" wird
 // Topf zum Salz, Salz dosieren.
@@ -18,7 +23,7 @@ internal abstract record PlannedStep(PlanSection Section, Func<string> GetText)
     // Stand der Töpfe und Dosen, die dieser Schritt verändert hat. Gilt, sobald er geschafft ist (siehe DishPlan).
     public IReadOnlyList<VesselState> After { get; init; } = [];
 
-    public RunStepDto ToDto() => new(Section.Recipe, Text, (this as UseStation)?.StationId, Section.Step, this is AskPerson);
+    public RunStepDto ToDto() => new(Section.RecipeName, Text, (this as UseStation)?.StationId, Section.Step, this is AskPerson);
 }
 
 internal sealed record UseStation(PlanSection Section, Func<string> GetText, Guid StationId, StationCommand Command) : PlannedStep(Section, GetText);

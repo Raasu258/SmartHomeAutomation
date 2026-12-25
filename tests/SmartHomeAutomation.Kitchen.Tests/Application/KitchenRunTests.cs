@@ -6,7 +6,7 @@ namespace SmartHomeAutomation.Kitchen.Tests.Application;
 
 public class KitchenRunTests
 {
-    private readonly KitchenRun _run = new(Guid.NewGuid(), "Abendessen", [new AskPerson(new("Nudeln"), () => "Salzen"), new AskPerson(new("Nudeln"), () => "Umrühren")]);
+    private readonly KitchenRun _run = new(Guid.NewGuid(), "Abendessen", [new AskPerson(new(), () => "Salzen"), new AskPerson(new(), () => "Umrühren")]);
 
     [Fact]
     public async Task Decision_ReachesTheWaitingCook()

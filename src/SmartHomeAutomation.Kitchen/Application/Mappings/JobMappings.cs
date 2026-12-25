@@ -15,7 +15,7 @@ internal static class JobMappings
         job.EstimatedDuration,
         job.Status,
         job.Items
-            .OrderBy(i => i.Recipe.Name)
-            .Select(i => new JobItemDto(i.RecipeId, i.Recipe.Name, i.Servings, i.Recipe.CookingTime))
+            .OrderBy(i => i.Recipe.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(i => new JobItemDto(i.RecipeId, i.Recipe.DisplayName, i.Servings, i.Recipe.CookingTime))
             .ToList());
 }

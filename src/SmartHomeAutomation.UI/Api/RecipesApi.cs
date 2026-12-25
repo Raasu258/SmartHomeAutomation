@@ -9,8 +9,15 @@ public sealed class RecipesApi(IHttpClientFactory factory) : ApiClientBase(facto
     public Task<IReadOnlyList<RecipeSummaryDto>> GetAllAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<RecipeSummaryDto>>(Base, ct);
 
-    public Task<RecipeDto?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        FindAsync<RecipeDto>($"{Base}/{id}", ct);
+    // original: zum Bearbeiten. Sonst kommen die Texte übersetzt, und Speichern würde das Original damit überschreiben.
+    public Task<RecipeDto?> GetByIdAsync(Guid id, bool original = false, CancellationToken ct = default) =>
+        FindAsync<RecipeDto>($"{Base}/{id}?original={original}", ct);
+
+    public Task<RecipeTranslationsDto?> GetTranslationsAsync(Guid id, CancellationToken ct = default) =>
+        FindAsync<RecipeTranslationsDto>($"{Base}/{id}/translations", ct);
+
+    public Task SaveTranslationsAsync(Guid id, SaveRecipeTranslationsRequest request, CancellationToken ct = default) =>
+        PutAsync($"{Base}/{id}/translations", request, ct);
 
     public Task<RecipeDto> CreateAsync(CreateRecipeRequest request, CancellationToken ct = default) =>
         PostAsync<RecipeDto>(Base, request, ct);
