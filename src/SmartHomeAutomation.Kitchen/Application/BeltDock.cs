@@ -12,13 +12,13 @@ internal static class BeltDock
     private const double MaxSideAtEnd = 0.4;   // an den Enden darf eine Station so weit versetzt stehen bleiben
 
     // Neben dem Band oder an einem Ende, Vorderseite zum Band. null = kein Platz mehr frei
-    public static Placement? Find(Placement station, Placement belt, IEnumerable<Station> others)
+    public static Placement? Find(Placement station, Placement belt, IEnumerable<Station> others, StationKind kind = StationKind.Hob)
     {
         var (along, side) = Footprint.ToLocal(station.X, station.Z, belt);
         var direction = side > 0 ? 1 : -1;
         var beside = direction * ((belt.Depth + station.Depth) / 2 + Gap);
         var end = (belt.Width + station.Width) / 2 + Gap;
-        var sideAtEnd = Math.Clamp(side, -MaxSideAtEnd, MaxSideAtEnd);
+        var sideAtEnd = OpeningOf(station, kind) is { } opening ? direction * opening : Math.Clamp(side, -MaxSideAtEnd, MaxSideAtEnd);
 
         var places = new List<(double Along, double Side)> { (-end, sideAtEnd), (end, sideAtEnd) };
         var last = Math.Max(0, (belt.Width - station.Width) / 2);
@@ -32,7 +32,7 @@ internal static class BeltDock
     }
 
     // Links oder rechts neben den Aufzug, in der Höhe, in der die Station jetzt ist.
-    public static Placement? FindBeside(Placement station, Placement lift, IEnumerable<Station> others)
+    public static Placement? FindBeside(Placement station, Placement lift, IEnumerable<Station> others, StationKind kind = StationKind.Hob)
     {
         if (!Footprint.Of(station, lift).OverlapsInHeight(Footprint.Of(lift, lift)))
             return null;   // so weit reicht der Schacht nicht
@@ -42,8 +42,16 @@ internal static class BeltDock
         var maxShift = (lift.Depth + station.Depth) / 2 - Step;
         double[] sides = [Math.Clamp(side, -maxShift, maxShift), backToBack, 0];
 
-        return FreePlaces(sides.SelectMany(s => new[] { (-beside, s), (beside, s) }), station, lift, others, turn: 0).FirstOrDefault();
+        return (OpeningOf(station, kind) is { } opening ? FindAt([-opening]) : null) ?? FindAt(sides);
+
+        Placement? FindAt(double[] shifts) =>
+            FreePlaces(shifts.SelectMany(s => new[] { (-beside, s), (beside, s) }), station, lift, others, turn: 0).FirstOrDefault();
     }
+
+    // So weit vor seiner Mitte hat ein Schrank seine Öffnung. Sie soll genau vor dem Band oder Aufzug liegen, dann fährt alles
+    // geradeaus. null = hat keine
+    private static double? OpeningOf(Placement station, StationKind kind) =>
+        ShelfGrid.Of(kind, station.Width, station.Height)?.SideOf(0, station.Depth);
 
     // Die nächsten zuerst.
     private static IEnumerable<Placement> FreePlaces(

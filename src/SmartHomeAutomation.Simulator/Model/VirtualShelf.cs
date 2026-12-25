@@ -8,13 +8,16 @@ namespace SmartHomeAutomation.Simulator.Model;
 //   hinfahren → Gabel hinein → greifen → Gabel zurück → zur Luke → …
 internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
-    private const double RollerSpeed = 0.15;   // m/s, das kleine Förderband an der Luke
+    private const double RollerSpeed = 0.15;   // m/s, die Rollen hinter der Öffnung
+    private const double HatchSpeed = 2;       // ganz auf in einer halben Sekunde
 
     private readonly MoveList _moves = new();   // was noch zu tun ist
     private Cargo? _load;        // Topf oder Dose auf dem Shuttle, fährt mit ihm mit
     private Cargo? _outgoing;    // soll hinaus, ist es aber noch nicht
     private (int Slot, bool IsFrozen)? _taken;   // aus diesem Fach stammt _outgoing
     private int _rollers;        // 1 = hinaus, -1 = herein
+    private double _hatch;       // Klappe: 0 = zu, 1 = offen
+    private bool _isLeaving;     // hinter der Klappe steht etwas, das hinaus soll
     private bool _isAtExit;      // nach den bisher geplanten Handgriffen
 
     protected Shuttle Shuttle { get; } = new();
@@ -28,7 +31,8 @@ internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitc
     {
         Shuttle = new ShuttleState(Math.Round(Shuttle.Along, 3), Math.Round(Shuttle.Height, 3), Math.Round(Shuttle.Reach, 2),
             Container?.Slot, Container?.IsFrozen ?? false, _taken?.Slot, _taken?.IsFrozen ?? false, IsPouring),
-        Rollers = _rollers
+        Rollers = _rollers,
+        Hatch = Math.Round(_hatch, 2)
     };
 
     protected override string? Missing(StationCommand command) =>
@@ -51,11 +55,22 @@ internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitc
         }
     }
 
-    // Etwas aus dem Schrank holen und an der Luke hinausschieben.
+    public bool IsOpen => _hatch >= 1;
+
+    // Offen nur, solange etwas hindurch muss: Beim Kühlschrank bleibt so die Kälte drin.
+    private void MoveHatch(TimeSpan time)
+    {
+        _isLeaving &= Kitchen.CargoAt(Layout.Id) is not null;
+        var isNeeded = _isLeaving || _rollers != 0 || Kitchen.IsSomethingInFrontOf(Layout);
+        _hatch = Math.Clamp(_hatch + (isNeeded ? 1 : -1) * HatchSpeed * time.TotalSeconds, 0, 1);
+    }
+
+    // Etwas aus dem Schrank holen und durch die Öffnung hinausfahren.
     protected abstract void PlanTake(StationCommand command);
 
     protected override void Work(StationCommand command, TimeSpan time)
     {
+        MoveHatch(time);
         _moves.Advance(time);
         if (_load is not null)
             _load.Position = PositionOf(Shuttle.Along, Shuttle.Height, Shuttle.Reach);
@@ -67,6 +82,7 @@ internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitc
     protected override void Idle(TimeSpan time)
     {
         Shuttle.Stop();
+        MoveHatch(time);
         _rollers = 0;
         if (_outgoing is null)
             return;
@@ -141,7 +157,9 @@ internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitc
 
     protected void ThenPushOut(Cargo cargo)
     {
-        // Steht der Schrank am Aufzug, bleibt es an der Luke stehen: Ab da ziehen es die Rollen der Kabine.
+        ThenDo(() => _isLeaving = true);
+        Then(_ => IsOpen);
+        // Steht der Schrank am Aufzug, bleibt es hinter der Öffnung stehen: Ab da ziehen es die Rollen der Kabine.
         Then(time => Kitchen.CargoLeavesTo(Layout) is not { } goal || Roll(cargo, goal, direction: 1, time));
         ThenDo(() =>
         {
@@ -163,6 +181,7 @@ internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitc
         if (_load != cargo)   // sonst hat das Shuttle es nach einer Störung noch auf der Gabel
         {
             ThenDriveToExit();
+            Then(_ => IsOpen || cargo.HolderId == Layout.Id);   // der Aufzug hat es schon hereingerollt
             ThenDo(() => Kitchen.Put(cargo, Layout.Id, cargo.Position));
             Then(time => Roll(cargo, Kitchen.ExitOf(Layout), direction: -1, time));
             ThenDo(() => _load = cargo);
@@ -194,6 +213,7 @@ internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitc
         Signal.HeightHomeSwitch => Shuttle.Height <= 0.025 ? 1 : 0,
         Signal.Fork => Shuttle.Reach > 0 ? 1 : 0,
         Signal.Pusher => _rollers != 0 ? 1 : 0,
+        Signal.Hatch => _hatch > 0 ? 1 : 0,
         _ => 0
     };
 }

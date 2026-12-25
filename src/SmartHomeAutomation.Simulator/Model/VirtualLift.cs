@@ -55,7 +55,7 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
 
     private void PickUp(Cargo cargo, LayoutStation from, double seconds)
     {
-        if (DriveTo(Kitchen.HandoverPoint(from, Layout).Y, seconds) && Push(cargo, Cabin, seconds))
+        if (DriveTo(Kitchen.HandoverPoint(from, Layout).Y, seconds) && Kitchen.IsOpen(from.Id) && Push(cargo, Cabin, seconds))
             Kitchen.Put(cargo, Layout.Id, Cabin);
     }
 
@@ -63,7 +63,7 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
     {
         var exit = Kitchen.HandoverPoint(target, Layout);
         // Erst wenn die Kabine auf der richtigen Höhe steht, darf geschoben werden.
-        if (!DriveTo(exit.Y, seconds) || !Push(cargo, exit, seconds))
+        if (!DriveTo(exit.Y, seconds) || !Kitchen.IsOpen(target.Id) || !Push(cargo, exit, seconds))
             return;
 
         Kitchen.Put(cargo, target.Id, exit);   // an der Luke eines Schranks holt der es selbst herein (Store)

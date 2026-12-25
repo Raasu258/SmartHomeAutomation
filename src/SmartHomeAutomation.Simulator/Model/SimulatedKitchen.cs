@@ -96,12 +96,26 @@ internal sealed class SimulatedKitchen
             return new Point(x, BeltAccess.SurfaceOf(place), z);
         }
 
-        const double wall = 0.08;   // Luke: innen im Schrank, so nah am Nachbarn wie möglich
         var (targetX, targetZ) = neighbour.Kind == StationKind.Transporter ? BeltTrack.Of(target).ClosestTo(place.X, place.Z) : (target.X, target.Z);
         var (along, side) = Footprint.ToLocal(targetX, targetZ, place);
+        // Schränke: im Gang vor den Fächern, direkt hinter der Öffnung. Alles andere: so nah am Nachbarn wie möglich.
+        var shelf = ShelfGrid.Of(station.Kind, place.Width, place.Height);
+        var wall = shelf is null ? 0.08 : shelf.CellWidth / 2 + 0.02;
         var (maxAlong, maxSide) = (Math.Max(0, place.Width / 2 - wall), Math.Max(0, place.Depth / 2 - wall));
-        var hatch = Footprint.ToRoom(Math.Clamp(along, -maxAlong, maxAlong), Math.Clamp(side, -maxSide, maxSide), place);
+        var hatch = Footprint.ToRoom(
+            Math.Clamp(along, -maxAlong, maxAlong), shelf?.SideOf(0, place.Depth) ?? Math.Clamp(side, -maxSide, maxSide), place);
         return new Point(hatch.X, BeltAccess.HatchHeight(place, belt), hatch.Z);
+    }
+
+    // Ist die Öffnung dieses Schranks frei? Stationen ohne Klappe sind immer offen.
+    public bool IsOpen(Guid stationId) => !_stations.TryGetValue(stationId, out var station) || station is not VirtualShelf { IsOpen: false };
+
+    // Steht draußen genau vor dieser Öffnung etwas, auf dem Band oder in der Kabine? Das merkt in echt eine Lichtschranke.
+    public bool IsSomethingInFrontOf(LayoutStation storage)
+    {
+        if (FindLift(storage) is { } lift)
+            return CargoAt(lift.Id) is { } inside && Math.Abs(inside.Position.Y - ExitOf(storage).Y) < 0.01;
+        return CargoAt(storage.Id) is null && WaitingFor(storage) is not null;
     }
 
     // Im Schrank oder im Korb. Ab da merkt sich nur noch die Steuerung, wo es steht.

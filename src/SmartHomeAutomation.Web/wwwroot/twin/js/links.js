@@ -34,13 +34,13 @@ export class Links {
         const controllers = stations.filter(s => s.kind === 'Controller');
         stations.filter(s => s.controllerId).forEach((device, lane) => {
             const index = controllers.findIndex(c => c.id === device.controllerId);
-            this.#add(device.id, createCable(routeToDevice(controllers[index].placement, device.placement, lane), CABLES[index % CABLES.length]));
+            this.#add(device.id, createCable(routeToDevice(controllers[index].placement, bodyOf(device), lane), CABLES[index % CABLES.length]));
         });
         for (const station of stations) {
             if (isOnMains(station.kind) && sinks.length > 0)
                 this.#add(station.id, createPipe(routeFromSink(station.placement, sinks)));
-            if (handsOver(station.kind) && station.kind !== 'Dishwasher' && station.access?.isConnected)   // sie hat einen Wendearm
-                this.#add(station.id, createFeeder(hatchOf(station, stations), exitOf(station, stations), station.access.liftId));
+            if (handsOver(station.kind) && station.kind !== 'Dishwasher' && station.access?.isConnected && gapOf(station, stations))   // sie hat einen Wendearm
+                this.#add(station.id, createFeeder(...gapOf(station, stations), station.access.liftId));
         }
     }
 
@@ -121,6 +121,20 @@ function backOf(place) {
 
 // ---- Rollenbahn: bringt etwas von der Luke eines Schranks aufs Band oder in den Aufzug ----
 
+// Der Abstand zwischen der Öffnung und dem Band oder der Kabine. null = so dicht, dass die Rollen von beiden reichen.
+function gapOf(station, stations) {
+    const [hatch, exit] = [hatchOf(station, stations), exitOf(station, stations)];
+    const way = exit.clone().sub(hatch);
+    const lift = stations.find(s => s.id === station.access.liftId);
+    const belt = stations.find(s => s.kind === 'Transporter');
+    const inside = station.shelf ? station.shelf.cellWidth / 2 + 0.02 : 0.08;
+    const beyond = lift ? lift.placement.width / 2 - 0.03 : wallOf(station, stations) === 'front' ? belt.placement.depth / 2 : 0;
+    if (way.length() - inside - beyond < 0.05)
+        return null;
+    const direction = way.clone().normalize();
+    return [hatch.clone().addScaledVector(direction, inside), exit.clone().addScaledVector(direction, -beyond)];
+}
+
 function createFeeder(from, to, liftId) {
     const group = new THREE.Group();
     const [length, width] = [from.distanceTo(to), 0.15];
@@ -156,6 +170,20 @@ function exitOf({ placement, access }, stations) {
     return new THREE.Vector3(x, y, z);
 }
 
+// Durch welche Wand es hinausgeht: die, hinter der Aufzug oder Band liegen.
+export function wallOf(station, stations) {
+    const exit = exitOf(station, stations);
+    if (!exit)
+        return null;
+    const { x, z, width, rotation } = station.placement;
+    const angle = THREE.MathUtils.degToRad(rotation);
+    const [dx, dz] = [exit.x - x, exit.z - z];
+    const along = dx * Math.cos(angle) - dz * Math.sin(angle);
+    if (Math.abs(along) > width / 2)
+        return along < 0 ? 'left' : 'right';
+    return dx * Math.sin(angle) + dz * Math.cos(angle) < 0 ? 'back' : 'front';
+}
+
 // Die Luke: der Punkt im Schrank, der dem Ausgang am nächsten ist. Wie SimulatedKitchen.HandoverPoint.
 export function hatchOf(station, stations) {
     const exit = exitOf(station, stations);
@@ -165,9 +193,12 @@ export function hatchOf(station, stations) {
     const angle = THREE.MathUtils.degToRad(rotation);
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
     const [dx, dz] = [exit.x - x, exit.z - z];
-    const [maxAlong, maxSide] = [Math.max(0, width / 2 - 0.08), Math.max(0, depth / 2 - 0.08)];
+    const { shelf } = station;
+    const wall = shelf ? shelf.cellWidth / 2 + 0.02 : 0.08;
+    const [maxAlong, maxSide] = [Math.max(0, width / 2 - wall), Math.max(0, depth / 2 - wall)];
     const along = THREE.MathUtils.clamp(dx * cos - dz * sin, -maxAlong, maxAlong);
-    const side = THREE.MathUtils.clamp(dx * sin + dz * cos, -maxSide, maxSide);
+    // Schränke: im Gang vor den Fächern, direkt hinter der Öffnung.
+    const side = shelf ? depth / 2 - shelf.aisle / 2 : THREE.MathUtils.clamp(dx * sin + dz * cos, -maxSide, maxSide);
     return new THREE.Vector3(x + along * cos + side * sin, exit.y, z - along * sin + side * cos);
 }
 
@@ -186,6 +217,9 @@ function createCable(points, color) {
         },
     };
 }
+
+// Über der Spülmaschine ist nur ein offenes Gestell, der Anschluss sitzt unten am Gehäuse.
+const bodyOf = ({ kind, placement }) => kind === 'Dishwasher' ? { ...placement, height: placement.height * 0.54 } : placement;
 
 // Unter der Steuerung heraus, an der Wand entlang bis über das Gerät, hinunter, dann von hinten hinein.
 // lane: Jedes Kabel liegt ein Stück tiefer, damit man sie auseinanderhalten kann.

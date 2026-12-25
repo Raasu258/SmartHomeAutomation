@@ -30,6 +30,7 @@ const SIGNALS = {
     LoadSensor:        { label: t('Lichtschranke Kabine') },
     Tipper:            { label: t('Kipper') },
     EndStop:           { label: t('Endschalter Topf') },
+    Hatch:             { label: t('Klappe der Öffnung') },
     Door:              { label: t('Klappe offen') },
     Program:           { label: t('Programm starten') },
     ProgramRunning:    { label: t('Programm läuft') },

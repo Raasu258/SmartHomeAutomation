@@ -454,6 +454,38 @@ public class SimulatedKitchenTests
         Assert.Empty(_kitchen.Boxes);
     }
 
+    // Die Klappe ist zu, außer genau dann, wenn etwas hindurchrollt. Nichts fährt durch eine geschlossene.
+    [Fact]
+    public void Hatch_IsOnlyOpenWhileSomethingPassesThrough()
+    {
+        var (lift, cupboard) = ApplyLiftKitchen(MotorDrive.Default);
+        var wall = cupboard.Placement.X - cupboard.Placement.Width / 2;
+        var (open, all, before) = (0, 0, (double?)null);
+
+        Follow(cupboard, StationCommand.New(StationAction.Fetch, 300, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: 1, boxSlot: 2));
+        Follow(lift, Carry(cupboard, _transporter));
+        Follow(lift, Carry(_transporter, cupboard));
+        Follow(cupboard, StationCommand.New(StationAction.Store, slot: 2));
+        _kitchen.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(0, State(cupboard).Hatch);
+        Assert.InRange((double)open / all, 0.05, 0.4);   // die meiste Zeit bleibt sie zu, auch während die Dose gefüllt wird
+
+        void Follow(LayoutStation station, StationCommand command)
+        {
+            _kitchen.Receive(station.Id, command);
+            while (_kitchen.TakeResults() is not [{ Result.Succeeded: true }])
+            {
+                _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+                var x = _kitchen.Boxes.SingleOrDefault()?.Position.X;
+                if (x is not null && before is not null && x < wall != before < wall)
+                    Assert.Equal(1, State(cupboard).Hatch);
+                (before, all, open) = (x, all + 1, open + (State(cupboard).Hatch > 0 ? 1 : 0));
+                Assert.True(all < 5000);
+            }
+        }
+    }
+
     // Not-Aus zwischen den Stockwerken: Die Dose hängt in der Kabine, und die Wiederholung fährt von dort weiter.
     [Fact]
     public void StoppedLift_KeepsTheBox_AndContinues()

@@ -14,7 +14,7 @@ export const KINDS = {
     Gripper:     { label: t('Greifer'),       device: true,  y: 1.56,    size: [1.3, 0.1, 0.5] },
     Transporter: { label: t('Band'),          device: true,  y: COUNTER, size: [2, 0.05, 0.2] },
     Lift:        { label: t('Aufzug'),        device: true,  y: 0,       size: [0.32, 2.35, 0.5] },
-    Cupboard:    { label: t('Schrank'),       device: true,  y: 1.7,     size: [0.6, 0.65, 0.35] },
+    Cupboard:    { label: t('Schrank'),       device: true,  y: 1.7,     size: [0.6, 0.65, 0.45] },
     Fridge:      { label: t('Kühlschrank'),   device: true,  y: 0,       size: [0.6, 1.9, 0.65] },
     Freezer:     { label: t('Gefrierschrank'), device: true, y: 0,       size: [0.6, COUNTER, 0.65] },
     FridgeFreezer: { label: t('Kühl-Gefrier-Kombi'), device: true, y: 0,  size: [0.6, 1.9, 0.65] },

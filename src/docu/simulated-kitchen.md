@@ -79,8 +79,8 @@ Spüle   f  Ausgabe 1  Herd links  Karussell  Herd rechts  Rührer  Ausgabe 2  S
 - **In eine Dose passt 1 l oder 1 kg.** Mehr kommt in mehreren Fahrten.
 - **Das Band kommt 0,6 m weit** (bis zur Mitte der Station, `BeltTrack.Reach`). Steht etwas zu weit weg, sagt die Küche das vor dem
   Start. So merkt man beim Planen, ob es auch in echt passen würde.
-  **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Eine Rollenbahn im
-  Modell zeigt, welche Schränke verbunden sind.
+  **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Ist noch
+  etwas Abstand, überbrückt ihn im Modell eine kurze Rollenbahn.
 
 ### Wer bewegt was?
 
@@ -91,7 +91,7 @@ Nichts gleitet von selbst. Jeder Handgriff hat ein Bauteil, das ihn ausführt:
 | auf dem Band | das Band | fährt an und bremst sanft |
 | Band ↔ Herd, Rührer, Ausgabe | **Schieber mit Elektromagnet** | fährt am Band entlang, legt den Magneten an den Topf und schiebt oder zieht ihn. Magnet aus, Arm zurück |
 | im Aufzug | **Rollen** im Boden der Kabine | ziehen Topf oder Dose herein und fahren sie wieder hinaus |
-| Schrank ↔ Aufzug oder Band | **Rollenbahn** an der Luke | bringt Dosen und Behälter hinaus und leer zurück |
+| Schrank ↔ Aufzug oder Band | **Rollen** hinter der Öffnung | fahren Dosen, Behälter und Töpfe durch die offene Klappe hinaus und zurück |
 | im Schrank | Shuttle | siehe "Fächer und Shuttle" |
 | Band → Topf | Greifer | siehe "Der Greifer kippt es hinein" |
 | Band ↔ Spülkorb | **Wendearm** | hebt hoch, dreht um 180°, stellt kopfüber hinein. Sonst bliebe Wasser darin stehen |
@@ -186,16 +186,16 @@ So kann nichts zusammenstoßen, und niemand muss sich beim Programmieren merken,
 ### Fächer und Shuttle
 
 In jedem Schrank stehen gleich große Fächer dicht an dicht, davor ist ein Gang. Darin fährt ein **Shuttle** zur Seite und in die Höhe,
-zieht ein Fach heraus und bringt es zur **Luke** (grün). Nur dort sitzt die Waage. Vorbild sind automatische Lager.
+zieht ein Fach heraus und bringt es zur **Öffnung** in der Wand. Nur dort sitzt die Waage. Vorbild sind automatische Lager.
 
 ```
 von vorne                    von der Seite
 ┌──┬──┬──┬──┐                hinten   vorne
 │  │  │  │  │                ┌──────┬────┐
-├──┼──┼──┼──┤                │ Fach─┼►▣  │  1. leere Dose zur Luke
+├──┼──┼──┼──┤                │ Fach─┼►▣  │  1. leere Dose zur Öffnung
 │  │▣ │  │  │                ├──────┤ │  │  2. Behälter holen, Menge in die Dose füllen
 ├──┼──┼──┼──┤                │ Fach │ ▼  │  3. Behälter zurück in sein Fach
-│  │  │  │  │ ► Luke         └──────┴────┘  4. Dose hinausschieben
+│  │  │  │  │ ► Öffnung      └──────┴────┘  4. Dose hinausschieben
 └──┴──┴──┴──┘                        Gang
 ```
 
@@ -205,12 +205,17 @@ von vorne                    von der Seite
   Jedes Produkt behält sein Fach (`StoredItem.Slot`).
 - **Gefrorenes steht hinter isolierten Klappen**, die das Shuttle beim Herausziehen aufdrückt. Es selbst fährt im kühlen Teil und vereist
   deshalb nicht. Bei der Kombi bedient ein Shuttle beide Teile.
-- **An die Luke fährt es immer von der Seite.** Dort ist eine Ablage, auf der vielleicht schon eine Dose steht.
+- **Vor der Öffnung ist eine Klappe.** Sie geht nur auf, solange etwas hindurchrollt: wenn das Shuttle etwas hinausgibt oder draußen genau
+  davor etwas ankommt. In echt merkt das eine Lichtschranke. So bleibt im Kühlschrank die Kälte drin.
+  Sie fährt nach oben auf, unter der Arbeitsplatte nach unten.
+- **Band, Aufzug und alle Öffnungen liegen auf einer Linie** (`BeltLine` in `DefaultKitchen.cs`). Dann rollt alles geradeaus, und nichts muss um die
+  Ecke. Die Schränke reichen dafür weiter nach vorne als üblich, dahinter ist Platz für Kabel. "Neben den Aufzug" stellt sie genau so hin.
+- **An die Öffnung fährt das Shuttle immer von der Seite.** Dort liegen Rollen, auf denen vielleicht schon eine Dose steht.
 - Der ESP32 weiß nach dem Einschalten nicht, wo es steht. Er fährt einmal zu den beiden Endschaltern und zählt ab da die Schritte.
 - Fällt das Shuttle aus, macht man die Tür auf und nimmt den Behälter von Hand heraus.
 
 > In echt: Behälter einer festen Größe kaufen, zum Beispiel kleine Gastronorm-Behälter, und das Raster danach ausrichten. Jeder braucht unten
-> einen Auslass, den ein Motor an der Luke öffnet. Am schwierigsten sind die Klappen im Gefrierfach: Sie müssen dicht schließen und
+> einen Auslass, den ein Motor an der Öffnung aufmacht. Am schwierigsten sind die Klappen im Gefrierfach: Sie müssen dicht schließen und
 > trotzdem leicht aufgehen.
 
 ### Aufzug
@@ -325,9 +330,9 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 93
-  Leitungen. Sie nimmt sechs (Band & Aufzug, Vorrat, Kühlen, Geschirr, Kochen, Greifer), und stürzt eine
-  ab, steht nur ihre Gruppe. "Geschirr" (Topfschrank und Spülmaschine) ist damit genau voll.
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 96
+  Leitungen. Sie nimmt sieben (Band & Aufzug, Vorrat, Kühlen, Töpfe, Spülen, Kochen, Greifer), und stürzt eine
+  ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
 - **"Störung auslösen" lässt die Steuerung abstürzen.** Alles an ihr verstummt, der Herd geht aus, und ein laufender Befehl ist
@@ -388,10 +393,10 @@ Befehle je Gerät:
 | Gewürzkarussell, Auslauf | `Dose` | dazu `targetStationId` (der Herd), `productId`, `unit` und `slot` (welcher Behälter). Ohne `slot` gibt der Auslauf Wasser |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
-| Schrank | `Fetch` | `productId`, `amount`, `unit`, `slot` (Nummer des Fachs), `isFrozen` (Gefrierfach der Kombi), `boxSlot` (Fach der leeren Dose). Füllt die Dose und schiebt sie aufs Band oder zur Luke am Aufzug |
+| Schrank | `Fetch` | `productId`, `amount`, `unit`, `slot` (Nummer des Fachs), `isFrozen` (Gefrierfach der Kombi), `boxSlot` (Fach der leeren Dose). Füllt die Dose und schiebt sie aufs Band oder zur Öffnung am Aufzug |
 | Topfschrank, Spülmaschine | `TakePot` | `slot`. Schiebt den Topf von diesem Platz hinaus |
 | Spülmaschine | `TakeBox` | `slot`. Dasselbe mit einer Dose |
-| Schrank, Topfschrank, Spülmaschine | `Store` | `slot`. Holt herein, was vor der Luke steht, und stellt es auf diesen Platz |
+| Schrank, Topfschrank, Spülmaschine | `Store` | `slot`. Holt herein, was vor der Öffnung steht, und stellt es auf diesen Platz |
 | Spülmaschine | `Wash` | `seconds`. Korb hinunter, spülen, Korb hinauf, trocknen |
 | Aufzug | `Carry` | `fromStationId`, `targetStationId`. Eins davon ist das Band |
 | Band | `MovePot` | von `fromStationId` zu `targetStationId`, Positionen stehen im `layout`. Ohne `fromStationId` wartet der Topf schon auf dem Band. Mit `isEmpty`: Jemand hat den Topf bei `fromStationId` gerade geleert |
@@ -412,7 +417,7 @@ Regeln, die jedes Gerät einhalten muss:
 
 Wo Töpfe und Dose sind (`pots`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Das Band meldet
 auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell und Auslauf melden `arm` (wohin er zeigt), Schränke
-`shuttle` (wo es ist und was es trägt), der Greifer `gripper`, das Band `slider` (sein Schieber), Aufzug und Schränke `rollers` (1 = hinaus, -1 = herein), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
+`shuttle` (wo es ist und was es trägt), der Greifer `gripper`, das Band `slider` (sein Schieber), Schränke `hatch` (wie weit die Klappe offen ist), Aufzug und Schränke `rollers` (1 = hinaus, -1 = herein), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
 
 Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).
 

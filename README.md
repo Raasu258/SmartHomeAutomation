@@ -26,7 +26,7 @@ best-before dates, recipes, week plan and shopping list. It's built from the sta
 
 | Everyday app | Simulated kitchen |
 |---|---|
-| ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: the first pot is on the hob while the lift brings up the second one](src/docu/images/kitchen-lift.png) |
+| ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: the first pot is on the hob while the second one rolls out of the lift onto the belt](src/docu/images/kitchen-lift.png) |
 
 > This is a learning project and a work in progress.
 

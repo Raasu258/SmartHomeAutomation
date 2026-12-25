@@ -38,6 +38,7 @@ public enum Signal
     Heater,
     TemperatureSensor,
     FreezerSensor,
+    Hatch,             // Klappe vor der Öffnung eines Schranks, fährt nach oben auf
     Door,              // Klappe der Spülmaschine
     Program,           // startet das Spülprogramm, statt dass jemand auf den Knopf drückt
     ProgramRunning     // Spülmaschine läuft noch
@@ -51,7 +52,7 @@ public static class Wiring
     private static readonly Signal[] Shuttle =
     [
         Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch,
-        Signal.HeightStep, Signal.HeightDirection, Signal.HeightHomeSwitch, Signal.Fork, Signal.Pusher
+        Signal.HeightStep, Signal.HeightDirection, Signal.HeightHomeSwitch, Signal.Fork, Signal.Pusher, Signal.Hatch
     ];
 
     private static readonly Signal[] Storage = [.. Shuttle, Signal.OutletDrive, Signal.ScaleClock, Signal.ScaleData];

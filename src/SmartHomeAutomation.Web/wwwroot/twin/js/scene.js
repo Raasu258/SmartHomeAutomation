@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { createModel, createPot, createBox, createContainer, createTiltable, createLabel } from './models.js';
-import { Links, hatchOf } from './links.js';
+import { Links, hatchOf, wallOf } from './links.js';
 import { KINDS, describeState, handsOver } from './kinds.js';
 import { isActive } from './cookPanel.js';
 import { Glide, markReport } from './glide.js';
@@ -351,10 +351,14 @@ function findExit(station, stations) {
     const { placement } = station;
     const hatch = hatchOf(station, stations);
     if (!hatch)
-        return { x: 0, y: 0 };
+        return { x: 0, y: 0, z: 0, wall: null };
     const angle = THREE.MathUtils.degToRad(placement.rotation);
-    const x = (hatch.x - placement.x) * Math.cos(angle) - (hatch.z - placement.z) * Math.sin(angle);
-    return { x: Number(x.toFixed(2)), y: Number((hatch.y - placement.y).toFixed(2)) };
+    const [dx, dz] = [hatch.x - placement.x, hatch.z - placement.z];
+    const round = value => Number(value.toFixed(3));
+    return {
+        x: round(dx * Math.cos(angle) - dz * Math.sin(angle)), y: round(hatch.y - placement.y), z: round(dx * Math.sin(angle) + dz * Math.cos(angle)),
+        wall: wallOf(station, stations),
+    };
 }
 
 function findWorkingGripper(live) {

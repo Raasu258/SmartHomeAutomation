@@ -103,6 +103,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // Shuttle (Schränke): wo der Wagen vor den Fächern ist und was er trägt.
 // Gripper: wo der Greifer ist (GripperRail). Bei der Spülmaschine: wo ihr Wendearm ist.
 // Slider (Band): wo der Schieber ist (BeltSlider).
+// Hatch (Schränke): wie weit die Klappe vor der Öffnung offen ist, 0 bis 1.
 // Rollers (Aufzug, Schränke): Die Rollen in der Kabine oder an der Luke laufen und bewegen, was darauf steht. 1 = hinaus, -1 = herein.
 // Rail (Gewürzkarussell): welcher Platz gerade vorne steht, siehe Carousel.
 // Arm (Gewürzkarussell, Auslauf): wohin der Arm zeigt, in Grad (SwingArm).
@@ -124,6 +125,7 @@ public sealed record StationState(
     GripperState? Gripper = null,
     SliderState? Slider = null,
     int? Rollers = null,
+    double? Hatch = null,
     double? Height = null,
     double? Arm = null);
 

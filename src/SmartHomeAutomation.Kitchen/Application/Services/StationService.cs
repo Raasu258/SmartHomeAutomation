@@ -94,14 +94,14 @@ internal sealed class StationService(
         Placement? place;
         if (!station.Kind.HandsOver() || BeltAccess.IsLevel(station.Placement, belt.Placement))
         {
-            place = BeltDock.Find(station.Placement, belt.Placement, others);
+            place = BeltDock.Find(station.Placement, belt.Placement, others, station.Kind);
         }
         else
         {
             var lifts = others.Where(s => s.Kind == StationKind.Lift && stations.FindAccess(s)!.IsConnected).ToList();
             if (lifts.Count == 0)
                 throw new ConflictException(T($"'{station.DisplayName}' ist nicht auf Höhe des Bands. Erst einen Aufzug ans Band stellen."));
-            place = lifts.Select(l => BeltDock.FindBeside(station.Placement, l.Placement, others)).FirstOrDefault(p => p is not null);
+            place = lifts.Select(l => BeltDock.FindBeside(station.Placement, l.Placement, others, station.Kind)).FirstOrDefault(p => p is not null);
         }
         if (place is null)
             throw new ConflictException(T($"Am Band ist kein Platz mehr frei für '{station.DisplayName}'."));

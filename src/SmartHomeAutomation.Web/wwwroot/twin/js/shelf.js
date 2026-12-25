@@ -28,9 +28,6 @@ export function createShelf(group, w, h, d, { parts, exit }) {
         });
     });
 
-    // Die Luke leuchtet ein wenig, damit man sieht, wo etwas herauskommt.
-    group.add(box(shelf.cellWidth + 0.02, 0.008, shelf.aisle * 0.9, material(0x66bb6a, { emissive: 0x43a047, emissiveIntensity: 0.6 }), exit.x, exit.y - 0.012, sideOf(shelf, 0, d)));
-
     const shuttle = createShuttle(group, w, h, d, shelf);
     const glide = new Glide();
     return (state, seconds, place) => {

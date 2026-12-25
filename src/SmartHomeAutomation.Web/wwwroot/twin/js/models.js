@@ -28,7 +28,7 @@ function createBeltTexture(length) {
 // Schrank mit Glastür. In jedem Fach steht ein Behälter mit einer Zutat, je nach Menge verschieden voll, oder eine leere Dose.
 // parts: die Regale darin, siehe createShelf. Bei der Kombi zwei.
 function createStorage(group, w, h, d, { color, inside, parts, exit }) {
-    createCabinet(group, w, h, d, color, inside);
+    const moveOpening = createCabinet(group, w, h, d, { color, inside, shelf: parts[0].shelf, exit });
     const show = createShelf(group, w, h, d, { parts, exit });
     const slots = new Map(parts.flatMap(({ shelf, isFrozen }) => Array.from({ length: shelf.columns * shelf.rows }, (_, i) => {
         const container = createContainer();
@@ -39,6 +39,7 @@ function createStorage(group, w, h, d, { color, inside, parts, exit }) {
 
     return ({ station, state, vessels }, seconds) => {
         const items = new Map(station.contents.map(item => [keyOf(item.slot, isCombination(parts) && item.isFrozen), item]));
+        moveOpening(state, seconds);
         const dishes = new Map(vessels.map(vessel => [keyOf(vessel.slot, false), vessel]));   // Dosen stehen nie im Gefrierteil der Kombi
         show(state?.shuttle, seconds, (slot, isFrozen, position) => {
             const key = keyOf(slot, isCombination(parts) && isFrozen);
@@ -59,14 +60,76 @@ function createStorage(group, w, h, d, { color, inside, parts, exit }) {
 const keyOf = (slot, isFrozen) => `${slot}|${Boolean(isFrozen)}`;
 const isCombination = parts => parts.length > 1;
 
-function createCabinet(group, w, h, d, color, inside) {
+// Gehäuse mit Glastür und einer Öffnung zum Aufzug oder Band. Davor eine Klappe, die nur aufgeht, wenn etwas hindurch muss.
+// Zurück kommt move(state, seconds).
+function createCabinet(group, w, h, d, { color, inside, shelf, exit }) {
     const wall = 0.02;
-    const body = material(color);
-    group.add(box(w, h, wall, material(inside), 0, 0, -d / 2 + wall / 2));
-    for (const side of [-1, 1])
-        group.add(box(wall, h, d, body, side * (w - wall) / 2));
-    group.add(box(w, wall, d, body), box(w, wall, d, body, 0, h - wall));
-    group.add(box(w - 2 * wall, h - 2 * wall, 0.006, material(0xffffff, { transparent: true, opacity: 0.14, depthWrite: false }), 0, wall, d / 2));
+    const [body, glass] = [material(color), material(0xffffff, { transparent: true, opacity: 0.14, depthWrite: false })];
+    const back = d / 2 - shelf.aisle - shelf.cellDepth - 0.012;   // Rückwand direkt hinter den Fächern, dahinter liegen Kabel
+    group.add(box(w - 2 * wall, h - 2 * wall, 0.01, material(inside), 0, wall, back), box(w, h, wall, body, 0, 0, -d / 2 + wall / 2),
+        box(w, wall, d, body), box(w, wall, d, body, 0, h - wall));
+
+    // Quer zur Wand: So breit und hoch muss die Öffnung sein, damit eine Dose oder ein Topf durchpasst.
+    const hole = { width: shelf.aisle - 0.02, bottom: exit.y - 0.012, height: shelf.cellHeight - 0.005 };
+    for (const name of ['left', 'right'])
+        createWall(group, { length: d, height: h, thickness: wall, mat: body, hole: exit.wall === name ? { ...hole, center: exit.z } : null },
+            (piece, along) => piece.position.set((name === 'left' ? -1 : 1) * (w - wall) / 2, piece.position.y, along));
+    createWall(group, { length: w, height: h, thickness: 0.006, mat: glass, turned: true, hole: exit.wall === 'front' ? { ...hole, center: exit.x } : null },
+        (piece, along) => piece.position.set(along, piece.position.y, d / 2));
+    if (!exit.wall || exit.wall === 'back')
+        return () => {};
+
+    // Klappe: fährt nach oben auf. Ist darüber kein Platz, nach unten.
+    const isFront = exit.wall === 'front';
+    const [steel, orange] = [material(0x8d979f, STEEL), material(0xff8f00)];
+    const place = exit.wall === 'left' ? { x: -w / 2 + wall / 2, z: exit.z } : exit.wall === 'right' ? { x: w / 2 - wall / 2, z: exit.z } : { x: exit.x, z: d / 2 };
+    const across = (length, height, thickness, mat) => isFront ? box(length, height, thickness, mat) : box(thickness, height, length, mat);
+    const shutter = new THREE.Group();
+    shutter.add(across(hole.width + 0.01, hole.height + 0.01, 0.026, steel), across(hole.width + 0.01, 0.014, 0.03, orange));
+    const travel = hole.bottom + 2 * hole.height + 0.02 < h ? hole.height : -hole.height;
+    shutter.position.set(place.x, hole.bottom, place.z);
+    group.add(shutter);
+    for (const side of [-1, 1]) {   // Führungen links und rechts
+        const guide = across(0.008, hole.height * 2, 0.034, steel);
+        const shift = side * (hole.width / 2 + 0.004);
+        guide.position.set(place.x + (isFront ? shift : 0), hole.bottom + hole.height + Math.min(0, travel), place.z + (isFront ? 0 : shift));
+        group.add(guide);
+    }
+
+    // Rollen dahinter: Darauf stellt das Shuttle ab, und sie fahren es hinaus.
+    const rollers = new THREE.Group();
+    const outwards = { left: -1, right: 1, front: 1 }[exit.wall];
+    rollers.position.set(exit.x, exit.y, exit.z);
+    rollers.rotation.y = isFront ? -Math.PI / 2 : 0;   // x zeigt dann nach vorne
+    group.add(rollers);
+    const spin = createRollers(rollers, shelf.cellWidth, hole.width - 0.02, -0.001);
+
+    const glide = new Glide();
+    return (state, seconds) => {
+        shutter.position.y = hole.bottom + glide.to(state?.hatch ?? 0).step(seconds)[0] * travel;
+        spin((state?.rollers ?? 0) * outwards, seconds);
+    };
+}
+
+// Eine Wand aus bis zu vier Stücken um ein Loch herum. put(stück, versatz) stellt jedes an seinen Platz.
+function createWall(group, { length, height, thickness, mat, hole, turned = false }, put) {
+    const add = (from, to, bottom, top) => {
+        if (to - from < 0.001 || top - bottom < 0.001)
+            return;
+        const piece = turned ? box(to - from, top - bottom, thickness, mat, 0, bottom) : box(thickness, top - bottom, to - from, mat, 0, bottom);
+        put(piece, (from + to) / 2);
+        group.add(piece);
+    };
+    const [start, end] = [-length / 2, length / 2];
+    if (!hole) {
+        add(start, end, 0, height);
+        return;
+    }
+    const [left, right, top] = [hole.center - hole.width / 2, hole.center + hole.width / 2, hole.bottom + hole.height];
+    add(start, end, 0, hole.bottom);
+    add(start, end, top, height);
+    add(start, left, hole.bottom, top);
+    add(right, end, hole.bottom, top);
 }
 
 // Voll sind 1 kg, 1 l oder 10 Stück. Nur fürs Bild.
@@ -541,14 +604,17 @@ const SHAPES = {
         createStorage(group, w, h, d, { color: 0xcfd6db, inside: 0xf2f8fb, exit, parts: [{ shelf, isFrozen: false }, { shelf: freezerShelf, isFrozen: true }] }),
 
     PotStorage(group, w, h, d, { shelf }, exit) {
-        createCabinet(group, w, h, d, 0xe4e0d8, 0xf5efe2);
+        const moveOpening = createCabinet(group, w, h, d, { color: 0xe4e0d8, inside: 0xf5efe2, shelf, exit });
         const show = createShelf(group, w, h, d, { parts: [{ shelf, isFrozen: false }], exit });
         const pots = Array.from({ length: shelf.columns * shelf.rows }, () => createPot());
         group.add(...pots);
-        return ({ state, vessels }, seconds) => show(state?.shuttle, seconds, (slot, _, position) => {
-            pots[slot - 1].visible = slot !== state?.shuttle?.taken && vessels.some(v => v.slot === slot);
-            pots[slot - 1].position.copy(position);
-        });
+        return ({ state, vessels }, seconds) => {
+            moveOpening(state, seconds);
+            show(state?.shuttle, seconds, (slot, _, position) => {
+                pots[slot - 1].visible = slot !== state?.shuttle?.taken && vessels.some(v => v.slot === slot);
+                pots[slot - 1].position.copy(position);
+            });
+        };
     },
 
     Sink(group, w, h, d) {
@@ -565,7 +631,7 @@ const SHAPES = {
 };
 
 // exit: nur Schränke. Wo es zum Band hinausgeht, von der Mitte der Unterseite aus gesehen.
-export function createModel(station, exit = { x: 0, y: 0 }) {
+export function createModel(station, exit = { x: 0, y: 0, z: 0, wall: null }) {
     const group = new THREE.Group();
     const { width, height, depth } = station.placement;
     const shape = SHAPES[station.kind] ?? SHAPES.Counter;   // neuere Api als Webseite: lieber ein Klotz als nichts
