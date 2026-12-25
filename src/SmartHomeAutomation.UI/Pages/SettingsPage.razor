@@ -67,16 +67,9 @@
     </MudPaper>
 }
 
-@* Die AGPL verlangt, dass jeder Nutzer an den Quellcode kommt. Wer die App verändert weitergibt, trägt hier seine eigene Adresse ein. *@
-<MudPaper Outlined="true" Class="pa-4 mt-4">
-    <MudText Typo="Typo.h6" Class="mb-2">@T("Über diese App")</MudText>
-    <MudText>@T("Freie Software unter der AGPL-3.0, ohne Gewährleistung.")</MudText>
-    <MudLink Href="@SourceUrl" Target="_blank" rel="noopener">@T("Quellcode und Lizenz")</MudLink>
-</MudPaper>
+<AboutPanel />
 
 @code {
-    private const string SourceUrl = "https://github.com/Raasu258/SmartHomeAutomation";
-
     private string? _address;
     private bool _testing;
     private bool _savingFeatures;

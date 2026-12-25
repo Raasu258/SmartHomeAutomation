@@ -4,9 +4,9 @@ Stand: 2026-12-24. Alle Befehle vom Repo-Root aus.
 
 ## Einmal einrichten
 
-1. **.NET 11 mit ASP.NET.** Das SDK allein reicht zum Bauen, aber nicht zum Starten:
+1. **.NET 11 mit ASP.NET.** Das SDK allein reicht nicht, ohne die beiden anderen Pakete scheitern Bauen und Starten:
    ```bash
-   sudo pacman -S dotnet-sdk aspnet-runtime     # Arch, CachyOS
+   sudo pacman -S dotnet-sdk aspnet-runtime aspnet-targeting-pack     # Arch, CachyOS
    dotnet --list-runtimes                       # muss Microsoft.AspNetCore.App 11.0.x zeigen, ohne "rc"
    ```
    Rider muss dasselbe .NET benutzen: Einstellungen → Build, Execution, Deployment → Toolset and Build → .NET CLI executable path
@@ -95,6 +95,7 @@ Mehr dazu: [`languages.md`](languages.md).
 
 | Meldung | Ursache | Lösung |
 |---|---|---|
+| `NETSDK1226: Prune Package data not found` | Paket `aspnet-targeting-pack` fehlt | siehe "Einmal einrichten", Punkt 1 |
 | `You must install or update .NET to run this application` | Laufzeit für .NET 11 fehlt, oder Rider nutzt ein älteres .NET | siehe "Einmal einrichten", Punkt 1 |
 | `Connection refused`, Port 5432 | Entwicklungsdatei fehlt in `.env`, oder Postgres läuft nicht | "Einmal einrichten", Punkt 4, dann `podman compose up -d postgres` |
 | Tests: `Docker is either not running or misconfigured` | Podman-Socket ist aus | `systemctl --user enable --now podman.socket` |

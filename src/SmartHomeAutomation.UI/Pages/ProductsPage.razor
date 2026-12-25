@@ -32,7 +32,7 @@
         }
     </MudSelect>
     <MudSwitch T="bool" Value="_foodOnly" ValueChanged="OnFoodOnlyChanged" Color="Color.Primary" Label="@T("Nur Lebensmittel")" />
-    <MudSwitch T="bool" Value="_includeArchived" ValueChanged="OnIncludeArchivedChanged" Label="@T("Archivierte")" />
+    <MudSwitch T="bool" Value="_includeArchived" ValueChanged="OnIncludeArchivedChanged" Color="Color.Warning" Label="@T("Archivierte")" />
 </MudStack>
 
 @if (_error is not null)

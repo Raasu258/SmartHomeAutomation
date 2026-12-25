@@ -30,6 +30,7 @@ else
     <PageHeader Title="@_recipe.Name" BackHref="recipes">
         <Actions>
             <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"recipes/{Id}/edit")" aria-label="@T("Bearbeiten")" />
+            <MudIconButton Icon="@Icons.Material.Filled.PrecisionManufacturing" Href="@($"recipes/{Id}/machine")" aria-label="@T("Maschinenrezept")" />
             <MudIconButton Icon="@Icons.Material.Filled.Translate" Href="@($"recipes/{Id}/translate")" aria-label="@T("Übersetzen")" />
             <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" aria-label="@T("Löschen")" />
         </Actions>

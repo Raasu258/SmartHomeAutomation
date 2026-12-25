@@ -1,0 +1,34 @@
+@* "Über diese App" und "Unterstützen" in den Einstellungen.
+   Die AGPL verlangt, dass jeder Nutzer an den Quellcode kommt. Wer die App verändert weitergibt, trägt hier seine eigenen Adressen ein. *@
+<MudPaper Outlined="true" Class="pa-4 mt-4">
+    <MudText Typo="Typo.h6" Class="mb-2">@T("Über diese App")</MudText>
+    <MudText Class="mb-2">
+        @T("SmartHome weiß, was du zu Hause hast, was bald abläuft und was du daraus kochen kannst. Später soll es auch selbst kochen, die Küche dafür gibt es schon als 3D-Simulation.")
+    </MudText>
+    <MudText Typo="Typo.body2" Class="mb-1"><b>@T("Deine Daten")</b></MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">
+        @T("Alles liegt auf deinem eigenen Server, ohne Konto und ohne Cloud. Nach außen fragt die App nur bei einem Barcode, den sie noch nicht kennt: bei Open Food Facts.")
+    </MudText>
+    <MudText Typo="Typo.body2" Class="mb-1"><b>@T("Lizenz")</b></MudText>
+    <MudText Typo="Typo.body2" Class="mb-3">@T("Freie Software unter der AGPL-3.0, ohne Gewährleistung.")</MudText>
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Code" Href="@SourceUrl" Target="_blank">@T("Quellcode und Lizenz")</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.BugReport" Href="@($"{SourceUrl}/issues")" Target="_blank">@T("Fehler melden")</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Restaurant" Href="https://world.openfoodfacts.org" Target="_blank">Open Food Facts</MudButton>
+    </MudStack>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="pa-4 mt-4">
+    <MudText Typo="Typo.h6" Class="mb-2">@T("Unterstützen")</MudText>
+    <MudText Class="mb-3">
+        @T("Hinter dieser App steht eine Person, keine Firma. Hilft sie dir im Alltag, freue ich mich über eine Spende. Sie ist freiwillig, alle Funktionen gibt es auch ohne.")
+    </MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Favorite" Href="@SponsorUrl" Target="_blank">
+        @T("Auf GitHub unterstützen")
+    </MudButton>
+</MudPaper>
+
+@code {
+    private const string SourceUrl = "https://github.com/Raasu258/SmartHomeAutomation";
+    private const string SponsorUrl = "https://github.com/sponsors/Raasu258";
+}

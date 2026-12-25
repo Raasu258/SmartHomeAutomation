@@ -4,7 +4,7 @@
 <MudPaper Outlined="true" Class="pa-3">
     <MudStack Spacing="2">
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudCheckBox T="bool" Value="Row.Include" ValueChanged="SetIncludeAsync" aria-label="@T("Zeile buchen")" />
+            <MudCheckBox T="bool" Value="Row.Include" ValueChanged="SetIncludeAsync" Color="Color.Primary" aria-label="@T("Zeile buchen")" />
             <MudText Typo="Typo.subtitle2" Style="flex: 1;">@Row.Line.Text</MudText>
             <MudText Typo="Typo.body2">@ReceiptQuantity</MudText>
         </MudStack>

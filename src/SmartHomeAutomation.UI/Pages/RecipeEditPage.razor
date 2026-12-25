@@ -12,7 +12,7 @@
 <PageHeader Title="@Title" BackHref="@(IsNew ? "recipes" : $"recipes/{Id}")">
     <Actions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="@(_saving || _loading || _error is not null)">@T("Speichern")</MudButton>
+                   OnClick="() => SaveAsync()" Disabled="@(_saving || _loading || _error is not null)">@T("Speichern")</MudButton>
     </Actions>
 </PageHeader>
 
@@ -159,6 +159,20 @@ else
             }
             <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => _steps.Add(new StepRow())">@T("Schritt")</MudButton>
         </MudPaper>
+
+        @* Eigene Seite, weil es sich auf gespeicherte Zutaten und Schritte bezieht. Deshalb wird vorher immer gespeichert. *@
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Maschinenrezept")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                @(_hasMachineRecipe
+                    ? T("Dieses Rezept hat eins. Änderst du Zutaten oder Schritte, prüfe es danach noch einmal, vorher kocht die Küche es nicht.")
+                    : T("Damit kann die Küche das Rezept selbst kochen, mit genauen Mengen, Temperaturen und Zeiten. Den ersten Vorschlag macht die App aus deinen Schritten."))
+            </MudText>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PrecisionManufacturing" Disabled="_saving"
+                       OnClick="() => SaveAsync(openMachineRecipe: true)">
+                @(_hasMachineRecipe ? T("Speichern und Maschinenrezept bearbeiten") : T("Speichern und Maschinenrezept anlegen"))
+            </MudButton>
+        </MudPaper>
     </MudStack>
 }
 
@@ -176,6 +190,7 @@ else
     private List<IngredientRow> _ingredients = [];
     private List<StepRow> _steps = [];
     private Guid? _imageId;
+    private bool _hasMachineRecipe;
     private ImageChange? _image;
 
     private bool _loading = true;
@@ -223,6 +238,7 @@ else
         _description = recipe.Description;
         _servings = recipe.Servings;
         _imageId = recipe.ImageId;
+        _hasMachineRecipe = recipe.MachineRecipe is not null;
 
         var foodsById = _foods.ToDictionary(p => p.Id);
         var rowsByIngredientId = new Dictionary<Guid, IngredientRow>();
@@ -286,7 +302,7 @@ else
             step.Usages.RemoveAll(u => u.Ingredient == row);
     }
 
-    private async Task SaveAsync()
+    private async Task SaveAsync(bool openMachineRecipe = false)
     {
         if (string.IsNullOrWhiteSpace(_name))
         {
@@ -327,7 +343,7 @@ else
 
             await ApplyImageAsync(saved);
             Snackbar.Add(T("Rezept gespeichert."), Severity.Success);
-            Navigation.NavigateTo($"recipes/{saved.Id}");
+            Navigation.NavigateTo(openMachineRecipe ? $"recipes/{saved.Id}/machine" : $"recipes/{saved.Id}");
         }
         catch (ApiException ex)
         {

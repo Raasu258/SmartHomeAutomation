@@ -75,6 +75,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ Maschinenrezept direkt beim Anlegen und Bearbeiten eines Rezepts erreichbar. "Über diese App" und "Unterstützen" in den Einstellungen.
 - ✅ 3D-Küche: feste Fächer mit Shuttle in allen Schränken, gleichmäßige Bewegungen → [`simulated-kitchen.md`](simulated-kitchen.md), "Fächer und Shuttle".
 - ✅ 3D-Küche: Gewürzkarussell und Auslauf direkt am Herd, zwei Herde mit zwei Töpfen gleichzeitig → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ Rezepte in mehreren Sprachen, Seite "Übersetzen", englische Texte für die Beispielrezepte → [`languages.md`](languages.md), "Rezepte".
