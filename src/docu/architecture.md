@@ -91,7 +91,8 @@ Store: Laden, für Laden-Barcodes und Bon-Texte
 
 ```
 Recipe ── Ingredient (ProductId) , CookingStep ── StepIngredient
-   └── MachineRecipe ── MachineStep
+   ├── MachineRecipe ── MachineStep
+   └── Translations           Texte in anderen Sprachen, als JSON in einer Spalte → languages.md
 Job ── JobItem (Rezept + Portionen)
 ShoppingItem: Zeile der Einkaufsliste        Station: Gerät oder Möbel im Bauplan der Küche ─1:n─ StoredItem (Inhalt eines Schranks, nur 3D-Küche)
                                              Vessel: Topf oder Dose mit Nummer, Platz und Verschmutzung ─n:1─ Station

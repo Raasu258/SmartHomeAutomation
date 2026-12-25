@@ -88,6 +88,7 @@ src/SmartHomeAutomation.Inventory/
 
 src/SmartHomeAutomation.Kitchen/
 ├── Data/Seed/recipes.json                       ✅ angelegt
+├── Data/Seed/recipes-en.json                    ✅ englische Texte dazu
 ├── Data/Seed/RecipeSeedEntry.cs                 ✅ Records zum Deserialisieren
 ├── Application/Contracts/IRecipeSeeder.cs       ✅
 └── Application/Services/RecipeSeeder.cs         ✅
@@ -101,6 +102,7 @@ src/SmartHomeAutomation.Api/
 1. **Produkt:** Eintrag in `products.json` mit neuem `key` und dem englischen Namen unter `translations`. Alles, was in ein Rezept soll, braucht den Block `food`. Der Seeder prüft
    das nicht.
 2. **Rezept:** Eintrag in `recipes.json`. `productKey` verweist auf den `key` des Produkts, `ref` gilt nur innerhalb des Rezepts.
+   Die englischen Texte kommen in `recipes-en.json`. Was dort fehlt, nennt `LanguageTests`, aber nur für die Rezepte, die er aufzählt.
 3. Api neu bauen, weil die Dateien in die DLL eingebettet sind, dann `POST /api/dev/seed`.
 
 Tippfehler in `productKey` oder `ref` brechen den Seed mit einer Meldung ab, die Rezept und Namen nennt. Danach den Test

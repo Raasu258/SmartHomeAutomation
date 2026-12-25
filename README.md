@@ -100,9 +100,16 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 
 The kitchen comes first, the rest of the house follows.
 
+**Roadmap**
+
+1. Automate simple recipes first, using the current step and station logic.
+2. Later, add a robot arm for more complex handling, such as cutting.
+3. Add a camera to check the real state of food, pots and stations
+   instead of relying only on what a station reports.
+
 **Shopping, pantry and recipes**
 
-- [ ] Scan a shopping list from a photo or PDF, match each line to a product, and choose which ones to add
+- [ ] Scan a shopping list from a photo or PDF, just like a receipt today: match each line to a product, choose what was bought, and put it into storage
 - [ ] Order missing food and ingredients straight from the shopping list, once you've confirmed it
 - [ ] Use the history to show consumption per week and suggest a minimum stock
 - [ ] Remember prices from receipts

@@ -30,7 +30,7 @@ automatische Küchenzeile, steht in [`../vision`](../vision/README.md).
 | Bestand | `/stock` | Einlagern von Hand, per Barcode oder Kassenzettel. Verbrauchen (früheres MHD zuerst), wegwerfen, korrigieren, umlagern, Verlauf |
 | Lagerorte & Läden | `/storage` | Schränke, Kühlschrank, Läden für Bons und Laden-Barcodes |
 | Katalog | `/products` | Produkte mit Bild, Kategorie, Mindestbestand, Varianten ("500 g", "1 kg") mit Barcodes |
-| Rezepte | `/recipes` | Zutaten, Schritte, Bild, "Habe ich alles da?", dazu das Maschinenrezept |
+| Rezepte | `/recipes` | Zutaten, Schritte, Bild, "Habe ich alles da?", Übersetzung, dazu das Maschinenrezept |
 | Jobs | `/jobs` | Kochen planen und starten. Beim Start werden Zutaten reserviert, am Ende abgebucht |
 | Wochenplan | `/plan` | Geplante Jobs der Woche |
 | Einkaufsliste | `/shopping` | Berechnet sich aus Jobs und Mindestbestand, eigene Einträge möglich |

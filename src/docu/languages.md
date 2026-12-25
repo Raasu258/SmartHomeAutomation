@@ -79,9 +79,30 @@ Texte der Oberfläche stehen in `en.json`, Produktnamen sind dagegen Daten: Der 
 - **Kassenzettel** werden mit allen Namen verglichen. Heißen zwei Produkte in einer Sprache gleich, gibt es keinen Vorschlag statt eines falschen.
 - **Neue Sprache:** Das Feld im Dialog erscheint von selbst. Für die Beispielprodukte den Namen in `products.json` ergänzen.
 
+## Rezepte
+
+Übersetzt wird unter Rezept → Übersetzen: Jeder Satz steht im Original da, darunter das Feld für die gewählte Sprache. Dazu gehören
+Name, Beschreibung, Notizen an Zutaten, Schritte und die Anweisungen im Maschinenrezept.
+
+**Idee.** Wie bei der Oberfläche ist der Originaltext der Schlüssel. Alles liegt zusammen in einer Spalte (`Recipe.Translations`, JSON):
+
+```json
+{ "en": { "Grießbrei": "Semolina pudding", "Quellen lassen": "Leave to swell" } }
+```
+
+Eine Id pro Schritt ginge nicht: Beim Bearbeiten eines Rezepts werden seine Schritte neu angelegt, und alle Übersetzungen wären weg.
+So verliert nur der Satz seine Übersetzung, der wirklich geändert wurde. Er erscheint dann wieder im Original statt falsch übersetzt.
+
+| Wo | Was |
+|---|---|
+| `Recipe.Texts()` | Alles, was man übersetzen kann. Neues Textfeld am Rezept = eine Zeile hier. |
+| `Recipe.Translate(text)` | Text in der Sprache des Nutzers, sonst das Original. Überall nehmen, wo etwas angezeigt wird. |
+| `GET /recipes/{id}?original=true` | Zum Bearbeiten. Sonst käme die Übersetzung und würde beim Speichern das Original ersetzen. |
+| `GET`, `PUT /recipes/{id}/translations` | Lesen und ersetzen. Das Maschinenrezept bleibt dabei gültig, am Kochen ändert sich ja nichts. |
+| `Data/Seed/recipes-en.json` | Englische Texte der 8 Beispielrezepte. Neue Sprache = `recipes-<code>.json` daneben. |
+
 ## Bleibt, wie es eingegeben wurde
 
-- Rezepte (Name, Beschreibung, Schritte), Lagerorte, Kategorien und Stationen, auch die mitgelieferten deutschen. Bei Rezepten
-  soll sich das ändern → [`TODO.md`](TODO.md).
+- Lagerorte, Kategorien, Jobs und Stationen, auch die mitgelieferten deutschen ("Herd", "Vorratsschrank").
 - Logs und Fehler, die nur beim Programmieren auftreten (`InvalidOperationException`).
 - In einigen Fehlermeldungen stehen Fachwerte aus dem Code, z. B. `Gram` oder `Running`. Das war vorher schon so.
