@@ -1,7 +1,6 @@
 # SmartHome Automation
 
-**The goal: a home that does its own chores.** Cooking and washing up, but also opening and closing the windows, turning the heating and the
-lights on and off, cleaning the floor and emptying the bin. If it's a chore, it should run by itself one day.
+**The goal: a home that does its own chores.** If something has to be done by hand again and again, it should run by itself one day.
 
 **The kitchen comes first.** It's the biggest chore of all, and it needs a lot around it: storing food, using it up before it spoils,
 planning meals, ordering what's missing, cooking and cleaning up. That's where the work goes right now.
@@ -24,14 +23,22 @@ best-before dates, recipes, week plan and shopping list. It's built from the sta
 | **Ordering** | Order the missing food and ingredients from the list | planned |
 | **Automatic kitchen** | Fetches ingredients, cooks, washes up and puts everything away | works as a 3D simulation, no real hardware yet |
 | **Home Assistant** | The link to the rest of the house: notifications, dashboards, voice | built, not yet tried with a real installation |
-| **Windows, heating, lights** | Open, close and switch by themselves | planned |
-| **Floor and bin** | Clean the floor, empty the bin | planned |
 
 | Everyday app | Simulated kitchen |
 |---|---|
 | ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: the lift brings a pot from the cupboard under the counter up to the belt](src/docu/images/kitchen-lift.png) |
 
 > This is a learning project and a work in progress.
+
+## Why I'm building this
+
+My mindset, in this project and in general, is full automation of everything manual. Every chore a machine takes over is time and effort
+you get back.
+
+I also want to learn robotics along the way. Maybe one day I'll build a robot that does all of this, but that's a very, very long-term goal.
+Until then, I'm starting with what is far easier and possible with today's technology: **stations that each do one job well**, and later a
+**robotic hand** for what stations can't do. That way each step already takes some of the manual work away, instead of everything waiting for
+the perfect robot.
 
 ## What it can do today
 
@@ -65,7 +72,7 @@ best-before dates, recipes, week plan and shopping list. It's built from the sta
 ### Home Assistant
 
 The app knows about food, and Home Assistant knows about the house. Connecting them
-means neither has to be rebuilt inside the other. Later it's meant to be the bridge to windows, heating and lights.
+means neither has to be rebuilt inside the other. The connection stays inside your own network.
 
 - **Sensors** over MQTT for the shopping list, food that expires soon, low stock, the next planned meal, and what the kitchen is doing
 - **Example automations** to copy: send the shopping list on Saturday, warn about low stock, call for help when the kitchen is waiting
@@ -93,7 +100,7 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 
 ### Around it
 
-- German and English, set separately on each device. Recipes stay in the language they were written in for now.
+- German and English, set separately on each device. Products and recipes can have their own texts in each language.
 - Runs at home in containers, with an optional household password, HTTPS and daily backups
 
 ## What's planned
@@ -113,7 +120,6 @@ The kitchen comes first, the rest of the house follows.
 - [ ] Order missing food and ingredients straight from the shopping list, once you've confirmed it
 - [ ] Use the history to show consumption per week and suggest a minimum stock
 - [ ] Remember prices from receipts
-- [ ] Recipes in several languages, including the sample recipes
 - [ ] Installable web app for the phone
 
 **Next in the simulation**
@@ -133,13 +139,11 @@ The kitchen comes first, the rest of the house follows.
 
 **The rest of the house**
 
+Home Assistant can already do most of this, so it isn't rebuilt here. The idea is to link the things that need information from each
+other, locally: this app shares what it knows about food, plans and the kitchen, and Home Assistant acts on it or reports back.
+
 - [ ] Run with a real Home Assistant installation, with notifications on the phone and a kitchen dashboard
 - [ ] Start and follow cooking from Home Assistant
-- [ ] Open and close windows
-- [ ] Start and stop the heating
-- [ ] Turn lights on and off
-- [ ] Clean the floor
-- [ ] Empty the bin
 
 ## The end goal
 
@@ -150,8 +154,8 @@ plan → order → store → fetch → cook → serve → wash → store again
 ```
 
 You choose what you'd like to eat. The app checks the stock, starts with what expires first, and orders what's missing. The kitchen brings
-the ingredients out of the cupboards, cooks, and puts clean boxes and pots back in their place. Meanwhile the house airs the rooms, keeps
-them warm, and looks after the lights, the floor and the bin. Whatever it can't do, it asks a person to do, so every part is useful on its own.
+the ingredients out of the cupboards, cooks, and puts clean boxes and pots back in their place. Whatever it can't do, it asks a person to
+do, so every part is useful on its own. And maybe, very far in the future, a robot takes over what's left.
 
 ## Running it yourself, updates and cloud
 
