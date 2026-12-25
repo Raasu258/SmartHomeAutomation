@@ -11,6 +11,7 @@ namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 // ControllerId null = nicht angeschlossen, das Gerät hat dann seine eigene Steuerung.
 // Access: Wie kommt das Band hierher? null = es gibt keins, oder die Station braucht keins.
 // ReachesHob: Kommt der Arm oder Greifer über einen Herd? null = hat keinen.
+// TestableParts: was sich einzeln ausprobieren lässt.
 // IsSimulated: Den Zustand spielt der Simulator vor. Aus, sobald ein echtes Gerät dahintersteckt.
 public sealed record StationDto(
     Guid Id,
@@ -32,4 +33,5 @@ public sealed record StationDto(
     int? Places,
     ShelfGrid? Shelf,
     ShelfGrid? FreezerShelf,
-    bool? ReachesHob);
+    bool? ReachesHob,
+    IReadOnlyList<Signal> TestableParts);

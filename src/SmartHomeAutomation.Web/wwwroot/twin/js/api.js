@@ -42,6 +42,8 @@ export const api = {
     createDefault: replace => send('POST', `kitchen/stations/default?replace=${replace}`),
     stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break, cut-water, leak, clog
 
+    testStation: (id, part, seconds) => send('POST', `kitchen/stations/${id}/test`, { part, seconds }),   // antwortet erst, wenn es fertig ist
+
     addVessel: (stationId, kind) => send('POST', `kitchen/stations/${stationId}/vessels`, { kind }),   // Box, Pot
     deleteVessel: id => send('DELETE', `kitchen/vessels/${id}`),
     vesselWashed: id => send('POST', `kitchen/vessels/${id}/washed`),

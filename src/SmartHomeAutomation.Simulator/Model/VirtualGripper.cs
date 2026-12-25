@@ -23,6 +23,7 @@ internal sealed class VirtualGripper(LayoutStation layout, SimulatedKitchen kitc
     private double _tilt;                          // Grad. Das Vorzeichen sagt, zu welcher Seite
     private bool _isMoving;
     private bool _isPouring;
+    private bool _isClawTested;
     private TimeSpan _clawed;
 
     protected override Guid PotPlace(StationCommand command) => command.TargetStationId!.Value;
@@ -32,7 +33,7 @@ internal sealed class VirtualGripper(LayoutStation layout, SimulatedKitchen kitc
 
     public override StationState GetState() => base.GetState() with
     {
-        Gripper = new GripperState(Math.Round(_position.Along, 3), Math.Round(_position.Side, 3), Math.Round(_position.Height, 3), Held is not null, _isPouring)
+        Gripper = new GripperState(Math.Round(_position.Along, 3), Math.Round(_position.Side, 3), Math.Round(_position.Height, 3), Held is not null || _isClawTested, _isPouring)
     };
 
     protected override bool CanDo(StationCommand command) =>
@@ -87,14 +88,39 @@ internal sealed class VirtualGripper(LayoutStation layout, SimulatedKitchen kitc
             Finish();
     }
 
-    protected override void Idle(TimeSpan time) => (_isMoving, _isPouring) = (false, false);
+    protected override void Idle(TimeSpan time) => (_isMoving, _isPouring, _isClawTested) = (false, false, false);
 
     // Erst hoch, dann hinüber, dann hinunter: Dazwischen stehen Karussell und Auslauf.
     private void ThenGoTo((double Along, double Side, double Height) target)
     {
-        _moves.Then(time => _position.Along == target.Along && _position.Side == target.Side || MoveTo(_position with { Height = GripperRail.TravelHeight }, time));
-        _moves.Then(time => MoveTo(target with { Height = _position.Height }, time));
-        _moves.Then(time => MoveTo(target, time));
+        _moves.Then(time => GoTo(target, time));
+    }
+
+    private bool GoTo((double Along, double Side, double Height) target, TimeSpan time)
+    {
+        if (_position.Along == target.Along && _position.Side == target.Side)
+            return MoveTo(target, time);
+        if (MoveTo(_position with { Height = GripperRail.TravelHeight }, time))
+            MoveTo(target with { Height = GripperRail.TravelHeight }, time);
+        return false;
+    }
+
+    // Ruhestellung ist die Mitte der Schiene, oben. Hinunter geht es nur über dem Band, in der Mitte steht das Karussell im Weg.
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time)
+    {
+        if (part == Signal.Claw)
+        {
+            _isClawTested = isOut;
+            return true;
+        }
+        var home = (Along: 0.0, Side: 0.0, Height: GripperRail.TravelHeight);
+        var overBelt = Kitchen.BeltPlacement is { } belt ? home with { Side = Footprint.ToLocal(Rail.X, belt.Z, Rail).Side } : home with { Side = GripperRail.MaxSide / 2 };
+        return GoTo(!isOut ? home : part switch
+        {
+            Signal.MotorStep => home with { Along = Rail.Width / 2 - 0.05 },
+            Signal.DepthStep => overBelt,
+            _ => overBelt with { Height = GripperRail.TravelHeight - 0.2 }
+        }, time);
     }
 
     private void ThenUseClaw(Action action)
@@ -146,7 +172,7 @@ internal sealed class VirtualGripper(LayoutStation layout, SimulatedKitchen kitc
     {
         Signal.MotorStep or Signal.HeightStep or Signal.DepthStep => _isMoving ? StepperMotor.StepsPerSecond(Speed) : 0,
         Signal.MotorEnable => IsWorking ? 1 : 0,
-        Signal.Claw => Held is not null ? 1 : 0,
+        Signal.Claw => Held is not null || _isClawTested ? 1 : 0,
         Signal.Tilt => Math.Abs(_tilt),
         Signal.ScaleClock => IsWorking ? 1 : 0,
         Signal.ScaleData => Held?.Grams ?? 0,

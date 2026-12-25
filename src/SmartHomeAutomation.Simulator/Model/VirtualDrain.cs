@@ -77,6 +77,25 @@ internal sealed class VirtualDrain(LayoutStation layout, SimulatedKitchen kitche
             Pump(pot, time);
     }
 
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time)
+    {
+        var (angle, reach) = Kitchen.TestDirection(Layout.Placement);
+        switch (part)
+        {
+            case Signal.MotorStep or Signal.Valve:   // Beim Spülen pumpt sie mit, sonst liefe das Becken über
+                if (!Park(time))
+                    return false;
+                (_flow, _isRinsing) = (isOut ? DrainArm.GramsPerSecond : 0, isOut && part == Signal.Valve);
+                return true;
+            case var _ when !isOut:
+                return Park(time);
+            case Signal.HeightStep:
+                return MoveTo(SwingArm.Parked, DrainArm.Parked, DrainArm.Raised, time);
+            default:
+                return MoveTo(angle, part == Signal.DepthStep ? reach : DrainArm.Parked, DrainArm.Raised, time);
+        }
+    }
+
     protected override void Idle(TimeSpan time)
     {
         StopPump();

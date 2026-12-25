@@ -100,6 +100,21 @@ public static class Wiring
         _ => []
     };
 
+    // Was sich einzeln ausprobieren lässt, auch ohne Topf. Es fehlt alles, was heizt oder etwas ausschüttet: Das geht nur beim Kochen.
+    public static IReadOnlyList<Signal> TestablePartsOf(StationKind kind) => kind switch
+    {
+        StationKind.Transporter => [Signal.MotorStep, Signal.SliderStep, Signal.Pusher, Signal.Magnet],
+        StationKind.Gripper => [Signal.MotorStep, Signal.DepthStep, Signal.HeightStep, Signal.Claw],
+        StationKind.Lift => [Signal.MotorStep, Signal.Pusher],
+        StationKind.Dishwasher => [Signal.MotorStep],
+        StationKind.SpiceRack => [Signal.MotorStep, Signal.Arm],
+        StationKind.Spout => [Signal.Arm],
+        StationKind.Drain => [Signal.Arm, Signal.DepthStep, Signal.HeightStep, Signal.MotorStep, Signal.Valve],
+        StationKind.Mixer => [Signal.MotorSpeed],
+        _ when kind.IsStorage() || kind == StationKind.PotStorage => [Signal.MotorStep, Signal.HeightStep, Signal.Fork, Signal.Pusher, Signal.Hatch],
+        _ => []
+    };
+
     public static PinMode ModeOf(Signal signal) => signal switch
     {
         Signal.HomeSwitch or Signal.HeightHomeSwitch or Signal.DepthHomeSwitch or Signal.SliderHomeSwitch or Signal.ProgramRunning or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts;
@@ -147,6 +148,25 @@ internal sealed class StationService(
         return true;
     }
 
+    public async Task<StationTestDto?> TestAsync(Guid id, TestStationRequest request, CancellationToken ct = default)
+    {
+        EnumGuard.ThrowIfUndefined(request.Part);
+        if (request.Seconds is < 1 or > StationTest.MaxSeconds)
+            throw new ArgumentException(T($"Die Dauer muss zwischen 1 und {StationTest.MaxSeconds} Sekunden liegen."));
+        var station = await db.Stations.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (station is null)
+            return null;
+        if (!Wiring.TestablePartsOf(station.Kind).Contains(request.Part))
+            throw new ConflictException(T($"'{station.DisplayName}' kann das nicht: {request.Part}."));
+        if (gateway.GetState(id) is null)
+            throw new ConflictException(T($"'{station.DisplayName}' meldet sich nicht."));
+
+        var command = StationCommand.New(StationAction.Test, seconds: request.Seconds, part: request.Part);
+        var result = await runner.TestAsync(id, command, ct);
+        return new StationTestDto(result.Succeeded, result.Error is { } error ? T(error) : null, StationTopics.Command(id),
+            JsonSerializer.Serialize(command, StationTopics.Json), JsonSerializer.Serialize(result, StationTopics.Json));
+    }
+
     public async Task ChangeSpeedAsync(int speed, CancellationToken ct = default)
     {
         // Ein echter Herd kocht nicht schneller, nur die Steuerung würde zu früh weitermachen.
@@ -238,6 +258,7 @@ internal sealed class StationService(
             stations.FindAccess(station), station.Drive, station.MaxLoadKg, station.ControllerId, wires,
             station.CountPlaces(isFrozen: false), station.FindShelf(isFrozen: false),
             station.Kind == StationKind.FridgeFreezer ? station.FindShelf(isFrozen: true) : null,
-            station.Kind.HasArm() || station.Kind is StationKind.Gripper or StationKind.Drain ? stations.FindHobsInReach(station).Any() : null);
+            station.Kind.HasArm() || station.Kind is StationKind.Gripper or StationKind.Drain ? stations.FindHobsInReach(station).Any() : null,
+            Wiring.TestablePartsOf(station.Kind));
     }
 }

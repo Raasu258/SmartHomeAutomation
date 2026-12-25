@@ -121,3 +121,8 @@ ol.steps li.now::before { content: "▸"; position: absolute; left: 8px; }
 .wire .signal { width: 72px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .wire .signal.on { color: var(--green); font-weight: 600; }
 .content.wire > select { flex: none; }
+
+/* Testen */
+.test-ok { color: var(--green); font-size: .88rem; }
+.test-bad { color: var(--red); font-size: .88rem; }
+details pre { max-height: 260px; margin: 6px 0; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }

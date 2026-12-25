@@ -96,6 +96,7 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **Dishwasher in the loop:** its rack comes up to the belt, washes, dries, and everything goes back to a free compartment
 - **Simulated physics:** heating takes time, frozen food cools the pot, and weak motors stall under heavy loads
 - **Virtual ESP32 controllers** with real pin limits and live signals
+- **Test single parts** from the browser, like swinging an arm or opening a hatch, and see the exact MQTT messages a real device would get
 - **Faults on purpose:** cut the water, cause a leak or crash a controller, and see how the kitchen reacts
 - **Demo mode** to watch it cook without planning anything, and test runs for planned meals that leave your real stock untouched
 - **People fill the gaps:** if no station can do a step, the kitchen stops and asks you

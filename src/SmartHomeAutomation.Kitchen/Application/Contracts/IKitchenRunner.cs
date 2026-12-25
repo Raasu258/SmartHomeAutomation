@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Kitchen.Application.Contracts;
 
@@ -21,6 +22,9 @@ public interface IKitchenRunner
 
     // Spült alles Schmutzige und räumt es ein. ConflictException, wenn schon alles sauber ist oder gerade gekocht wird.
     Task<RunDto> StartCleaningAsync(CancellationToken ct = default);
+
+    // Bewegt ein Bauteil eines Geräts und wartet auf sein Ergebnis. ConflictException, wenn gerade gekocht oder schon getestet wird.
+    Task<StationResult> TestAsync(Guid stationId, StationCommand command, CancellationToken ct = default);
 
     // Antwort des Nutzers, wenn die Küche wartet (WaitingForPerson, Faulted).
     RunDto Decide(RunDecisionRequest request);

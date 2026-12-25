@@ -520,7 +520,9 @@ const SHAPES = {
         let speed = 0;
         return ({ state }, seconds) => {
             const moving = state?.box ?? state?.pots?.find(pot => !pot.at);
-            if (!moving || state?.motor?.speed === 0) {
+            if (!moving && state?.motor?.speed > 0) {   // leer, beim Testen
+                speed = state.motor.speed;
+            } else if (!moving || state?.motor?.speed === 0) {
                 last = null;
             } else {
                 const along = moving.x * Math.cos(angle) - moving.z * Math.sin(angle);

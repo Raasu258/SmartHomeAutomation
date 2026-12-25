@@ -53,6 +53,22 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
         }
     }
 
+    // Ruhestellung ist auf Höhe des Bands.
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time)
+    {
+        if (part == Signal.Pusher)
+        {
+            _isPushing = isOut;
+            return true;
+        }
+        var home = Kitchen.BeltPlacement is { } belt ? BeltAccess.SurfaceOf(belt) : Layout.Placement.Y;
+        var goal = isOut ? Math.Max(home, Layout.Placement.Y + Layout.Placement.Height * 0.7) : home;
+        for (; time > TimeSpan.Zero; time -= Motor.Tick)
+            if (DriveTo(goal, Math.Min(Motor.Tick.TotalSeconds, time.TotalSeconds)))
+                return true;
+        return false;
+    }
+
     private void PickUp(Cargo cargo, LayoutStation from, double seconds)
     {
         if (DriveTo(Kitchen.HandoverPoint(from, Layout).Y, seconds) && Kitchen.IsOpen(from.Id) && Push(cargo, Cabin, seconds))

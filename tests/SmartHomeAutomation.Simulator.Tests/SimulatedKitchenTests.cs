@@ -277,6 +277,60 @@ public class SimulatedKitchenTests
         Assert.Contains("kennt die Station nicht", Run(spout, StationCommand.New(StationAction.Dose, amount: 50)).Result.Error);
     }
 
+    public static TheoryData<StationKind, Signal> TestableParts
+    {
+        get
+        {
+            var data = new TheoryData<StationKind, Signal>();
+            foreach (var kind in Enum.GetValues<StationKind>())
+                foreach (var part in Wiring.TestablePartsOf(kind))
+                    data.Add(kind, part);
+            return data;
+        }
+    }
+
+    // Jedes Teil, das der Server anbietet, bewegt sich wirklich und steht danach wieder wie vorher.
+    [Theory]
+    [MemberData(nameof(TestableParts))]
+    public void TestedPart_Moves_AndGoesBackToRest(StationKind kind, Signal part)
+    {
+        var device = Device("Gerät", kind, x: 2.5, width: 0.8) with { Pins = Wiring.SignalsOf(kind).ToDictionary(s => s, _ => 0) };
+        if (kind == StationKind.Lift || kind.HandsOver())
+            device = device with { Placement = new Placement(2.5, 0, 0, 0, 0.8, 2.3, 0.6) };   // hoch genug für mehrere Fächer
+        if (kind == StationKind.Transporter)
+            device = _transporter with { Pins = device.Pins };
+        _kitchen.Apply(new KitchenLayout(1, kind == StationKind.Transporter ? [_hob, device] : [_hob, _transporter, device]));
+        Assert.True(Run(device, Test()).Result.Succeeded);   // die Ruhestellung ist nicht immer dort, wo es nach dem Einschalten steht
+        _kitchen.Advance(TimeSpan.FromSeconds(5));
+        var atRest = Describe();
+
+        _kitchen.Receive(device.Id, Test());
+        var hasMoved = false;
+        for (var i = 0; i < 100 && _kitchen.GetStates()[device.Id].CommandId is not null; i++)
+        {
+            _kitchen.Advance(TimeSpan.FromSeconds(0.5));
+            hasMoved |= State(device).Signals![part] != 0 && (Describe() != atRest || kind == StationKind.Mixer);   // dass er rührt, sieht man nur am Signal
+        }
+        Assert.True(hasMoved);
+        Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
+        Assert.Equal(atRest, Describe());
+
+        StationCommand Test() => StationCommand.New(StationAction.Test, seconds: 2, part: part);
+        string Describe() => System.Text.Json.JsonSerializer.Serialize(State(device) with { CommandId = null, Signals = null }, StationTopics.Json);
+    }
+
+    [Fact]
+    public void Test_IsRefused_ForHeatAndWithCargo()
+    {
+        Assert.Contains("kennt die Station nicht", Run(_hob, StationCommand.New(StationAction.Test, seconds: 2, part: Signal.Heater)).Result.Error);
+        var belt = StationCommand.New(StationAction.Test, seconds: 2, part: Signal.MotorStep);
+        Do(_transporter, StationAction.TakePot);
+        Assert.Contains("steht noch etwas", Run(_transporter, belt).Result.Error);
+        MovePotTo(_hob);
+        Assert.True(Run(_transporter, belt with { Id = Guid.NewGuid() }).Result.Succeeded);
+        Assert.Equal(_hob.Id, Pot.At);
+    }
+
     // Nudeln in viel Wasser: Ein Teil ist aufgesogen, der Rest fließt ab. Danach ist das Sieb wieder sauber in seinem Becken.
     [Fact]
     public void Drain_PumpsTheWaterOut_ParksAndRinses()

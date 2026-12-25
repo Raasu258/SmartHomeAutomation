@@ -47,6 +47,12 @@ internal sealed class VirtualSpiceRack(LayoutStation layout, SimulatedKitchen ki
             Finish();
     }
 
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time) => part switch
+    {
+        Signal.Arm => _arm.MoveTo(isOut ? Kitchen.TestDirection(Layout.Placement).Angle : SwingArm.Parked, time),
+        _ => _carousel.MoveTo(isOut ? 1 + Carousel.SpicePlaces / 2 : 1, Carousel.SpicePlaces, time)   // halb herum
+    };
+
     protected override void Idle(TimeSpan time)
     {
         _isDosing = false;

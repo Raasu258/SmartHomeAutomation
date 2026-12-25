@@ -148,6 +148,8 @@ internal sealed class VirtualDishwasher(LayoutStation layout, SimulatedKitchen k
         return !_isMoving;
     }
 
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time) => MoveRack(isOut ? Bottom : Top, time);
+
     protected override void Idle(TimeSpan time)
     {
         _isMoving = false;

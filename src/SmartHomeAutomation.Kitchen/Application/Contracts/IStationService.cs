@@ -26,6 +26,10 @@ public interface IStationService
     // Refill, Reset oder eine simulierte Störung. false = Station unbekannt. ConflictException, wenn die Aktion hier nicht passt.
     Task<bool> SendAsync(Guid id, StationAction action, CancellationToken ct = default);
 
+    // Bewegt ein einzelnes Bauteil und wartet, bis es wieder in Ruhe ist. null = Station unbekannt. ConflictException, wenn gerade
+    // gekocht wird oder das Bauteil sich nicht testen lässt.
+    Task<StationTestDto?> TestAsync(Guid id, TestStationRequest request, CancellationToken ct = default);
+
     // Zeitraffer. ConflictException, sobald ein echtes Gerät in der Küche steht.
     Task ChangeSpeedAsync(int speed, CancellationToken ct = default);
 }

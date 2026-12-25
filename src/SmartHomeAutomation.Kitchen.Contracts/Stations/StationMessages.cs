@@ -53,6 +53,7 @@ public enum StationAction
     Carry,      // Aufzug: was bei FromStationId bereitsteht, zu TargetStationId bringen. Eins davon ist das Band
     Store,      // Schränke, Spülmaschine: hereinholen, was vor der Luke steht, und auf Platz Slot stellen. IsFrozen: ins Gefrierfach
     Wash,       // Spülmaschine: Korb hinunter, Seconds lang spülen, Korb hinauf, trocknen
+    Test,       // nur das Bauteil Part bewegen, Seconds lang so lassen, zurück in die Ruhestellung (Wiring.TestablePartsOf)
 
     // Wirkt sofort, ohne StationResult.
     Stop,       // sofort alles aus. Ein laufender Befehl endet mit Succeeded = false.
@@ -83,14 +84,15 @@ public sealed record StationCommand(
     bool? IsFrozen = null,
     int? Slot = null,
     int? BoxSlot = null,
-    bool? IsEmpty = null)
+    bool? IsEmpty = null,
+    Signal? Part = null)
 {
     public static StationCommand New(
         StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null,
         Guid? targetStationId = null, int? power = null, Guid? fromStationId = null, Guid? productId = null, MeasuringUnit? unit = null,
-        bool? isFrozen = null, int? slot = null, int? boxSlot = null, bool? isEmpty = null) =>
+        bool? isFrozen = null, int? slot = null, int? boxSlot = null, bool? isEmpty = null, Signal? part = null) =>
         new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit, isFrozen, slot,
-            boxSlot, isEmpty);
+            boxSlot, isEmpty, part);
 }
 
 // Dosed: Wie viel beim Dosieren wirklich im Topf gelandet ist, auch wenn es schiefging. Nur dann darf man wiederholen.

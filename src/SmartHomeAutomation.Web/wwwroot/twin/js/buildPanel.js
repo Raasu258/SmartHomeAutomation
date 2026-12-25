@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { el } from './dom.js';
 import { KINDS, hasArm, hasContents, isOnMains } from './kinds.js';
 import { ContentsEditor } from './contentsEditor.js';
+import { TestPanel } from './testPanel.js';
 import { WiringEditor } from './wiringEditor.js';
 import { culture, t } from '../../lang/language.js';
 
@@ -19,6 +20,7 @@ export class BuildPanel {
     #act; #scene; #form; #empty; #clear;
     #contents = null;      // nur, wenn etwas mit Inhalt ausgewählt ist
     #wiring = null;        // nur, wenn ein Gerät ausgewählt ist
+    #test = null;          // ebenso
     #live = null;
     #foods = [];           // alles Essbare
     #dosable = [];         // davon das, was ein Dosierer abmessen kann
@@ -47,6 +49,10 @@ export class BuildPanel {
         this.select(null);
     }
 
+    get isTesting() {
+        return this.#test?.isRunning ?? false;
+    }
+
     setFoods(foods) {
         this.#foods = foods;
         this.#dosable = foods.filter(p => p.food?.dosing && p.food.dosing !== 'NotDosable');
@@ -64,6 +70,7 @@ export class BuildPanel {
         if (this.#stations.has(this.#selectedId))
             this.#contents?.show(this.#stations.get(this.#selectedId));
         this.#wiring?.show(live);
+        this.#test?.show(live);
         if (this.#selectedId && !this.#stations.has(this.#selectedId))
             this.onSelect(null);   // auf einem anderen Gerät gelöscht
     }
@@ -76,6 +83,8 @@ export class BuildPanel {
         this.#wiring = station && KINDS[station.kind]?.device
             ? new WiringEditor(id, this.#act, () => this.#selectedId === id && this.select(id)) : null;
         this.#wiring?.show(this.#live);
+        this.#test = station && KINDS[station.kind]?.device ? new TestPanel(station, this.#act) : null;
+        this.#test?.show(this.#live);
         this.#form.replaceChildren(...station ? this.#createForm(station) : [
             el('p', { className: 'muted' },
                 t('Etwas im Modell antippen, um es zu ändern. Ausgewähltes lässt sich mit der Maus verschieben.'))]);
@@ -146,6 +155,7 @@ export class BuildPanel {
                     el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
                     t('Simuliert (aus, wenn ein echtes Gerät dahintersteckt)')) : null),
             this.#contents?.element ?? '',
+            this.#test?.element ?? '',
             this.#wiring?.element ?? '',
             isDevice && !station.controllerId ? el('p', { className: 'muted' }, t`Id für ein echtes Gerät: ${station.id}`) : '',
             el('div', { className: 'buttons' },

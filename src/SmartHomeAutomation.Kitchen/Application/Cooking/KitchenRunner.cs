@@ -27,6 +27,7 @@ internal sealed class KitchenRunner(
     // Reicht für Dosieren, Rühren und Fahren. Heizen bekommt mehr, zusätzlich zur Haltezeit.
     private static readonly TimeSpan WorkLimit = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan HeatUpLimit = TimeSpan.FromMinutes(45);
+    private static readonly TimeSpan TestLimit = TimeSpan.FromSeconds(50);   // der Browser wartet so lange auf die Antwort, nginx höchstens 60 s
 
     private readonly SemaphoreSlim _starting = new(1, 1);   // zwei Handys drücken gleichzeitig auf Start
     private KitchenRun? _run;
@@ -71,6 +72,23 @@ internal sealed class KitchenRunner(
             var stopToken = _stop.Token;
             _cooking = Task.Run(() => CookAsync(run, stopToken), CancellationToken.None);   // läuft nach dem Request weiter
             return run.ToDto();
+        }
+        finally
+        {
+            _starting.Release();
+        }
+    }
+
+    // Drückt jemand währenddessen auf Start, geht es danach los. Not-Aus beendet auch den Test.
+    public async Task<StationResult> TestAsync(Guid stationId, StationCommand command, CancellationToken ct = default)
+    {
+        if (!await _starting.WaitAsync(TimeSpan.Zero, ct))
+            throw new ConflictException(T("Es wird gerade schon etwas getestet oder gestartet."));
+        try
+        {
+            if (IsActive)
+                throw new ConflictException(T("Während gekocht wird, lässt sich nichts testen."));
+            return await ExecuteAsync(stationId, command, ct);
         }
         finally
         {
@@ -207,7 +225,7 @@ internal sealed class KitchenRunner(
                     await clock.DelayAsync(wait.Duration, ct);
                     return;
                 case UseStation work:
-                    var result = await ExecuteAsync(work, ct);
+                    var result = await ExecuteAsync(work.StationId, work.Command, ct);
                     var taken = result.Succeeded ? work.Takes?.Amount : result.Dosed;   // auch nach einer Störung fehlt, was schon im Topf ist
                     if (work.Takes is { } takes && taken > 0 && !run.IsDemo)   // die Demo soll man beliebig oft ansehen können
                         await ChangeContentsAsync(contents => contents.TakeAsync(takes.StationId, takes.ProductId, taken.Value));
@@ -260,13 +278,17 @@ internal sealed class KitchenRunner(
         return work with { Command = again };
     }
 
-    private async Task<StationResult> ExecuteAsync(UseStation work, CancellationToken ct)
+    private async Task<StationResult> ExecuteAsync(Guid stationId, StationCommand command, CancellationToken ct)
     {
-        var command = work.Command;
-        var limit = command.Action == StationAction.Heat ? HeatUpLimit + TimeSpan.FromSeconds(command.Seconds ?? 0) : WorkLimit;
+        var limit = command.Action switch
+        {
+            StationAction.Heat => HeatUpLimit + TimeSpan.FromSeconds(command.Seconds ?? 0),
+            StationAction.Test => TestLimit,
+            _ => WorkLimit
+        };
 
         using var finished = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var working = gateway.ExecuteAsync(work.StationId, command, finished.Token);
+        var working = gateway.ExecuteAsync(stationId, command, finished.Token);
         var first = await Task.WhenAny(working, clock.DelayAsync(limit, finished.Token));
         await finished.CancelAsync();   // beendet den, der noch läuft
         ct.ThrowIfCancellationRequested();
@@ -277,7 +299,7 @@ internal sealed class KitchenRunner(
 
         // Auch wenn die Station selbst einen Fehler meldet: sicherstellen, dass sie wirklich aus ist.
         if (!result.Succeeded)
-            await TryAsync(() => gateway.SendAsync(work.StationId, StationCommand.New(StationAction.Stop), ct));
+            await TryAsync(() => gateway.SendAsync(stationId, StationCommand.New(StationAction.Stop), ct));
         return result;
     }
 

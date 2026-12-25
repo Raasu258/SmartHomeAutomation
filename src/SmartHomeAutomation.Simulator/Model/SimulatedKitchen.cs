@@ -121,6 +121,12 @@ internal sealed class SimulatedKitchen
     // Im Schrank oder im Korb. Ab da merkt sich nur noch die Steuerung, wo es steht.
     public void PutAway(Cargo cargo) => _cargo.Remove(cargo);
 
+    // Wohin ein Arm beim Testen zeigt: zum nächsten Herd. Ohne Herd zur Seite.
+    public (double Angle, double Distance) TestDirection(Placement arm) =>
+        _layout.Where(s => s.Kind == StationKind.Hob).MinBy(s => SwingArm.DistanceTo(s.Placement, arm)) is { } hob
+            ? (SwingArm.AngleTo(hob.Placement, arm), Math.Min(SwingArm.DistanceTo(hob.Placement, arm), DrainArm.MaxReach))
+            : (90, SwingArm.Reach);
+
     public LayoutStation? FindInLayout(Guid id) => _layout.FirstOrDefault(s => s.Id == id);
 
     // Kommt alle paar Sekunden, meist unverändert. Vorhandene Geräte behalten deshalb ihren Zustand (Füllstand, Arbeit).

@@ -44,14 +44,47 @@ internal abstract class VirtualShelf(LayoutStation layout, SimulatedKitchen kitc
     {
         _moves.Clear();
         Container = null;
-        var (along, height) = Exit;
-        _isAtExit = Math.Abs(Shuttle.Along - along) < 0.01 && Shuttle.Height > height - 0.01;
+        _isAtExit = IsShuttleAtExit;
         if (command.Action == StationAction.Store)
             PlanStore(command.Slot!.Value, IsFrozen(command));
         else
         {
             _load = null;
             PlanTake(command);
+        }
+    }
+
+    private bool IsShuttleAtExit => Exit is var (along, height) && Math.Abs(Shuttle.Along - along) < 0.01 && Shuttle.Height > height - 0.01;
+
+    protected override void StartTest()
+    {
+        _moves.Clear();
+        if (IsShuttleAtExit)
+            Then(time => Shuttle.DriveTo(BesideExit, Shuttle.Height, time));
+    }
+
+    // Ruhestellung ist vor dem ersten Fach.
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time)
+    {
+        var shelf = ShelfOf(isFrozen: false);
+        var home = shelf.PositionOf(1);
+        switch (part)
+        {
+            case Signal.Pusher:
+                _rollers = isOut ? 1 : 0;
+                return true;
+            case Signal.Hatch:
+                _hatch = StepperMotor.Approach(_hatch, isOut ? 1 : 0, HatchSpeed * time.TotalSeconds);
+                return _hatch == (isOut ? 1 : 0);
+            case var _ when !_moves.IsDone:   // erst von der Ablage an der Luke weg
+                _moves.Advance(time);
+                return false;
+            case Signal.Fork:
+                return (Shuttle.Reach > 0 || Shuttle.DriveTo(home.Along, home.Height, time)) && Shuttle.MoveFork(isOut, time);
+            case Signal.MotorStep:
+                return Shuttle.DriveTo(isOut ? shelf.PositionOf(shelf.Columns).Along : home.Along, home.Height, time);
+            default:
+                return Shuttle.DriveTo(home.Along, isOut ? shelf.PositionOf(shelf.Places).Height : home.Height, time);
         }
     }
 

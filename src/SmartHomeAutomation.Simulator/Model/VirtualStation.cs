@@ -5,11 +5,12 @@ namespace SmartHomeAutomation.Simulator.Model;
 // Was alle Geräte gemeinsam haben: einen Befehl nach dem anderen annehmen, Störungen, genau ein Ergebnis pro Befehl.
 // Ein echtes Gerät (ESP32) braucht genau dieselbe Logik.
 //
-// Neues Gerät = Unterklasse mit CanDo, Start und Work, dazu eine Zeile in SimulatedKitchen.Create.
+// Neues Gerät = Unterklasse mit CanDo, Start und Work, dazu eine Zeile in SimulatedKitchen.Create. Zum Testen einzelner Bauteile MovePart.
 internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen kitchen)
 {
     private Guid? _lastCommandId;
     private string? _error;
+    private TimeSpan _tested;
 
     public LayoutStation Layout { get; set; } = layout;
     public bool IsWorking => Current is not null;
@@ -56,12 +57,17 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             return;
         }
         Current = command;
-        Start(command);
+        if (command.Action == StationAction.Test)
+            StartTest();
+        else
+            Start(command);
     }
 
     public void Advance(TimeSpan time)
     {
-        if (Current is { } command)
+        if (Current is { Action: StationAction.Test } test)
+            Test(test.Part!.Value, TimeSpan.FromSeconds(test.Seconds!.Value), time);
+        else if (Current is { } command)
             Work(command, time);
         else
             Idle(time);
@@ -95,6 +101,8 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     protected virtual string? Missing(StationCommand command) => null;   // kann es, aber gerade fehlt etwas
     protected virtual void Start(StationCommand command) { }
     protected abstract void Work(StationCommand command, TimeSpan time);   // ruft am Ende Finish oder Fail auf
+    protected virtual void StartTest() { }
+    protected virtual bool MovePart(Signal part, bool isOut, TimeSpan time) => true;   // ein Stück aus der Ruhestellung heraus oder zurück. true = ist da
     protected virtual void Idle(TimeSpan time) { }                         // gerade kein Befehl
     protected virtual void Disturb(StationAction fault) { }                // Störung, die nur dieses Gerät kennt
     protected virtual void Repair() { }
@@ -103,6 +111,14 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     protected virtual decimal? DosedSoFar => null;
     protected virtual bool NeedsPot => true;
     protected virtual Guid PotPlace(StationCommand command) => Layout.Id;  // wo der Topf dafür stehen muss
+
+    private void Test(Signal part, TimeSpan duration, TimeSpan time)
+    {
+        if (_tested < duration)
+            _tested += MovePart(part, isOut: true, time) ? time : TimeSpan.Zero;
+        else if (MovePart(part, isOut: false, time))
+            Finish();
+    }
 
     protected void Finish() => End(succeeded: true, error: null);
 
@@ -132,6 +148,13 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             return _error;
         if (Current is not null)
             return Mark("Die Station arbeitet noch.");
+        if (command.Action == StationAction.Test)
+        {
+            _tested = TimeSpan.Zero;
+            return command is not { Part: { } part, Seconds: > 0 and <= StationTest.MaxSeconds } || !Wiring.TestablePartsOf(Layout.Kind).Contains(part)
+                ? Mark("Diesen Befehl kennt die Station nicht.")
+                : kitchen.CargoAt(Layout.Id) is null ? null : Mark("Hier steht noch etwas. Zuerst aufräumen.");
+        }
         if (!CanDo(command))
             return Mark("Diesen Befehl kennt die Station nicht.");
         if (Missing(command) is { } missing)

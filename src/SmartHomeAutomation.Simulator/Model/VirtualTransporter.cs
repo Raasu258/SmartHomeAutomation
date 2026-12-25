@@ -127,6 +127,30 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
             EmptyBox(Box!, target, time);
     }
 
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time)
+    {
+        switch (part)
+        {
+            case Signal.SliderStep:
+                return Reach(0, time) && SlideTo(isOut ? Layout.Placement.Width / 2 - 0.1 : 0, time);
+            case Signal.Pusher:
+                return Reach(isOut ? BeltSlider.Home : 0, time);   // bis zur Mitte des Bands
+            case Signal.Magnet:
+                _isHolding = isOut;
+                return true;
+        }
+        if (!isOut)
+        {
+            _motor.Stop();
+            return true;
+        }
+        _isForward = true;
+        var load = MotorLoad.OnBelt(0, Layout.Placement.Width);
+        for (; time > TimeSpan.Zero; time -= Motor.Tick)
+            _motor.Move(Power, load, loadKg: 0, distance: 1, Math.Min(Motor.Tick.TotalSeconds, time.TotalSeconds));
+        return true;
+    }
+
     private void PlanMove(Pot pot, LayoutStation target)
     {
         _moves.Clear();
@@ -174,20 +198,23 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
             if (_isHolding && _side == side)
                 return true;
             (_isHolding, _side) = (false, side);
-            var (along, distance) = (SideOf(pot.Position).Along, BeltSlider.Speed * time.TotalSeconds);
-            _isSliding = Math.Abs(along - _sliderAlong) > distance;
-            _sliderAlong = _isSliding ? _sliderAlong + Math.Sign(along - _sliderAlong) * distance : along;
-            return !_isSliding;
+            return SlideTo(SideOf(pot.Position).Along, time);
         });
         _moves.Then(time => _isHolding || Reach(ReachTo(pot.Position), time));
         _moves.ThenDo(() => _isHolding = true);
     }
 
+    private bool SlideTo(double along, TimeSpan time)
+    {
+        _sliderAlong = StepperMotor.Approach(_sliderAlong, along, BeltSlider.Speed * time.TotalSeconds);
+        _isSliding = _sliderAlong != along;
+        return !_isSliding;
+    }
+
     private bool Reach(double reach, TimeSpan time)
     {
-        var step = BeltSlider.ArmSpeed * time.TotalSeconds;
-        _isReaching = Math.Abs(reach - _reach) > step;
-        _reach = _isReaching ? _reach + Math.Sign(reach - _reach) * step : reach;
+        _reach = StepperMotor.Approach(_reach, reach, BeltSlider.ArmSpeed * time.TotalSeconds);
+        _isReaching = _reach != reach;
         return !_isReaching;
     }
 

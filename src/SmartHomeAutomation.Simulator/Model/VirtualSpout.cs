@@ -45,6 +45,9 @@ internal sealed class VirtualSpout(LayoutStation layout, SimulatedKitchen kitche
             Finish();
     }
 
+    protected override bool MovePart(Signal part, bool isOut, TimeSpan time) =>
+        _arm.MoveTo(isOut ? Kitchen.TestDirection(Layout.Placement).Angle : SwingArm.Parked, time);
+
     protected override void Idle(TimeSpan time)
     {
         _isOverPot = false;

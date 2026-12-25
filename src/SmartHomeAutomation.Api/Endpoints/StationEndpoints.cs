@@ -37,6 +37,8 @@ internal static class StationEndpoints
         stations.MapPost("/{id:guid}/refill", Refill);
         stations.MapPost("/{id:guid}/reset", Reset);
 
+        stations.MapPost("/{id:guid}/test", Test);
+
         // Störungen zum Üben, nur im Simulator
         stations.MapPost("/{id:guid}/break", Break);
         stations.MapPost("/{id:guid}/cut-water", CutWater);
@@ -112,6 +114,10 @@ internal static class StationEndpoints
 
     private static Task<Results<NoContent, NotFound>> Reset(Guid id, IStationService service, CancellationToken ct) =>
         SendAsync(id, StationAction.Reset, service, ct);
+
+    private static async Task<Results<Ok<StationTestDto>, NotFound>> Test(
+        Guid id, TestStationRequest request, IStationService service, CancellationToken ct) =>
+        await service.TestAsync(id, request, ct) is { } test ? TypedResults.Ok(test) : TypedResults.NotFound();
 
     private static Task<Results<NoContent, NotFound>> Break(Guid id, IStationService service, CancellationToken ct) =>
         SendAsync(id, StationAction.Break, service, ct);

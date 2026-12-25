@@ -390,9 +390,19 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 | Geht | Wo |
 |---|---|
 | Geräte an eine Steuerung anschließen, Pins umstecken | Bauen → Gerät oder Steuerung antippen |
-| zusehen, was auf jeder Leitung liegt | dort, während die Demo läuft (Tempo 1× bis 10×) |
+| **ein einzelnes Teil bewegen**: Arm schwenken, pumpen, Klappe öffnen … | Bauen → Gerät antippen → Testen |
+| zusehen, was auf jeder Leitung liegt | dort, beim Testen oder während die Demo läuft (Tempo 1× bis 10×) |
 | eine Steuerung abstürzen lassen, Leck, Wasser weg, Sieb verstopft | dort, "Störung auslösen" und die Knöpfe daneben |
 | einem einzelnen Gerät einen Befehl schicken | im Terminal, siehe unten |
+
+**Testen** fährt ein Teil aus der Ruhestellung heraus, lässt es ein paar Sekunden so und bringt es zurück. Unter "Nachrichten" steht danach, was
+genau über MQTT hin- und herging. Mit einem echten Gerät ist das der erste Schritt nach dem Verkabeln: Dreht der richtige Motor, und in die
+richtige Richtung?
+
+- Heizen, Dosieren und Wasser lassen sich so nicht testen. Ohne Topf wäre das gefährlich oder eine Sauerei.
+- Es geht nur, wenn nichts kocht und an dem Gerät nichts mehr steht. Not-Aus beendet auch einen Test.
+- Welches Gerät was kann, steht in `Wiring.TestablePartsOf`. Ein neues Teil braucht dort einen Eintrag, einen Fall in `MovePart` des virtuellen
+  Geräts und einen Namen in `testPanel.js`.
 
 **Eigenen Code auf den virtuellen ESP32 laden geht nicht.** Der Simulator spielt nur nach, was ein ESP32 nach außen tut. Sein Verhalten steht als C# in
 `Simulator/Model/`, zum Beispiel `VirtualDrain.cs`. Eigene Programme testet man auf einem echten ESP32 am selben Broker, siehe "Eine echte Station bauen".
@@ -465,6 +475,7 @@ Befehle je Gerät:
 | Band | `EmptyBox` | `targetStationId` (Topf), `fromStationId` (Schrank, Aufzug oder Spülmaschine: wohin sie danach leer kommt). Eine Wiederholung macht dort weiter, wo die Dose steht |
 | Schränke | `TakeContainer` | der ganze Behälter aus Fach `slot`, `amount`: so viel ist darin. Zurück mit `Store` und `isFrozen` |
 | Greifer | `EmptyBox` | was vor `targetStationId` auf dem Band steht, in den Topf dort. Mit `amount` und `unit` nur so viel |
+| alle, die sich bewegen | `Test` | `part` (Name der Leitung, siehe `Wiring.cs`), `seconds` (1 bis 10). Nur dieses Teil bewegen, so lange so lassen, zurück in die Ruhestellung. Nie heizen oder etwas ausschütten |
 | Band | `Clear` | Jemand hat weggenommen, was bei `fromStationId` stand. Kein `result` |
 | alle (`Refill` nur Dosierer) | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
 
@@ -502,7 +513,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
    `VirtualDishwasher.cs` die Spülmaschine, `VirtualDrain.cs` der Abgießer.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
    `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `reach.js` (Schubkette und Teleskoprohr), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `picker.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
-   `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
+   `testPanel.js`, `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, `DishPlanTests`, `HygieneTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.
 

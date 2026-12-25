@@ -468,6 +468,31 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
             (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!.Problems.Count == 0);
     }
 
+    // Die Nachrichten kommen mit zurück, damit man sieht, was ein eigenes Gerät verstehen muss.
+    [Fact]
+    public async Task SinglePart_CanBeTested_ButHeatCannot()
+    {
+        var mixer = await CreateStationAsync(new StationRequest("Rührer", StationKind.Mixer, Somewhere));
+        var hob = await CreateStationAsync(new StationRequest("Herd", StationKind.Hob, Somewhere));
+        Assert.Equal([Signal.MotorSpeed], mixer.TestableParts);
+        Assert.Empty(hob.TestableParts);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.All(s => s.State is not null));
+
+        var test = await ReadAsync<StationTestDto>(await TestAsync(mixer.Id, Signal.MotorSpeed));
+        Assert.True(test.Succeeded, test.Error);
+        Assert.EndsWith($"{mixer.Id}/command", test.Topic);
+        Assert.Contains("\"action\":\"Test\"", test.Sent);
+        Assert.Contains("\"part\":\"MotorSpeed\"", test.Sent);
+        Assert.Contains("\"succeeded\":true", test.Received);
+
+        await AssertStatusAsync(await TestAsync(hob.Id, Signal.Heater), HttpStatusCode.Conflict);
+        await AssertStatusAsync(await TestAsync(mixer.Id, Signal.MotorSpeed, seconds: 11), HttpStatusCode.BadRequest);
+        await AssertStatusAsync(await TestAsync(Guid.NewGuid(), Signal.MotorSpeed), HttpStatusCode.NotFound);
+
+        Task<HttpResponseMessage> TestAsync(Guid id, Signal part, int seconds = 1) =>
+            _http.PostAsJsonAsync($"{Stations}/{id}/test", new TestStationRequest(part, seconds), Json);
+    }
+
     [Fact]
     public async Task Wires_CanBeChangedOverTheApi_AndFollowTheController()
     {
@@ -496,8 +521,6 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await AssertStatusAsync(await _http.PutAsJsonAsync($"{Stations}/{Guid.NewGuid()}/controller", new ConnectStationRequest(null), Json), HttpStatusCode.NotFound);
 
         async Task<StationDto> FindAsync() => (await GetLiveAsync()).Stations.Single(s => s.Station.Id == hob.Id).Station;
-        async Task<StationDto> CreateStationAsync(StationRequest request) =>
-            await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, request));
     }
 
     [Fact]
@@ -612,6 +635,9 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
             () => $"{run?.Status}: {run?.Message} {string.Join(" | ", run?.Questions.Select(q => q.Message) ?? [])}");
         return run!;
     }
+
+    private async Task<StationDto> CreateStationAsync(StationRequest request) =>
+        await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, request));
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, Func<string>? describe = null)
     {

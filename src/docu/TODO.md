@@ -49,7 +49,8 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
 Reihenfolge: erst einfache Rezepte mit den jetzigen Schritten und Stationen, später ein Roboterarm fürs Schneiden und eine Kamera, die prüft,
 ob stimmt, was eine Station meldet.
 
-- **Programm für den ESP32.** Kann sich aus dem `layout` selbst einrichten (`controllerId`, `pins`).
+- **Programm für den ESP32.** Kann sich aus dem `layout` selbst einrichten (`controllerId`, `pins`). Am besten mit dem Befehl `Test` anfangen: ein Motor, ein
+  Knopf im Browser.
 - **Erste echte Station.** Am einfachsten ein Dosierer (ESP32, Waage, Schnecke): kein Strom am Herd, Fehler sind harmlos.
   Nachrichten und Regeln stehen in [`simulated-kitchen.md`](simulated-kitchen.md).
 - **Die eigene Küche nachbauen.** Maße eintragen und schauen, ob das Band überall hinkommt. Bei einer Küche über Eck fehlt noch ein
@@ -75,6 +76,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ 3D-Küche: Einzelne Teile testen (Bauen → Gerät → Testen), mit den MQTT-Nachrichten dazu.
 - ✅ 3D-Küche: Abgießer mit Sieb, Pumpe und eigener Steuerung. Im Topf sieht man, wie viel darin ist.
 - ✅ Liste der Gerichte, die die Küche kochen kann → [`dishes.md`](dishes.md).
 - ✅ 3D-Küche: Schubketten statt Stangen, die aus dem Nichts kommen.
