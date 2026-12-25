@@ -100,13 +100,13 @@ export class KitchenScene {
         }
 
         const pots = this.#findPots(live);
-        this.#assign(this.#pots, pots, target => target, () => ({ group: createPot() }));
-        const boxes = findBoxes(live, pots);
+        const boxes = findBoxes(live, pots.map(p => p.position));
         const create = model => {
             const tiltable = createTiltable(model);
             tiltable.group.rotation.order = 'YXZ';   // erst drehen, dann kippen
             return tiltable;
         };
+        this.#assign(this.#pots, pots, target => target.position, () => create({ group: createPot() }));
         this.#assign(this.#boxes, boxes.filter(b => !b.item), target => target.position, () => create(createBox()));
         this.#assign(this.#containers, boxes.filter(b => b.item), target => target.position, () => create(createContainer()));
         this.#links.show(live);
@@ -197,18 +197,18 @@ export class KitchenScene {
     // Die Geräte melden, wo die Töpfe sind. Ohne Band stellt ihn ein Mensch dorthin, wo gerade gearbeitet wird.
     #findPots(live) {
         const stations = live.stations.map(s => s.station);
-        const surface = station => station.placement.y + (['Hob', 'Serving'].includes(station.kind) ? station.placement.height : 0.02);
-        const pots = live.stations.flatMap(s => s.state?.pots ?? []).map(({ x, y, z, at }) => {
+        const surface = station => station.placement.y + (['Hob', 'Serving'].includes(station.kind) ? station.placement.height : 0.05);
+        const pots = live.stations.flatMap(({ station: holder, state }) => (state?.pots ?? []).map(({ x, y, z, at, tilt }) => {
             const station = stations.find(s => s.id === at);
-            return new THREE.Vector3(x, station ? surface(station) : y, z);
-        });
+            return { position: new THREE.Vector3(x, station ? surface(station) : y, z), tilt: THREE.MathUtils.degToRad(tilt), turn: THREE.MathUtils.degToRad(tilt ? holder.placement.rotation : 0) };
+        }));
         if (stations.some(s => s.kind === 'Transporter') || !isActive(live.run))
             return pots;
 
         const places = stations.filter(s => KINDS[s.kind]?.device && !isQuiet(s.kind));
         const worked = live.run.steps.findLast(step => step.state !== 'Open' && places.some(s => s.id === step.stationId));
         const at = places.find(s => s.id === worked?.stationId);
-        return at ? [new THREE.Vector3(at.placement.x, surface(at), at.placement.z)] : [];
+        return at ? [{ position: new THREE.Vector3(at.placement.x, surface(at), at.placement.z), tilt: 0, turn: 0 }] : [];
     }
 
     // Verteilt die gemeldeten Orte auf die Modelle: jeder Ort an das nächste. So gleitet ein Topf weiter, statt mit einem
@@ -240,11 +240,16 @@ export class KitchenScene {
         this.#lastFrame = now;
         for (const item of this.#items.values())
             item.update(item.live, seconds);
+        this.#links.animate(seconds);
 
         // Dosen kippen etwas weicher, als sie fahren.
         const step = Math.min(1, seconds * 4);
-        for (const { model, target, glide } of this.#pots)
-            model.group.position.set(...glide.to(...target).step(seconds));
+        for (const { model, target, glide } of this.#pots) {
+            const [x, y, z, tilt] = glide.to(...target.position, target.tilt).step(seconds);
+            model.group.position.set(x, y, z);
+            model.group.rotation.y = target.turn;
+            model.pivot.rotation.x = tilt;
+        }
         for (const { model, target, glide } of [...this.#boxes, ...this.#containers]) {
             model.setFull?.(target.isFull);
             if (target.item)
@@ -371,7 +376,7 @@ function findBoxes(live, pots) {
     return live.stations.filter(s => s.state?.box).map(({ station, state: { box: { x, y, z, isFull, isTipping, tilt, productId } } }) => {
         const position = new THREE.Vector3(x, y, z);
         const item = productId ? contents.find(c => c.productId === productId && c.isOut) ?? contents.find(c => c.productId === productId) ?? { productId, amount: 0 } : null;
-        const turn = THREE.MathUtils.degToRad(station.kind === 'Gripper' ? station.placement.rotation : 0);
+        const turn = THREE.MathUtils.degToRad(['Gripper', 'Dishwasher'].includes(station.kind) ? station.placement.rotation : 0);
         const pot = isTipping && pots.toSorted((a, b) => a.distanceTo(position) - b.distanceTo(position))[0];
         if (!pot)
             return { position, tilt: THREE.MathUtils.degToRad(tilt), flip: 0, turn, isFull, item };

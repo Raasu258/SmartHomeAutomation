@@ -1,8 +1,9 @@
-// Verbindungen zwischen den Stationen: Wasserleitung, kleine Bänder von der Luke zum Band oder Aufzug und Kabel zu den Steuerungen.
+// Verbindungen zwischen den Stationen: Wasserleitung, Rollenbahnen von der Luke zum Band oder Aufzug und Kabel zu den Steuerungen.
 // Ihr Weg steht nicht im Bauplan, sondern ergibt sich daraus, wo die Stationen stehen.
 import * as THREE from 'three';
 import { material, box, STEEL } from './shapes.js';
 import { handsOver, isOnMains } from './kinds.js';
+import { createRollers } from './models.js';
 
 export class Links {
     #scene; #key = ''; #links = [];   // { id, group, update? }
@@ -20,7 +21,12 @@ export class Links {
             this.#build(live.stations.map(s => s.station));
         }
         for (const { id, update } of this.#links)
-            update?.(live.stations.find(s => s.station.id === id)?.state);
+            update?.(live.stations.find(s => s.station.id === id)?.state, live);
+    }
+
+    animate(seconds) {
+        for (const { animate } of this.#links)
+            animate?.(seconds);
     }
 
     #build(stations) {
@@ -33,8 +39,8 @@ export class Links {
         for (const station of stations) {
             if (isOnMains(station.kind) && sinks.length > 0)
                 this.#add(station.id, createPipe(routeFromSink(station.placement, sinks)));
-            if (handsOver(station.kind) && station.access?.isConnected)
-                this.#add(station.id, createFeeder(hatchOf(station, stations), exitOf(station, stations)));
+            if (handsOver(station.kind) && station.kind !== 'Dishwasher' && station.access?.isConnected)   // sie hat einen Wendearm
+                this.#add(station.id, createFeeder(hatchOf(station, stations), exitOf(station, stations), station.access.liftId));
         }
     }
 
@@ -113,18 +119,27 @@ function backOf(place) {
     return { x: place.x - Math.sin(angle) * back, z: place.z - Math.cos(angle) * back };
 }
 
-// ---- Kleines Band: bringt eine Dose von der Luke eines Schranks aufs große Band oder in den Aufzug ----
+// ---- Rollenbahn: bringt etwas von der Luke eines Schranks aufs Band oder in den Aufzug ----
 
-function createFeeder(from, to) {
+function createFeeder(from, to, liftId) {
     const group = new THREE.Group();
-    const length = from.distanceTo(to);
-    const width = 0.15;
-    group.add(box(width, 0.012, length, material(0x2f3438), 0, -0.014));
+    const [length, width] = [from.distanceTo(to), 0.15];
+    const spin = createRollers(group, length, width, 0);
     for (const side of [-1, 1])
-        group.add(box(0.008, 0.03, length, material(0x7d878f, STEEL), side * width / 2, -0.018));
+        group.add(box(length, 0.03, 0.008, material(0x7d878f, STEEL), 0, -0.03, side * width / 2));
     group.position.copy(from).lerp(to, 0.5);
-    group.lookAt(to);
-    return { group };
+    group.rotation.y = -Math.atan2(to.z - from.z, to.x - from.x);   // x zeigt von der Luke hinaus
+    let direction = 0;
+    return {
+        group,
+        update(state, live) {
+            // Am Aufzug laufen sie mit, wenn die Kabine auf dieser Höhe steht und dort etwas hinein- oder hinausrollt.
+            const lift = live.stations.find(s => s.station.id === liftId)?.state;
+            const isLiftHere = lift?.rollers && Math.abs(lift.height - from.y) < 0.03;
+            direction = state?.rollers || (isLiftHere ? -lift.rollers : 0);
+        },
+        animate: seconds => spin(direction, seconds),
+    };
 }
 
 // Wohin ein Schrank etwas hinausschiebt: in den Aufzug oder aufs Band. null = ohne Band

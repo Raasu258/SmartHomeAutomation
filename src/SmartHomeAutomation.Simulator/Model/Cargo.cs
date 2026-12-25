@@ -24,5 +24,6 @@ internal abstract class Cargo
     public Guid? HolderId { get; set; }   // null = noch nirgends
     public Point Position { get; set; }
     public abstract double Kilograms { get; }
+    public double Tilt { get; set; }      // Grad, solange ein Greifer oder der Wendearm es hält
     public virtual bool IsLoose => true;   // kann mitgenommen werden. false = steht fest an seinem Platz
 }

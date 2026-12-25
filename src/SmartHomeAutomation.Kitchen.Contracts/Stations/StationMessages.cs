@@ -101,7 +101,9 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 // Height: Boden der Kabine (Aufzug) oder des Korbs (Spülmaschine) über dem Fußboden.
 // Shuttle (Schränke): wo der Wagen vor den Fächern ist und was er trägt.
-// Gripper: wo der Greifer ist (GripperRail).
+// Gripper: wo der Greifer ist (GripperRail). Bei der Spülmaschine: wo ihr Wendearm ist.
+// Slider (Band): wo der Schieber ist (BeltSlider).
+// Rollers (Aufzug, Schränke): Die Rollen in der Kabine oder an der Luke laufen und bewegen, was darauf steht. 1 = hinaus, -1 = herein.
 // Rail (Gewürzkarussell): welcher Platz gerade vorne steht, siehe Carousel.
 // Arm (Gewürzkarussell, Auslauf): wohin der Arm zeigt, in Grad (SwingArm).
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
@@ -120,6 +122,8 @@ public sealed record StationState(
     double? Rail = null,
     ShuttleState? Shuttle = null,
     GripperState? Gripper = null,
+    SliderState? Slider = null,
+    int? Rollers = null,
     double? Height = null,
     double? Arm = null);
 
@@ -132,7 +136,11 @@ public sealed record ShuttleState(double Along, double Height, double Reach, int
 public sealed record GripperState(double Along, double Side, double Height, bool IsClosed, bool IsPouring);
 
 // At: die Station, auf der er steht. null = unterwegs oder an einer Luke.
-public sealed record PotState(double X, double Y, double Z, Guid? At);
+// Tilt: so weit hat ihn der Wendearm der Spülmaschine gedreht, in Grad.
+public sealed record PotState(double X, double Y, double Z, Guid? At, double Tilt = 0);
+
+// Along: wo er am Band steht, Reach: wie weit sein Arm ausgefahren ist, Side: auf welcher Seite er fährt (1 = vorne).
+public sealed record SliderState(double Along, double Reach, int Side, bool IsHolding);
 
 // ProductId: Es ist keine Dose, sondern der Behälter mit dieser Zutat. Tilt: so schräg hält ihn der Greifer, in Grad. IsTipping: Das
 // Band kippt die Dose aus, weil es keinen Greifer gibt.

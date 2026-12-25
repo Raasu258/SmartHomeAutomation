@@ -5,7 +5,7 @@ namespace SmartHomeAutomation.Simulator.Model;
 // Das Band. Trägt immer nur eins: einen Topf zu einer Station oder eine Dose zum Topf. Andere Töpfe stehen derweil auf ihren
 // Stationen und sind nicht im Weg.
 //
-//   Topf:  Station → aufs Band ziehen → fahren → auf die nächste Station schieben
+//   Topf:  Schieber fährt hin, Magnet an → von der Station aufs Band ziehen → fahren → auf die nächste Station schieben → Magnet aus
 //   Dose:  steht schon auf dem Band → zum Topf fahren → auskippen → leer zu Schrank, Aufzug oder Spülmaschine
 //
 // Was in einen Schrank, den Aufzug oder die Spülmaschine soll, bleibt davor auf dem Band stehen. Hereinholen müssen sie es selbst.
@@ -13,18 +13,25 @@ namespace SmartHomeAutomation.Simulator.Model;
 // Wo etwas steht, bleibt bei Not-Aus und Störung gemerkt. Eine Wiederholung macht deshalb dort weiter, wo es stehen blieb.
 internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
-    private const double PusherSpeed = 0.2;                                       // m/s, eigener kleiner Antrieb
     private static readonly TimeSpan TippingTime = TimeSpan.FromSeconds(4);
 
     private readonly Motor _motor = new();
+    private readonly MoveList _moves = new();
     private Pot? _pot;          // wird gerade gefahren
     private TimeSpan _tipped;
-    private bool _isPushing;
     private bool _isForward;
+
+    // Der Schieber, siehe BeltSlider
+    private double _sliderAlong;
+    private double _reach;
+    private int _side = 1;
+    private bool _isHolding;
+    private bool _isSliding;
+    private bool _isReaching;
 
     protected override bool NeedsPot => false;
 
-    private MotorDrive Drive => Layout.Drive ?? MotorDrive.Default;
+    private MotorDrive Power => Layout.Drive ?? MotorDrive.Default;
     private BeltTrack Track => BeltTrack.Of(Layout.Placement);
     private Box? Box => Kitchen.CargoAt(Layout.Id) as Box;
 
@@ -34,14 +41,20 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
 
     private double Surface => BeltAccess.SurfaceOf(Layout.Placement);
 
-    public override StationState GetState() => base.GetState() with { Motor = _motor.State };
+    public override StationState GetState() => base.GetState() with
+    {
+        Motor = _motor.State,
+        Slider = new SliderState(Math.Round(_sliderAlong, 3), Math.Round(_reach, 3), _side, _isHolding)
+    };
 
     protected override double Read(Signal signal) => signal switch
     {
         Signal.MotorStep => StepperMotor.StepsPerSecond(_motor.Speed),
         Signal.MotorDirection => _isForward ? 1 : 0,
         Signal.MotorEnable => _motor.Speed > 0 ? 1 : 0,
-        Signal.Pusher => _isPushing ? 1 : 0,
+        Signal.Pusher => _isReaching ? 1 : 0,
+        Signal.SliderStep => _isSliding ? StepperMotor.StepsPerSecond(BeltSlider.Speed) : 0,
+        Signal.Magnet => _isHolding ? 1 : 0,
         Signal.Tipper => Box is { IsTipping: true } ? 1 : 0,
         Signal.EndStop => Kitchen.Pots.Any(p => !p.IsLoose) ? 1 : 0,
         _ => 0
@@ -50,7 +63,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
     protected override void Idle(TimeSpan time)
     {
         _motor.Stop();
-        _isPushing = false;
+        (_isSliding, _isReaching) = (false, false);
     }
 
     protected override bool CanDo(StationCommand command) => command switch
@@ -96,6 +109,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
             }
             _pot!.At = null;
             Kitchen.Put(_pot, Layout.Id, _pot.Position);
+            PlanMove(_pot, Kitchen.FindInLayout(command.TargetStationId!.Value)!);
         }
     }
 
@@ -106,29 +120,94 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         else if (Kitchen.FindInLayout(command.TargetStationId!.Value) is not { } target)
             Fail(Mark("Die Zielstation gibt es nicht mehr."));
         else if (command.Action == StationAction.MovePot)
-            MovePot(_pot!, target, time);
+            MovePot(time);
         else if (command.Action == StationAction.MoveBox)
             MoveBox(Box!, target, time);
         else
             EmptyBox(Box!, target, time);
     }
 
-    private void MovePot(Pot pot, LayoutStation target, TimeSpan time)
+    private void PlanMove(Pot pot, LayoutStation target)
     {
+        _moves.Clear();
+        _isHolding = false;
         var staysOnBelt = target.Kind.HandsOver() || target.Kind == StationKind.Lift;
-        var goal = staysOnBelt ? Before(target) : OnBelt((target.Placement.X, target.Placement.Z));
-        Move(pot, goal, time);
-        if (pot.Position != goal)
-            return;
+        var (entry, exit) = (OnBelt(Track.ClosestTo(pot.Position.X, pot.Position.Z)), OnBelt(Track.ClosestTo(target.Placement.X, target.Placement.Z)));
+        var isOnBelt = pot.Position.DistanceTo(entry) < 0.001;
+
+        // Nach einem Not-Aus steht er vielleicht schon halb auf der Station, zu der er soll. Dann geht es einfach weiter.
+        if (!isOnBelt && (staysOnBelt || entry.DistanceTo(exit) >= 0.001))
+        {
+            ThenGrab(pot, pot.Position);
+            _moves.Then(time => Slide(pot, entry, time));
+        }
+        _moves.Then(time => Drive(pot, exit, time));
         if (!staysOnBelt)
-            Kitchen.Place(pot, target.Id);
-        Finish();
+        {
+            var goal = OnBelt((target.Placement.X, target.Placement.Z));
+            ThenGrab(pot, goal);
+            _moves.Then(time => Slide(pot, goal, time));
+            _moves.ThenDo(() => Kitchen.Place(pot, target.Id));
+        }
+        _moves.ThenDo(() => _isHolding = false);
+        _moves.Then(time => Reach(0, time));
     }
+
+    private void MovePot(TimeSpan time)
+    {
+        _moves.Advance(time);
+        if (_isHolding)
+            (_sliderAlong, _reach) = (SideOf(_pot!.Position).Along, ReachTo(_pot.Position));
+        if (_moves.IsDone)
+            Finish();
+    }
+
+    // ---- Schieber ----
+
+    // Auf die Seite gegenüber von station fahren, Arm bis an den Topf, Magnet an.
+    private void ThenGrab(Pot pot, Point station)
+    {
+        var side = SideOf(station).Side > 0 ? -1 : 1;
+        _moves.Then(time => _isHolding && _side == side || Reach(0, time));
+        _moves.Then(time =>
+        {
+            if (_isHolding && _side == side)
+                return true;
+            (_isHolding, _side) = (false, side);
+            var (along, distance) = (SideOf(pot.Position).Along, BeltSlider.Speed * time.TotalSeconds);
+            _isSliding = Math.Abs(along - _sliderAlong) > distance;
+            _sliderAlong = _isSliding ? _sliderAlong + Math.Sign(along - _sliderAlong) * distance : along;
+            return !_isSliding;
+        });
+        _moves.Then(time => _isHolding || Reach(ReachTo(pot.Position), time));
+        _moves.ThenDo(() => _isHolding = true);
+    }
+
+    private bool Reach(double reach, TimeSpan time)
+    {
+        var step = BeltSlider.ArmSpeed * time.TotalSeconds;
+        _isReaching = Math.Abs(reach - _reach) > step;
+        _reach = _isReaching ? _reach + Math.Sign(reach - _reach) * step : reach;
+        return !_isReaching;
+    }
+
+    // Quer über den Rand des Bands, der Magnet hält den Topf.
+    private bool Slide(Pot pot, Point target, TimeSpan time)
+    {
+        pot.Position = pot.Position.Towards(target, BeltSlider.ArmSpeed * time.TotalSeconds);
+        _isReaching = pot.Position != target;
+        return !_isReaching;
+    }
+
+    private double ReachTo(Point pot) => BeltSlider.Home - (_side * SideOf(pot).Side + BeltSlider.PotRadius);
+
+    private (double Along, double Side) SideOf(Point point) => Footprint.ToLocal(point.X, point.Z, Layout.Placement);
+
+    // ---- Dosen ----
 
     private void MoveBox(Box box, LayoutStation target, TimeSpan time)
     {
-        Move(box, Before(target), time);
-        if (box.Position == Before(target))
+        if (Drive(box, Before(target), time))
             Finish();
     }
 
@@ -137,8 +216,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         var isFull = box.Grams > 0;
         var goal = isFull ? target : Kitchen.FindInLayout(Current!.FromStationId!.Value) ?? target;   // Schrank weg: Dose bleibt beim Topf
         var stop = Before(goal);
-        Move(box, stop, time);
-        if (box.Position != stop)
+        if (!Drive(box, stop, time))
             return;
 
         if (!isFull)
@@ -155,34 +233,24 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         (box.Grams, box.IsTipping) = (0, false);
     }
 
-    // Ein Stück weiter Richtung Ziel: erst aufs Band schieben, dann das Band entlang, dann hinunter zum Ziel.
-    private void Move(Cargo cargo, Point target, TimeSpan time)
+    // Das Band läuft, bis cargo bei exit steht. true = ist da
+    private bool Drive(Cargo cargo, Point exit, TimeSpan time)
     {
-        var exit = OnBelt(Track.ClosestTo(target.X, target.Z));
         var load = MotorLoad.OnBelt(cargo.Kilograms, Layout.Placement.Width);
-        _isPushing = false;
-        for (; time > TimeSpan.Zero && cargo.Position != target; time -= Motor.Tick)
+        for (; time > TimeSpan.Zero && cargo.Position != exit; time -= Motor.Tick)
         {
             var seconds = Math.Min(Motor.Tick.TotalSeconds, time.TotalSeconds);
-            var entry = OnBelt(Track.ClosestTo(cargo.Position.X, cargo.Position.Z));
-            var isAtExit = entry.DistanceTo(exit) < 0.001;
-            _isPushing = isAtExit || cargo.Position.DistanceTo(entry) >= 0.001;
-            if (_isPushing)
-            {
-                cargo.Position = cargo.Position.Towards(isAtExit ? target : entry, PusherSpeed * seconds);
-                continue;
-            }
-
             var start = OnBelt(Track.Start);
             _isForward = start.DistanceTo(exit) > start.DistanceTo(cargo.Position);
-            if (Drive.IsOverloaded(load))
+            if (Power.IsOverloaded(load))
             {
                 _motor.Stop();
                 BreakDown(Mark("Der Motor schafft das Gewicht nicht, das Band steht."));
-                return;
+                return false;
             }
-            cargo.Position = cargo.Position.Towards(exit, _motor.Move(Drive, load, cargo.Kilograms, cargo.Position.DistanceTo(exit), seconds));
+            cargo.Position = cargo.Position.Towards(exit, _motor.Move(Power, load, cargo.Kilograms, cargo.Position.DistanceTo(exit), seconds));
         }
+        return cargo.Position == exit;
     }
 
     private Point Before(LayoutStation station) => Kitchen.HandoverPoint(Layout, station);   // auf dem Band, direkt davor

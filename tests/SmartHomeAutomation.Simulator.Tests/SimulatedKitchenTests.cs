@@ -685,20 +685,63 @@ public class SimulatedKitchenTests
         Assert.True(icy.Temperature > 5);
     }
 
-    // Ein Topf fährt nicht quer durch die Küche, sondern zum Band, daran entlang und wieder herunter.
+    // Ein Topf fährt nicht quer durch die Küche, sondern zum Band, daran entlang und wieder herunter. Und nie von selbst: Auf dem Band
+    // bewegt ihn das Band, daneben der Schieber, der ihn mit seinem Magneten berührt.
     [Fact]
-    public void Pot_TravelsAlongTheBelt()
+    public void Pot_IsAlwaysMovedBySomething()
     {
         Do(_transporter, StationAction.TakePot);
         MovePotTo(_water);
         _kitchen.Receive(_transporter.Id, StationCommand.New(StationAction.MovePot, targetStationId: _hob.Id, fromStationId: _water.Id));
 
-        _kitchen.Advance(TimeSpan.FromSeconds(7));   // 0,3 m aufs Band schieben, anfahren, 1 m entlang
+        var (before, fastest) = (Pot.Position, 0.0);
+        while (_kitchen.TakeResults() is not [{ Result.Succeeded: true }])
+        {
+            _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+            var (position, state) = (Pot.Position, State(_transporter));
+            var slider = state.Slider!;
+            if (position.Z != before.Z)
+            {
+                Assert.True(slider.IsHolding, $"Bei {position} schiebt niemand");
+                Assert.Equal(before.X, position.X, 6);                             // erst quer, dann längs
+                Assert.Equal(position.X - _transporter.Placement.X, slider.Along, tolerance: 0.01);
+                Assert.Equal(BeltSlider.Home - (position.Z - 0.3) - BeltSlider.PotRadius, slider.Reach, tolerance: 0.01);   // der Magnet liegt am Topf an
+            }
+            if (position.X != before.X)
+                Assert.Equal(0.3, position.Z);
+            fastest = Math.Max(fastest, state.Motor!.Speed);
+            before = position;
+        }
 
-        var pot = Assert.Single(State(_transporter).Pots!);
-        Assert.InRange(pot.X, 0.9, 1.1);
-        Assert.Equal((0.3, null), (pot.Z, pot.At));
-        Assert.Equal((0.2, 1), (State(_transporter).Motor!.Speed, State(_transporter).Motor!.LoadKg));   // leerer Topf, volle Fahrt
+        Assert.Equal(0.2, fastest);
+        Assert.Equal(1, State(_transporter).Motor!.LoadKg);   // leerer Topf
+        Assert.Equal((2, 0, _hob.Id), (Pot.Position.X, Pot.Position.Z, Pot.At));
+        Assert.Equal((false, 0), (State(_transporter).Slider!.IsHolding, State(_transporter).Slider!.Reach));
+    }
+
+    // In den Korb kommt alles kopfüber, sonst bliebe Wasser darin stehen. Gedreht wird oben, wo Platz ist.
+    [Fact]
+    public void TurningArm_PutsThePotUpsideDownIntoTheRack()
+    {
+        var dishwasher = ApplyDishwasher();
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(dishwasher);
+        _kitchen.Receive(dishwasher.Id, StationCommand.New(StationAction.Store, slot: 1));
+
+        var (tilt, turnedAt) = (0.0, new List<double>());
+        while (_kitchen.TakeResults() is not [{ Result.Succeeded: true }])
+        {
+            _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+            if (_kitchen.Pots.SingleOrDefault() is not { } pot)
+                continue;
+            if (pot.Tilt != tilt)
+                turnedAt.Add(pot.Position.Y);
+            tilt = pot.Tilt;
+        }
+
+        Assert.Equal(180, tilt);
+        Assert.All(turnedAt, y => Assert.True(y > 1.5 + 0.2));
+        Assert.Empty(_kitchen.Pots);
     }
 
     // Damit nichts überschwappt: langsam anfahren, vor dem Ziel bremsen, genau dort stehen bleiben.

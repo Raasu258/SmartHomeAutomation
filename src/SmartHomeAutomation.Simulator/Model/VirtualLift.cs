@@ -4,12 +4,12 @@ namespace SmartHomeAutomation.Simulator.Model;
 
 // Der Aufzug zwischen Band und Schränken, die höher oder tiefer sind:
 //
-//   zur Ladung fahren → in die Kabine ziehen → zum Ziel fahren → hinausschieben
+//   zur Ladung fahren → Rollen ziehen sie in die Kabine → zum Ziel fahren → Rollen fahren sie hinaus
 //
 // In echt braucht er eine Bremse, die ohne Strom schließt. Sonst fällt die Kabine, sobald der Motor ausgeht.
 internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
-    private const double PusherSpeed = 0.2;   // m/s
+    private const double RollerSpeed = 0.15;   // m/s, der Boden der Kabine besteht aus angetriebenen Rollen
 
     private readonly Motor _motor = new();
     private double? _height;                  // Boden der Kabine über dem Fußboden. null = noch nie gefahren
@@ -23,7 +23,7 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
     private Point Cabin => new(Layout.Placement.X, Height, Layout.Placement.Z);
     private Cargo? Inside => Kitchen.CargoAt(Layout.Id);
 
-    public override StationState GetState() => base.GetState() with { Motor = _motor.State, Height = Math.Round(Height, 3) };
+    public override StationState GetState() => base.GetState() with { Motor = _motor.State, Height = Math.Round(Height, 3), Rollers = !_isPushing ? 0 : Inside is null ? -1 : 1 };
 
     protected override bool CanDo(StationCommand command) =>
         command is { Action: StationAction.Carry, FromStationId: { } from, TargetStationId: { } target }
@@ -100,7 +100,7 @@ internal sealed class VirtualLift(LayoutStation layout, SimulatedKitchen kitchen
     private bool Push(Cargo cargo, Point target, double seconds)
     {
         _isPushing = true;
-        cargo.Position = cargo.Position.Towards(target, PusherSpeed * seconds);
+        cargo.Position = cargo.Position.Towards(target, RollerSpeed * seconds);
         return cargo.Position == target;
     }
 

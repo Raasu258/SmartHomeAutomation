@@ -7,7 +7,11 @@ public enum Signal
     MotorDirection,
     MotorEnable,       // Motor bestromt
     MotorSpeed,        // Drehzahl (PWM)
-    Pusher,            // schiebt den Topf vom Band auf die Station und zurück, oder Topf und Dose aus dem Schrank
+    Pusher,            // Band: Arm des Schiebers. Aufzug und Schränke: Rollen, die etwas hinaus- oder hereinfahren
+    SliderStep,        // Wagen des Schiebers, am Band entlang
+    SliderDirection,
+    SliderHomeSwitch,
+    Magnet,            // hält den Topf am Arm fest
     Brake,             // hält den Aufzug fest. Strom an = offen, damit er ohne Strom nicht fällt
     LoadSensor,        // Lichtschranke: Es steht etwas in der Kabine
     Tipper,            // kippt die Dose aus
@@ -18,8 +22,8 @@ public enum Signal
     DepthStep,         // dritter Motor des Greifers: vor und zurück
     DepthDirection,
     DepthHomeSwitch,
-    Claw,              // Greifer zu
-    Tilt,              // Servo, der die Dose kippt
+    Claw,              // Greifer oder Wendearm: Klaue zu
+    Tilt,              // Servo, der die Dose kippt, oder alles in der Spülmaschine auf den Kopf stellt
     Fork,              // Gabel des Shuttles: zieht ein Fach heraus und schiebt es zurück
     EndStop,           // Schalter: Topf steht an der Station
     OutletDrive,       // öffnet an der Luke den Auslass eines Behälters, damit die Zutat in die Dose läuft
@@ -55,7 +59,8 @@ public static class Wiring
     public static IReadOnlyList<Signal> SignalsOf(StationKind kind) => kind switch
     {
         StationKind.Transporter =>
-            [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Pusher, Signal.Tipper, Signal.EndStop],
+            [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Tipper, Signal.EndStop,
+             Signal.Pusher, Signal.SliderStep, Signal.SliderDirection, Signal.SliderHomeSwitch, Signal.Magnet],
         StationKind.Gripper =>
         [
             Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch,
@@ -71,7 +76,7 @@ public static class Wiring
         StationKind.Dishwasher =>
         [
             Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.Pusher,
-            Signal.Door, Signal.Program, Signal.ProgramRunning
+            Signal.Door, Signal.Program, Signal.ProgramRunning, Signal.Claw, Signal.Tilt
         ],
         StationKind.Doser => [Signal.MotorSpeed, Signal.ScaleClock, Signal.ScaleData],
         StationKind.Water => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor],
@@ -89,7 +94,7 @@ public static class Wiring
 
     public static PinMode ModeOf(Signal signal) => signal switch
     {
-        Signal.HomeSwitch or Signal.HeightHomeSwitch or Signal.DepthHomeSwitch or Signal.ProgramRunning or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
+        Signal.HomeSwitch or Signal.HeightHomeSwitch or Signal.DepthHomeSwitch or Signal.SliderHomeSwitch or Signal.ProgramRunning or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
         Signal.PressureSensor or Signal.TemperatureSensor or Signal.FreezerSensor => PinMode.Analog,
         _ => PinMode.Output
     };

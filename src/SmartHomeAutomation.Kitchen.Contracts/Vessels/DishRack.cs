@@ -4,6 +4,10 @@ namespace SmartHomeAutomation.Kitchen.Contracts.Vessels;
 public static class DishRack
 {
     public const int Places = 6;
+    // Mitte eines Platzes, von der Mitte des Korbs aus gesehen, Meter. Platz 1 bis 3 links, 4 bis 6 rechts.
+    public static (double Along, double Side) PositionOf(VesselKind kind, int slot, double width, double depth) =>
+        ((slot <= 3 ? -1 : 1) * width * 0.22, kind == VesselKind.Pot ? 0 : ((slot - 1) % 3 - 1) * depth * 0.27);
+
     public const int WashSeconds = 120;   // Programm
     public const int DrySeconds = 120;    // danach steht der Korb oben und dampft ab
 

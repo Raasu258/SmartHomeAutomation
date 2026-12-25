@@ -78,7 +78,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     public virtual StationState GetState()
     {
         var pots = kitchen.Pots.Where(p => p.HolderId == Layout.Id)
-            .Select(p => new PotState(Round(p.Position.X), Round(p.Position.Y), Round(p.Position.Z), p.At)).ToList();
+            .Select(p => new PotState(Round(p.Position.X), Round(p.Position.Y), Round(p.Position.Z), p.At, Math.Round(p.Tilt))).ToList();
         var box = kitchen.Boxes.FirstOrDefault(b => b.HolderId == Layout.Id);
         return new StationState(
             CommandId: Current?.Id, Error: _error,

@@ -26,7 +26,7 @@ best-before dates, recipes, week plan and shopping list. It's built from the sta
 
 | Everyday app | Simulated kitchen |
 |---|---|
-| ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: water runs into the first pot while the lift brings up the second one](src/docu/images/kitchen-lift.png) |
+| ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: the first pot is on the hob while the lift brings up the second one](src/docu/images/kitchen-lift.png) |
 
 > This is a learning project and a work in progress.
 
@@ -85,6 +85,7 @@ The sensors are covered by automated tests, but none of this has run against a r
 A virtual version of the kitchen line. It behaves the way the real one is meant to, so ideas can be tried out before anything gets built.
 
 - **Build your own kitchen** in the browser, or start with the default one
+- **Nothing moves by itself:** a slider with a magnet pushes pots onto the hob, driven rollers load the lift, and an arm turns dishes upside down for the rack
 - **Everything has to travel:** a shuttle that pulls boxes out of the shelves, a lift, a conveyor belt, and a cupboard for pots
 - **Two pots at once:** one simmers while the belt brings ingredients to the other
 - **Gentle pouring:** a gripper on a rail lowers each box into the pot before tipping it, so nothing splashes. Frozen food is poured straight from its own container.

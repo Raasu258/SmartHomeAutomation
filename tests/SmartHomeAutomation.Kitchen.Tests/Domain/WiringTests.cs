@@ -42,12 +42,12 @@ public class WiringTests
         var used = new List<int>();
         for (var i = 0; i < 2; i++)
         {
-            var belt = Create(StationKind.Transporter);
-            belt.Connect(_controller, used);
-            used.AddRange(belt.Wires.Select(w => w.Pin));
+            var lift = Create(StationKind.Lift);
+            lift.Connect(_controller, used);
+            used.AddRange(lift.Wires.Select(w => w.Pin));
         }
         var other = Create(StationKind.Controller);
-        var third = Create(StationKind.Transporter);
+        var third = Create(StationKind.Lift);
         third.Connect(other, []);
 
         Assert.Throws<ConflictException>(() => third.Connect(_controller, used.Concat(Esp32.PinsFor(PinMode.Output).Take(12))));

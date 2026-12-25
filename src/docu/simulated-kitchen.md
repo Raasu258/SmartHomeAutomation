@@ -79,8 +79,30 @@ Spüle   f  Ausgabe 1  Herd links  Karussell  Herd rechts  Rührer  Ausgabe 2  S
 - **In eine Dose passt 1 l oder 1 kg.** Mehr kommt in mehreren Fahrten.
 - **Das Band kommt 0,6 m weit** (bis zur Mitte der Station, `BeltTrack.Reach`). Steht etwas zu weit weg, sagt die Küche das vor dem
   Start. So merkt man beim Planen, ob es auch in echt passen würde.
-  **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Ein kleines Band im
+  **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Eine Rollenbahn im
   Modell zeigt, welche Schränke verbunden sind.
+
+### Wer bewegt was?
+
+Nichts gleitet von selbst. Jeder Handgriff hat ein Bauteil, das ihn ausführt:
+
+| Wo | Was | Wie es funktioniert |
+|---|---|---|
+| auf dem Band | das Band | fährt an und bremst sanft |
+| Band ↔ Herd, Rührer, Ausgabe | **Schieber mit Elektromagnet** | fährt am Band entlang, legt den Magneten an den Topf und schiebt oder zieht ihn. Magnet aus, Arm zurück |
+| im Aufzug | **Rollen** im Boden der Kabine | ziehen Topf oder Dose herein und fahren sie wieder hinaus |
+| Schrank ↔ Aufzug oder Band | **Rollenbahn** an der Luke | bringt Dosen und Behälter hinaus und leer zurück |
+| im Schrank | Shuttle | siehe "Fächer und Shuttle" |
+| Band → Topf | Greifer | siehe "Der Greifer kippt es hinein" |
+| Band ↔ Spülkorb | **Wendearm** | hebt hoch, dreht um 180°, stellt kopfüber hinein. Sonst bliebe Wasser darin stehen |
+
+- **Ein Magnet reicht für beide Richtungen.** Ein einfacher Stempel könnte nur schieben, nicht ziehen. Töpfe für Induktion sind magnetisch.
+- **Band, Herde, Rührer und Ausgaben sind gleich hoch.** Über eine Kante ließe sich ein voller Topf nicht schieben. In echt heißt das: den Herd
+  bündig einbauen und die Fuge zum Band klein halten.
+- Der Schieber schafft 0,2 m/s (`BeltSlider.cs`). Schneller würde Suppe überschwappen.
+
+> In echt: ein Haltemagnet mit 24 V und etwa 100 N, ein Schrittmotor mit Riemen am Band entlang und ein Linearantrieb für den Arm. Ohne Strom
+> lässt der Magnet los, der Topf bleibt dann einfach stehen.
 
 ### Würzen am Herd
 
@@ -91,7 +113,8 @@ Gewürze und Flüssiges zum Topf:
   keine weiteren Motoren.
 - **Auslauf:** Jede Flasche hat ihre eigene Schlauchpumpe. Sie misst durch ihre Umdrehungen, und das Öl berührt nur den Schlauch.
 - **Dampf ist der Feind.** Über einem kochenden Topf verklumpt Salz. Beide stehen daneben und schwenken nur zum Dosieren einen Arm darüber.
-- Der Arm reicht 0,5 m weit (`SwingArm.cs`), von Mitte zu Mitte. Stehen sie zwischen zwei Herden, erreichen sie beide.
+- Der Arm ist ausziehbar: Geparkt steckt er kurz vor der Wand, und eine Kurvenführung schiebt ihn beim Schwenken heraus.
+- Er reicht 0,5 m weit (`SwingArm.cs`), von Mitte zu Mitte. Stehen sie zwischen zwei Herden, erreichen sie beide.
 - Was darin ist, steht unter **Bauen** → Inhalt, wie bei den Schränken. Dort füllt man auch nach.
 
 > In echt: Rohr und Schnecken lassen sich zum Spülen abnehmen. Für den Auslauf gehören Schläuche, die für Lebensmittel zugelassen sind.
@@ -127,7 +150,7 @@ Schiene  ══════╤═══════════
 ### Zwei Töpfe gleichzeitig
 
 Gibt es zwei Herde am Band und mindestens zwei Töpfe mit Nummer, kochen zwei Rezepte eines Jobs gleichzeitig. Grießbrei und Couscous sind
-zusammen nach 17 statt 31 Minuten fertig.
+zusammen nach etwa 20 statt 32 Minuten fertig.
 
 Die Checkliste bleibt dabei **eine einzige Liste**. Zu jedem Schritt steht, was er für sich allein braucht (`PlannedStep.Needs`): Herd,
 Band, Rührer, Topf, Dose. Daraus folgt eine einzige Regel:
@@ -223,10 +246,10 @@ Immer nur bis **2 Stunden** nach der letzten Zutat. Danach hilft auch Aufkochen 
 > nicht, denn sie hat noch keinen.
 
 **Die Spülmaschine** ist eine kleine Gläserspülmaschine mit einem 40 × 40 cm großen Korb. Sechs Dosen passen hinein, oder ein Topf auf dem
-Platz von dreien. Der Korb kommt zum Band und nicht das Geschirr in die Maschine: Er steht oben, ein Schieber stellt alles kopfüber auf feste
+Platz von dreien. Der Korb kommt zum Band und nicht das Geschirr in die Maschine: Er steht oben, der Wendearm stellt alles kopfüber auf feste
 Plätze, dann fährt der Korb hinunter. So muss kein Greifer in die Maschine hineinreichen.
 
-> In echt etwa 47 × 52 × 75 cm, 230 V, 3 kW, 2 Minuten je Programm. Eine normale Spülmaschine ginge auch, braucht aber zwei Stunden, also mehr
+> Simuliert ist sie 46 cm tief, damit der Korb neben das Band passt. In echt etwa 47 × 52 × 75 cm, dann rückt das Band 6 cm nach vorne. Dazu 230 V, 3 kW, 2 Minuten je Programm. Eine normale Spülmaschine ginge auch, braucht aber zwei Stunden, also mehr
 > Töpfe und Dosen. Auf den Aufzug für den Korb und das Umdrehen muss man sich beim Bauen am meisten einstellen, beides gibt es nicht fertig.
 
 ### Motor und Gewicht
@@ -291,9 +314,9 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 88
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 93
   Leitungen. Sie nimmt sechs (Band & Aufzug, Vorrat, Kühlen, Geschirr, Kochen, Greifer), und stürzt eine
-  ab, steht nur ihre Gruppe.
+  ab, steht nur ihre Gruppe. "Geschirr" (Topfschrank und Spülmaschine) ist damit genau voll.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
 - **"Störung auslösen" lässt die Steuerung abstürzen.** Alles an ihr verstummt, der Herd geht aus, und ein laufender Befehl ist
@@ -378,7 +401,7 @@ Regeln, die jedes Gerät einhalten muss:
 
 Wo Töpfe und Dose sind (`pots`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Das Band meldet
 auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell und Auslauf melden `arm` (wohin er zeigt), Schränke
-`shuttle` (wo es ist und was es trägt), der Greifer `gripper`, Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
+`shuttle` (wo es ist und was es trägt), der Greifer `gripper`, das Band `slider` (sein Schieber), Aufzug und Schränke `rollers` (1 = hinaus, -1 = herein), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
 
 Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).
 

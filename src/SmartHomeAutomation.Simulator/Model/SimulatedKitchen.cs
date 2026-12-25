@@ -60,6 +60,9 @@ internal sealed class SimulatedKitchen
             Put(cargo, from.Id, ExitOf(from));
     }
 
+    // Wohin die Rollen an der Luke etwas hinausfahren: aufs Band. null = der Aufzug holt es ab.
+    public Point? CargoLeavesTo(LayoutStation storage) => FindLift(storage) is null && Belt is { } belt ? HandoverPoint(belt, storage) : null;
+
     // Die Luke eines Schranks: innen, so nah wie möglich am Aufzug oder am Band.
     public Point ExitOf(LayoutStation storage) => (FindLift(storage) ?? Belt) is { } neighbour
         ? HandoverPoint(storage, neighbour)
