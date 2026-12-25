@@ -144,7 +144,14 @@ internal sealed class MqttConnection : BackgroundService
 
     public override void Dispose()
     {
-        _client.Dispose();
+        try
+        {
+            _client.Dispose();
+        }
+        catch (ObjectDisposedException)
+        {
+            // MQTTnet räumt gerade selbst auf, weil die Verbindung im selben Moment zuging. Geschlossen ist sie damit auch.
+        }
         base.Dispose();
     }
 }
