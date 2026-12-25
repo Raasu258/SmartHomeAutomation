@@ -16,6 +16,7 @@ automatische Küchenzeile, steht in [`../vision`](../vision/README.md).
 | Barcode- und Kassenzettel-Scan verstehen | [`agent/barcode-und-kassenzettel-scan.md`](../../agent/barcode-und-kassenzettel-scan.md) |
 | Maschinenrezepte verstehen | [`machine-recipes.md`](machine-recipes.md) |
 | die 3D-Küche benutzen oder ein echtes Gerät bauen | [`simulated-kitchen.md`](simulated-kitchen.md) |
+| wissen, was die Küche alles kochen kann | [`dishes.md`](dishes.md) |
 | die App auf dem Handy benutzen (HTTPS) | [`https.md`](https.md) |
 | Home Assistant anbinden | [`home-assistant.md`](home-assistant.md) |
 | Texte übersetzen, eine Sprache ergänzen | [`languages.md`](languages.md) |

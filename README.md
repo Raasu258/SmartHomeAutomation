@@ -222,6 +222,7 @@ The documentation is in German:
 - [Overview and setup](src/docu/README.md)
 - [Architecture](src/docu/architecture.md)
 - [Simulated kitchen and building a real station](src/docu/simulated-kitchen.md)
+- [What the kitchen can cook](src/docu/dishes.md)
 - [Machine recipes](src/docu/machine-recipes.md)
 - [Home Assistant](src/docu/home-assistant.md)
 - [Vision](src/vision/README.md)
