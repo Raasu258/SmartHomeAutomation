@@ -40,6 +40,7 @@ best-before dates, recipes, week plan and shopping list. It's built from the sta
 - **Stock** by storage location, with best-before dates. What expires first gets used first.
 - **Add items** by hand, by barcode (with Open Food Facts) or by scanning a receipt
 - **Product catalog** with pictures, categories, pack sizes, barcodes and a minimum stock
+- **Product names in each language:** one person sees "Milk", another "Milch", and the search finds both
 - **History** of everything added, used or thrown away
 
 ![Stock list with amounts, locations and best-before dates](src/docu/images/stock.png)
@@ -92,19 +93,20 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 
 ### Around it
 
-- German and English
+- German and English, set separately on each device. Recipes stay in the language they were written in for now.
 - Runs at home in containers, with an optional household password, HTTPS and daily backups
 
 ## What's planned
 
 The kitchen comes first, the rest of the house follows.
 
-**Shopping and pantry**
+**Shopping, pantry and recipes**
 
 - [ ] Scan a shopping list from a photo or PDF, match each line to a product, and choose which ones to add
 - [ ] Order missing food and ingredients straight from the shopping list, once you've confirmed it
 - [ ] Use the history to show consumption per week and suggest a minimum stock
 - [ ] Remember prices from receipts
+- [ ] Recipes in several languages, including the sample recipes
 - [ ] Installable web app for the phone
 
 **Next in the simulation**

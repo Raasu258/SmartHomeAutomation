@@ -60,8 +60,28 @@ und die API übersetzt ihn. `Mark("…")` heißt: "muss in `en.json` stehen, üb
 **Home Assistant** ist kein Nutzer mit eigener Sprache. Seine Texte kommen in der Sprache aus `APP_LANGUAGE` (`.env`, `de` oder
 `en`). Sensor-Namen und Werte wie `wartet` bleiben immer deutsch, weil Automationen daran hängen.
 
-## Bleibt deutsch
+## Produktnamen
 
-- Namen von Produkten, Rezepten, Lagerorten und Stationen, auch die mitgelieferten. Das sind Daten, keine Oberfläche.
+Texte der Oberfläche stehen in `en.json`, Produktnamen sind dagegen Daten: Der Nutzer legt sie an, also trägt er auch die Übersetzung ein
+(Katalog → Bearbeiten, ein Feld pro Sprache). Die 16 Beispielprodukte bringen ihre englischen Namen mit.
+
+| Wo | Was |
+|---|---|
+| Tabelle `ProductTranslations` | Produkt, Sprache, Name. Nur, wo es eine Übersetzung gibt. |
+| `Product.Name`, `ProductDto.OriginalName` | So wurde es angelegt. Eindeutig, und das Einzige, was andere Tabellen speichern. |
+| `ProductDto.Name`, `Product.DisplayName` | Zum Anzeigen: Name in der Sprache des Nutzers, sonst der Originalname. Nie leer. |
+| `ProductDto.IsCalled("milk")` | Für die Suche. Findet jede Sprache, "milk" also auch in der deutschen Oberfläche. |
+
+- **Anzeigen: `Name`. Speichern: `OriginalName`.** Wer `Name` speichert, schreibt die Sprache des einen Nutzers in die
+  Datenbank. Bei der Einkaufsliste würde sie dann mit jedem Öffnen wechseln.
+- **`ProductDto.Name` wird bei jedem Lesen neu bestimmt.** Deshalb sieht im selben Kochvorgang jeder seine Sprache, ohne dass der
+  `KitchenPlanner` davon weiß.
+- **Kassenzettel** werden mit allen Namen verglichen. Heißen zwei Produkte in einer Sprache gleich, gibt es keinen Vorschlag statt eines falschen.
+- **Neue Sprache:** Das Feld im Dialog erscheint von selbst. Für die Beispielprodukte den Namen in `products.json` ergänzen.
+
+## Bleibt, wie es eingegeben wurde
+
+- Rezepte (Name, Beschreibung, Schritte), Lagerorte, Kategorien und Stationen, auch die mitgelieferten deutschen. Bei Rezepten
+  soll sich das ändern → [`TODO.md`](TODO.md).
 - Logs und Fehler, die nur beim Programmieren auftreten (`InvalidOperationException`).
 - In einigen Fehlermeldungen stehen Fachwerte aus dem Code, z. B. `Gram` oder `Running`. Das war vorher schon so.

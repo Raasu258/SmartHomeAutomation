@@ -98,7 +98,7 @@ src/SmartHomeAutomation.Api/
 
 ## Etwas ergänzen
 
-1. **Produkt:** Eintrag in `products.json` mit neuem `key`. Alles, was in ein Rezept soll, braucht den Block `food`. Der Seeder prüft
+1. **Produkt:** Eintrag in `products.json` mit neuem `key` und dem englischen Namen unter `translations`. Alles, was in ein Rezept soll, braucht den Block `food`. Der Seeder prüft
    das nicht.
 2. **Rezept:** Eintrag in `recipes.json`. `productKey` verweist auf den `key` des Produkts, `ref` gilt nur innerhalb des Rezepts.
 3. Api neu bauen, weil die Dateien in die DLL eingebettet sind, dann `POST /api/dev/seed`.

@@ -61,6 +61,8 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
 
 Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory_stock_guide.md). Naheliegend als Nächstes:
 
+- **Rezepte übersetzen:** Name, Beschreibung und Schritte, wie bei den Produktnamen mit dem Original als Rückfall. Dazu eine Ansicht
+  "Übersetzen" und englische Texte für die 8 Beispielrezepte. Später vielleicht Vorschläge von einer lokalen KI.
 - **Auswertung des Verlaufs:** Verbrauch pro Woche, daraus einen Mindestbestand vorschlagen.
 - **Zusatzfelder** (`CustomField`) sind in Datenbank und DTOs vorbereitet, aber noch ohne Service und Oberfläche.
 - **Suche mit der Tastatur** in langen Listen.
@@ -69,6 +71,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ Produktnamen pro Sprache, Suche in allen Sprachen, englische Namen für die Beispielprodukte → [`languages.md`](languages.md), "Produktnamen".
 - ✅ Lizenz AGPL-3.0 (`LICENSE`), Link zum Quellcode in den Einstellungen.
 - ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
   Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment, Fächer auf Schienen, Aufzug, Topfschrank,

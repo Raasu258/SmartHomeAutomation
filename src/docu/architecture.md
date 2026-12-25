@@ -79,6 +79,7 @@ Fast jede Funktion ist so aufgebaut. Wer diesen einen Weg verstanden hat, findet
 
 ```
 Product (FoodProduct mit Allergenen usw.) ──► ProductCategory, StorageLocation (üblicher Platz)
+   ├── ProductTranslation     Name in einer anderen Sprache → languages.md
    ├── ProductVariant "500 g" ── ProductBarcode (Code), ProductReceiptAlias (Text auf dem Bon)
    ├── StockEntry             eine Charge: Menge, MHD, Lagerort
    ├── StockReservation       gehört gerade einem laufenden Job
