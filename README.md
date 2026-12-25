@@ -167,8 +167,8 @@ do, so every part is useful on its own. And maybe, very far in the future, a rob
 
 Running it on your own hardware is free. Two paid options are planned for later, once the project works well enough. **Neither exists yet:**
 
-- **Update subscription:** for people who'd rather get updates and patches delivered than look after them themselves
-- **Cloud version, by subscription:** hosted by me in my homelab, for people who don't want to run a server
+- **Update subscription:** for people who'd rather get priority updates and patches delivered than look after them themselves or want to support the project
+- **Cloud version, by subscription:** hosted on my servers in Germany, for people who don't want to run a server
 
 Both are optional. The source code is open under the AGPL-3.0 either way.
 
