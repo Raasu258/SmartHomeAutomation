@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { material, box, cylinder, STEEL } from './shapes.js';
 import { createShelf } from './shelf.js';
+import { createChain, createTelescope } from './reach.js';
 import { Glide } from './glide.js';
 
 const GRIP = 0.07;    // so weit über ihrem Boden greift der Greifer eine Dose
@@ -147,7 +148,7 @@ function hueOf(id) {
 const shortestTurn = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 // Schwenkarm in der Höhe y, an dessen Ende etwas herausrieselt oder -fließt. Auf dem Server: SwingArm.cs.
-// Er ist ausziehbar: Hinten geparkt ist er kurz, sonst steckte er in der Wand. Erst kurz vor dem Topf schiebt ihn eine
+// Er ist ein Teleskoprohr mit einem Schlauch darin: Hinten geparkt ist er kurz, sonst steckte er in der Wand. Erst kurz vor dem Topf schiebt ihn eine
 // Kurvenführung heraus, einen eigenen Motor braucht das nicht.
 // Zurück kommt move(state, seconds, isFlowing). Ohne isFlowing rieselt es, solange der Arm über dem Topf steht.
 function createArm(group, y, content, thickness) {
@@ -155,11 +156,11 @@ function createArm(group, y, content, thickness) {
     const bar = new THREE.Group();
     const steel = material(0xcfd8dc, STEEL);
     const tip = new THREE.Group();
-    tip.add(box(0.018, 0.012, full - parked, steel, 0, 0.003, (parked - full) / 2), cylinder(0.012, 0.016, 0.04, steel, 0, -0.04));
+    tip.add(cylinder(0.012, 0.016, 0.04, steel, 0, -0.04));
     const stream = cylinder(thickness, thickness, y - 0.1, content, 0, 0.06 - y);
     tip.add(stream);
-    const inner = tip.children[0];
-    bar.add(box(0.026, 0.018, parked, steel, 0, 0, parked / 2), tip);
+    const tube = createTelescope(parked, full, 0.013);
+    bar.add(tube.group, tip);
     bar.position.y = y;
     bar.rotation.y = Math.PI;
     group.add(bar);
@@ -171,8 +172,7 @@ function createArm(group, y, content, thickness) {
         const turned = 1 - Math.abs(shortestTurn(bar.rotation.y)) / Math.PI;
         const length = parked + (full - parked) * THREE.MathUtils.clamp((turned * 2 - 0.65) / 0.35, 0, 1);
         tip.position.z = length;
-        inner.scale.z = Math.max(0.01, (length - parked) / (full - parked));
-        inner.position.z = (parked - length) / 2;
+        tube.set(length);
         stream.visible = (isFlowing ?? Boolean(state?.commandId)) && Math.abs(rest) < 0.1 && Math.abs(state?.arm ?? 180) < 179;
     };
 }
@@ -375,7 +375,9 @@ const SHAPES = {
         bridge.add(box(0.06, 0.035, d, steel, 0, h * 0.25));
         const wagon = new THREE.Group();
         wagon.add(box(0.08, 0.05, 0.08, orange, 0, h * 0.1));
-        const mast = box(0.025, 1, 0.025, steel);   // Höhe 1, wird unten skaliert
+        const mast = createChain(0.6, { width: 0.034, drum: { y: 0.05, z: -0.03 } });
+        mast.group.rotation.x = Math.PI / 2;   // fährt nach unten aus
+        mast.group.position.y = h * 0.1;
         const claw = new THREE.Group();
         claw.add(box(0.19, 0.012, 0.03, orange, 0, 0.1));
         const fingers = [-1, 1].map(side => {
@@ -387,7 +389,7 @@ const SHAPES = {
         });
         const stream = cylinder(0.012, 0.006, 0.09, material(0xd9b26a), 0, -0.15);
         claw.add(stream);
-        wagon.add(mast, claw);
+        wagon.add(mast.group, claw);
         bridge.add(wagon);
         group.add(bridge);
 
@@ -400,8 +402,7 @@ const SHAPES = {
             wagon.position.z = z;
             claw.position.y = y;
             const top = y + 0.112;
-            mast.scale.y = Math.max(0.01, h * 0.1 - top);
-            mast.position.y = top + mast.scale.y / 2;
+            mast.set(Math.max(0, h * 0.1 - top));
             gap += ((isClosed ? 0.072 : 0.09) - gap) * Math.min(1, seconds * 8);
             for (const finger of fingers)
                 finger.position.x = finger.userData.side * gap;
@@ -423,12 +424,16 @@ const SHAPES = {
             group.add(roller);
         }
 
-        // Der Schieber: Wagen auf dem Rahmen, ausziehbarer Arm, vorne der Magnet. Auf dem Server: BeltSlider.cs.
+        // Der Schieber: Wagen auf dem Rahmen, daraus fährt eine Schubkette, vorne sitzt der Magnet. Auf dem Server: BeltSlider.cs.
         const home = 0.13;
         const [rail, slider] = [box(w, 0.012, 0.02, steel, 0, h * 0.4), new THREE.Group()];
-        const reachBar = box(0.03, 0.018, 1, material(0xcfd8dc, STEEL));   // Länge 1, wird unten skaliert
+        const chain = createChain(0.45, { drum: { y: -0.075 } });   // Trommel unter dem Rand des Bands, dort ist Platz
+        chain.group.position.y = h + 0.045;
         const magnet = box(0.09, 0.05, 0.018, material(0x37474f, { emissive: 0x2196f3, emissiveIntensity: 0 }));
-        slider.add(box(0.08, 0.075, 0.04, material(0xff8f00), 0, h * 0.4), reachBar, magnet);
+        const housing = material(0xff8f00);
+        for (const side of [-1, 1])   // zwei Wangen, dazwischen sieht man die Trommel
+            slider.add(box(0.008, 0.125, 0.075, housing, side * 0.024, h - 0.072));
+        slider.add(box(0.056, 0.012, 0.03, housing, 0, h + 0.053), chain.group, magnet);
         group.add(rail, slider);
         const glide = new Glide();
 
@@ -454,8 +459,8 @@ const SHAPES = {
             rail.position.z = slider.position.z = side * home;
             slider.position.x = x;
             magnet.position.set(0, h + 0.045, -side * (out + 0.009));
-            reachBar.scale.z = Math.max(0.01, out);
-            reachBar.position.set(0, h + 0.045, -side * out / 2);
+            chain.group.rotation.y = side > 0 ? Math.PI : 0;   // fährt immer zur Station hin aus
+            chain.set(out);
             magnet.material.emissiveIntensity = isHolding ? 1 : 0;
         };
     },
@@ -510,14 +515,15 @@ const SHAPES = {
         group.add(water, lid);
 
         // Der Wendearm hängt an einer Schiene rechts oben: nach vorne bis übers Band, hinunter, zur Seite. Die Klaue dreht alles um.
-        const [orange, light] = [material(0xff8f00), material(0xcfd8dc, STEEL)];
+        const orange = material(0xff8f00);
         const railX = w / 2 - 0.02;
         group.add(box(0.025, 0.02, d + 0.16, steel, railX, h - 0.02, 0.08));
-        const drop = box(0.022, 1, 0.022, light);   // Länge 1, wie boom: wird unten skaliert
-        const boom = box(1, 0.02, 0.02, light);
+        const [drop, boom] = [createChain(0.6, { drum: { y: 0.045 } }), createChain(0.4, { drum: { y: 0.045 } })];   // hinunter und zur Seite
+        drop.group.rotation.x = Math.PI / 2;
+        boom.group.rotation.y = -Math.PI / 2;
         const claw = new THREE.Group();
         claw.add(box(0.02, 0.05, 0.05, orange, 0.085, -0.025), box(0.012, 0.012, 0.17, orange, 0.075, -0.006));
-        group.add(drop, boom, claw);
+        group.add(drop.group, boom.group, claw);
 
         const rack = new THREE.Group();
         const wire = material(0x1565c0);
@@ -550,10 +556,10 @@ const SHAPES = {
             const { along, side, height: bottom } = state?.gripper ?? { along: 0, side: -d / 2 + 0.1, height: h * 0.85 };
             const [x, z, y] = armGlide.to(along, side, bottom + GRIP).step(seconds);
             claw.position.set(x, y, z);
-            boom.scale.x = Math.max(0.01, railX - x - 0.09);
-            boom.position.set(x + 0.09 + boom.scale.x / 2, y, z);
-            drop.scale.y = Math.max(0.01, h - 0.02 - y);
-            drop.position.set(railX, y + drop.scale.y / 2, z);
+            boom.group.position.set(railX, y, z);
+            boom.set(Math.max(0, railX - x - 0.09));
+            drop.group.position.set(railX, h - 0.02, z);
+            drop.set(Math.max(0, h - 0.02 - y));
             const isInside = height + 0.16 < bodyHeight;
             lid.rotation.x = isInside ? 0 : -Math.PI / 2;
             time += seconds;
@@ -672,7 +678,8 @@ export function createPot() {
     const steel = material(0xb9c2c9, { ...STEEL, side: THREE.DoubleSide });
     pot.add(cylinder(0.11, 0.11, 0.13, steel, 0, 0, 0, true));
     pot.add(cylinder(0.11, 0.11, 0.006, steel));
-    pot.add(box(0.28, 0.012, 0.025, material(0x2b2f33), 0, 0.1));
+    for (const side of [-1, 1])   // zwei Griffe außen, innen bleibt der Topf frei
+        pot.add(box(0.034, 0.012, 0.05, material(0x2b2f33), side * 0.124, 0.1));
     pot.traverse(child => { child.castShadow = child.isMesh; });
     return pot;
 }

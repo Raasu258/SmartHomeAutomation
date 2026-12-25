@@ -85,7 +85,7 @@ The sensors are covered by automated tests, but none of this has run against a r
 A virtual version of the kitchen line. It behaves the way the real one is meant to, so ideas can be tried out before anything gets built.
 
 - **Build your own kitchen** in the browser, or start with the default one
-- **Nothing moves by itself:** a slider with a magnet pushes pots onto the hob, driven rollers load the lift, and an arm turns dishes upside down for the rack
+- **Nothing moves by itself:** a slider with a push chain and a magnet moves pots onto the hob, driven rollers load the lift, and an arm turns dishes upside down for the rack
 - **Everything has to travel:** a shuttle that pulls boxes out of the shelves, a lift, a conveyor belt, and a cupboard for pots
 - **Two pots at once:** one simmers while the belt brings ingredients to the other
 - **Thinks ahead:** the next ingredient is fetched while the pot is still heating, timed to arrive just when it's needed

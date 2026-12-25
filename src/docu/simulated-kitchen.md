@@ -96,12 +96,17 @@ Nichts gleitet von selbst. Jeder Handgriff hat ein Bauteil, das ihn ausführt:
 | Band → Topf | Greifer | siehe "Der Greifer kippt es hinein" |
 | Band ↔ Spülkorb | **Wendearm** | hebt hoch, dreht um 180°, stellt kopfüber hinein. Sonst bliebe Wasser darin stehen |
 
+- **Der Arm ist eine Schubkette.** Ihre Glieder lassen sich nur in eine Richtung knicken: Aufgerollt passt sie in ein Gehäuse von der Größe
+  einer Faust, ausgefahren ist sie steif wie eine Stange. So öffnen auch elektrische Dachfenster. Eine starre Stange müsste zurückgezogen 33 cm
+  in den Raum ragen. Auch der Greifer und der Wendearm fahren damit aus.
 - **Ein Magnet reicht für beide Richtungen.** Ein einfacher Stempel könnte nur schieben, nicht ziehen. Töpfe für Induktion sind magnetisch.
 - **Band, Herde, Rührer und Ausgaben sind gleich hoch.** Über eine Kante ließe sich ein voller Topf nicht schieben. In echt heißt das: den Herd
   bündig einbauen und die Fuge zum Band klein halten.
 - Der Schieber schafft 0,2 m/s (`BeltSlider.cs`). Schneller würde Suppe überschwappen.
 
-> In echt: ein Haltemagnet mit 24 V und etwa 100 N, ein Schrittmotor mit Riemen am Band entlang und ein Linearantrieb für den Arm. Ohne Strom
+> In echt: ein Haltemagnet mit 24 V und etwa 100 N, ein Schrittmotor mit Riemen am Band entlang und eine Schubkette mit eigenem
+> Schrittmotor für den Arm. Fertige Fensterantriebe sind stark genug, aber viel zu langsam. Schneller geht es mit einer Industriekette ("rigid
+> chain") oder einer aus dem 3D-Drucker. Ohne Strom
 > lässt der Magnet los, der Topf bleibt dann einfach stehen.
 
 ### Würzen am Herd
@@ -113,7 +118,8 @@ Gewürze und Flüssiges zum Topf:
   keine weiteren Motoren.
 - **Auslauf:** Jede Flasche hat ihre eigene Schlauchpumpe. Sie misst durch ihre Umdrehungen, und das Öl berührt nur den Schlauch.
 - **Dampf ist der Feind.** Über einem kochenden Topf verklumpt Salz. Beide stehen daneben und schwenken nur zum Dosieren einen Arm darüber.
-- Der Arm ist ausziehbar: Geparkt steckt er kurz vor der Wand, und eine Kurvenführung schiebt ihn beim Schwenken heraus.
+- Der Arm ist ein Teleskoprohr mit einem Schlauch darin: Geparkt ist er 8 cm kurz, sonst stieße er an die Wand. Eine Kurvenführung schiebt ihn beim
+  Schwenken heraus.
 - Er reicht 0,5 m weit (`SwingArm.cs`), von Mitte zu Mitte. Stehen sie zwischen zwei Herden, erreichen sie beide.
 - Was darin ist, steht unter **Bauen** → Inhalt, wie bei den Schränken. Dort füllt man auch nach.
 
@@ -441,7 +447,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
    `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `VirtualShelf.cs` und `Shuttle.cs` die Schränke, `VirtualGripper.cs` der Greifer,
    `VirtualDishwasher.cs` die Spülmaschine.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
-   `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `picker.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
+   `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `reach.js` (Schubkette und Teleskoprohr), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `picker.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
    `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, `DishPlanTests`, `HygieneTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.

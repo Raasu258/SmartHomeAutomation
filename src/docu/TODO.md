@@ -75,6 +75,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ 3D-Küche: Schubketten statt Stangen, die aus dem Nichts kommen.
 - ✅ 3D-Küche: Echte Öffnungen mit Klappe in allen Schränken, alles auf einer Linie mit Band und Aufzug.
 - ✅ 3D-Küche: Die nächste Zutat wird schon geholt, während der Topf noch heizt oder ruht.
 - ✅ 3D-Küche: Schieber mit Magnet, Rollen im Aufzug, Wendearm an der Spülmaschine. Nichts bewegt sich mehr von selbst.
