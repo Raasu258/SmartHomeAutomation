@@ -1,14 +1,25 @@
 # SmartHome Automation
 
-**The goal: a kitchen that cooks by itself.** It knows what's in stock, plans the meals, writes the shopping list, and one day fetches
-the ingredients, cooks and cleans up on its own.
+**One system for everything around food at home:** what's in the cupboard, what to cook, what to buy, and one day the cooking itself.
 
-Pantry, recipes and planning already work. The machines are still virtual: a simulated kitchen behaves like the real
-one is meant to, so every idea can be tried out before anything gets built.
+The parts work together. Plan a meal, and whatever is missing lands on the shopping list. Scan the receipt, and the pantry is up to date. Cook, and the ingredients are taken out of stock. In the end, a kitchen line should do the
+cooking and the cleaning too, with Home Assistant connecting it all to the rest of the house.
 
-![3D kitchen: the lift brings a pot from the cupboard under the counter up to the belt](src/docu/images/kitchen-lift.png)
+| | What it's for | Status |
+|---|---|---|
+| **Pantry** | Know what's there, where it is, and what expires soon | works |
+| **Shopping list** | Fills itself from planned meals and minimum stock | works |
+| **Recipes and week plan** | Decide what to cook, using up what expires first | works |
+| **Home Assistant** | Notifications, dashboards and voice, using the data from here | built, not yet tried with a real installation |
+| **Automatic kitchen** | Fetches ingredients, cooks, washes up and puts everything away | works as a 3D simulation, no real hardware yet |
 
-> This is a learning project and a work in progress. No real kitchen hardware is connected yet.
+| Everyday app | Simulated kitchen |
+|---|---|
+| ![Overview with recipes for food that expires soon and the next planned meals](src/docu/images/home.png) | ![3D kitchen: the lift brings a pot from the cupboard under the counter up to the belt](src/docu/images/kitchen-lift.png) |
+
+The app is useful without any machines. The kitchen is an extra on top, and it can grow one device at a time.
+
+> This is a learning project and a work in progress.
 
 ## What it can do today
 
@@ -16,12 +27,16 @@ one is meant to, so every idea can be tried out before anything gets built.
 
 - **Stock** by storage location, with best-before dates. What expires first gets used first.
 - **Add items** by hand, by barcode (with Open Food Facts) or by scanning a receipt
-- **Shopping list** that fills itself from planned meals and minimum stock
+- **Product catalog** with pictures, categories, pack sizes, barcodes and a minimum stock
 - **History** of everything added, used or thrown away
 
-| Overview | Stock |
-|---|---|
-| ![Overview with recipes for food that expires soon](src/docu/images/home.png) | ![Stock list with amounts, locations and best-before dates](src/docu/images/stock.png) |
+![Stock list with amounts, locations and best-before dates](src/docu/images/stock.png)
+
+### Shopping list
+
+- **Fills itself** from the meals planned for the next two weeks and from the minimum stock
+- **Clears itself** once enough has been added to the pantry, for example by scanning the receipt
+- **Your own entries** for everything else, such as batteries
 
 ### Recipes and planning
 
@@ -34,7 +49,19 @@ one is meant to, so every idea can be tried out before anything gets built.
 |---|---|
 | ![Recipe with ingredients, steps and machine recipe](src/docu/images/recipe.png) | ![Week plan with planned meals](src/docu/images/plan.png) |
 
+### Home Assistant
+
+The app knows about food, and Home Assistant knows about the house. Connecting them means neither has to be rebuilt inside the other.
+
+- **Sensors** over MQTT for the shopping list, food that expires soon, low stock, the next planned meal, and what the kitchen is doing
+- **Example automations** to copy: send the shopping list on Saturday, warn about low stock, call for help when the kitchen is waiting
+- **The other way round:** Home Assistant can add things to the shopping list, for example by voice
+
+The sensors are covered by automated tests, but none of this has run against a real Home Assistant yet.
+
 ### Simulated 3D kitchen
+
+A virtual version of the kitchen line. It behaves the way the real one is meant to, so ideas can be tried out before anything gets built.
 
 - **Build your own kitchen** in the browser, or start with the default one
 - **Everything has to travel:** compartments on rails, a lift, a conveyor belt, and a cupboard for pots
@@ -54,9 +81,19 @@ one is meant to, so every idea can be tried out before anything gets built.
 
 - German and English
 - Runs at home in containers, with an optional household password, HTTPS and daily backups
-- Home Assistant connection over MQTT (built, but not yet tested with a real installation)
 
 ## What's planned
+
+**Home Assistant**
+
+- [ ] Run it with a real installation, with notifications on the phone and a kitchen dashboard
+- [ ] Start and follow cooking from Home Assistant
+
+**Pantry and app**
+
+- [ ] Use the history to show consumption per week and suggest a minimum stock
+- [ ] Remember prices from receipts
+- [ ] Installable web app for the phone
 
 **Next in the simulation**
 
@@ -64,6 +101,7 @@ one is meant to, so every idea can be tried out before anything gets built.
 - [ ] Warning when the order makes no sense, such as pasta before water
 - [ ] Gripper on a rail that tips boxes into the pot without splashing, and stirs
 - [ ] Draining pasta
+- [ ] A spot where a person cuts or prepares ingredients before they go into the pot
 - [ ] One spice carousel instead of a separate station for salt, pepper and oil
 
 **Real hardware**
@@ -74,13 +112,14 @@ one is meant to, so every idea can be tried out before anything gets built.
 
 ## The end goal
 
-A real kitchen line that does the whole round by itself:
+A home that takes care of the whole round, with a real kitchen line doing the work:
 
 ```
 plan → shop → store → fetch → cook → serve → wash → store again
 ```
 
-You choose what you'd like to eat. The kitchen checks the stock, brings the ingredients out of the cupboards, cooks, and puts clean
+You choose what you'd like to eat. The app checks the stock and puts what's missing on the shopping list. Home Assistant tells you when
+it's time to shop, or when dinner is ready. The kitchen brings the ingredients out of the cupboards, cooks, and puts clean
 boxes and pots back in their place. Whatever it can't do, it asks a person to do, so it's useful from the first real station on.
 
 ## Try it
@@ -122,4 +161,5 @@ The documentation is in German:
 - [Architecture](src/docu/architecture.md)
 - [Simulated kitchen and building a real station](src/docu/simulated-kitchen.md)
 - [Machine recipes](src/docu/machine-recipes.md)
+- [Home Assistant](src/docu/home-assistant.md)
 - [Vision](src/vision/README.md)
