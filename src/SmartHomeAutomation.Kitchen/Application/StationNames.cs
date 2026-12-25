@@ -15,6 +15,7 @@ internal static class StationNames
         StationKind.Water => Mark("Wasseranschluss"),
         StationKind.SpiceRack => Mark("Gewürzkarussell"),
         StationKind.Spout => Mark("Auslauf am Herd"),
+        StationKind.Drain => Mark("Abgießer"),
         StationKind.Hob => Mark("Herd"),
         StationKind.Mixer => Mark("Rührer"),
         StationKind.Gripper => Mark("Greifer"),

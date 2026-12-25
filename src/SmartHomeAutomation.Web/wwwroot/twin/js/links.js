@@ -1,4 +1,4 @@
-// Verbindungen zwischen den Stationen: Wasserleitung, Rollenbahnen von der Luke zum Band oder Aufzug und Kabel zu den Steuerungen.
+// Verbindungen zwischen den Stationen: Wasserleitung, Abfluss, Rollenbahnen von der Luke zum Band oder Aufzug und Kabel zu den Steuerungen.
 // Ihr Weg steht nicht im Bauplan, sondern ergibt sich daraus, wo die Stationen stehen.
 import * as THREE from 'three';
 import { material, box, STEEL } from './shapes.js';
@@ -39,6 +39,8 @@ export class Links {
         for (const station of stations) {
             if (isOnMains(station.kind) && sinks.length > 0)
                 this.#add(station.id, createPipe(routeFromSink(station.placement, sinks)));
+            if (station.kind === 'Drain' && sinks.length > 0)
+                this.#add(station.id, createWastePipe(routeToSink(station.placement, sinks)));
             if (handsOver(station.kind) && station.kind !== 'Dishwasher' && station.access?.isConnected && gapOf(station, stations))   // sie hat einen Wendearm
                 this.#add(station.id, createFeeder(...gapOf(station, stations), station.access.liftId));
         }
@@ -96,10 +98,37 @@ function createPipe(points) {
     };
 }
 
+// Graues Abflussrohr. Leuchtet, während gepumpt wird.
+function createWastePipe(points) {
+    const grey = material(0x90979c, { emissive: 0x2196f3, emissiveIntensity: 0 });
+    return {
+        group: createTube(points, 0.014, grey),
+        update(state) {
+            grey.emissiveIntensity = state?.flow > 0 ? 0.5 : 0;
+        },
+    };
+}
+
+// An der Wand entlang zur Spüle, dicht unter der Wasserleitung. Es endet offen über dem Becken: So kann aus dem Abfluss nichts zurücklaufen.
+function routeToSink(drain, sinks) {
+    const sink = nearest(sinks, drain);
+    const start = backOf(drain);
+    const [x, y, z] = [sink.x + Math.sign(drain.x - sink.x) * sink.width * 0.22, drain.y + 0.075, sink.z - sink.depth / 2 + 0.03];
+    const inside = sink.z - sink.depth * 0.18;
+    return [
+        new THREE.Vector3(start.x, y, start.z),
+        new THREE.Vector3(start.x, y, z),
+        new THREE.Vector3(x, y, z),
+        new THREE.Vector3(x, y, inside),
+        new THREE.Vector3(x, sink.y + sink.height + 0.03, inside),
+    ];
+}
+
+const nearest = (places, { x, z }) => places.toSorted((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+
 // Von der nächsten Spüle hoch, an der Wand entlang, dann von hinten in den Wasseranschluss.
 function routeFromSink(water, sinks) {
-    const distance = sink => Math.hypot(sink.x - water.x, sink.z - water.z);
-    const sink = sinks.toSorted((a, b) => distance(a) - distance(b))[0];
+    const sink = nearest(sinks, water);
     const end = backOf(water);
     const z = sink.z - sink.depth / 2 + 0.03;
     const y = water.y + 0.12;

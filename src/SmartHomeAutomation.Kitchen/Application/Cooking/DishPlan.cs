@@ -339,7 +339,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     {
         var needs = new HashSet<Guid?> { step.Section.HobId };
         if (step is UseStation work)
-            needs.UnionWith([work.StationId, work.Command.FromStationId, work.Command.TargetStationId]);
+            needs.UnionWith([work.StationId, work.Command.FromStationId, work.Command.TargetStationId, .. work.Blocks]);
         if (step is UseStation { Takes: { } takes })
             _taken[(takes.StationId, takes.ProductId)] = _taken.GetValueOrDefault((takes.StationId, takes.ProductId)) + takes.Amount;
         foreach (var vessel in step.After)

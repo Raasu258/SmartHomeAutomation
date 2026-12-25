@@ -9,12 +9,14 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //           A [ Vorratsschrank, hängt ]
 //           u
 //                               Auslauf
-//   Spüle | f | Ausgabe  Herd  Karussell  Herd  Rührer  Ausgabe | Spülmaschine | Kühl-Gefrier-Kombi
+//   Spüle | f | Ausgabe  Herd | Karussell  Herd  Rührer  Ausgabe | Spülmaschine | Kühl-Gefrier-Kombi
 //           z   ═══════════════════════ Band ══════════════════════════
 //           u [ Topfschrank, unter der Arbeitsplatte ]
 //           g
 //
-// Sieben Steuerungen (ESP32) an der Wand. Zusammen sind es 96 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
+// Der Strich zwischen Herd und Karussell ist der Abgießer: nur 8 cm breit, sein Arm reicht über beide Herde.
+//
+// Acht Steuerungen (ESP32) an der Wand. Zusammen sind es 108 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
 // steht nur ihre Gruppe.
 //
 // Zwei Herde: Es kochen zwei Töpfe gleichzeitig. Karussell und Auslauf stehen dazwischen und erreichen beide (SwingArm),
@@ -40,6 +42,7 @@ internal static class DefaultKitchen
                 ("salt", 500), ("pepper", 100), ("paprika", 100), ("sugar", 500)),
             Filled(Mark("Auslauf"), StationKind.Spout, new Placement(-0.5, CounterHeight, -0.24, 0, 0.3, 0.6, 0.12), productIds["water"],
                 ("olive_oil", 750), ("vinegar", 750)),
+            new Station(Mark("Abgießer"), StationKind.Drain, new Placement(-0.695, CounterHeight, -0.03, 0, 0.08, 0.55, 0.24)),
             new Station(Mark("Herd links"), StationKind.Hob, OnCounter(-0.9, Level)),
             new Station(Mark("Herd rechts"), StationKind.Hob, OnCounter(-0.1, Level)),
             new Station(Mark("Rührer"), StationKind.Mixer, OnCounter(0.3, 0.6)),
@@ -65,14 +68,14 @@ internal static class DefaultKitchen
             new Station(Mark("Platte über dem Topfschrank"), StationKind.Counter, new Placement(-1.1, CounterHeight - 0.04, 0, 0, 0.8, 0.04, 0.69)),
             new Station(Mark("Rückwand"), StationKind.Wall, new Placement(-0.31, 0, -0.4, 0, 4.9, 2.5, 0.1)),
         ];
-        stations.Add(Controller(Mark("ESP32 Band & Aufzug"), -0.05, s => s.Kind.HasDrive()));
-        stations.Add(Controller(Mark("ESP32 Vorrat"), 0.16, s => s.Kind is StationKind.Cupboard));
-        stations.Add(Controller(Mark("ESP32 Kühlen"), 0.37, s => s.Kind is StationKind.FridgeFreezer));
-        stations.Add(Controller(Mark("ESP32 Töpfe"), 0.58, s => s.Kind is StationKind.PotStorage));
-        stations.Add(Controller(Mark("ESP32 Spülen"), 0.79, s => s.Kind is StationKind.Dishwasher));
-        stations.Add(Controller(Mark("ESP32 Kochen"), 1.0, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
-
-        stations.Add(Controller(Mark("ESP32 Greifer"), 1.21, s => s.Kind is StationKind.Gripper));
+        stations.Add(Controller(Mark("ESP32 Band & Aufzug"), -0.2, s => s.Kind.HasDrive()));
+        stations.Add(Controller(Mark("ESP32 Vorrat"), 0, s => s.Kind is StationKind.Cupboard));
+        stations.Add(Controller(Mark("ESP32 Kühlen"), 0.2, s => s.Kind is StationKind.FridgeFreezer));
+        stations.Add(Controller(Mark("ESP32 Töpfe"), 0.4, s => s.Kind is StationKind.PotStorage));
+        stations.Add(Controller(Mark("ESP32 Spülen"), 0.6, s => s.Kind is StationKind.Dishwasher));
+        stations.Add(Controller(Mark("ESP32 Kochen"), 0.8, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
+        stations.Add(Controller(Mark("ESP32 Greifer"), 1.0, s => s.Kind is StationKind.Gripper));
+        stations.Add(Controller(Mark("ESP32 Abgießen"), 1.2, s => s.Kind is StationKind.Drain));
 
         foreach (var (kind, count) in new[] { (VesselKind.Pot, Pots), (VesselKind.Box, Boxes) })
         {

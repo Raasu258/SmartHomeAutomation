@@ -16,9 +16,12 @@ internal static class StationAccess
 
     // Über welche Herde diese Station mit Arm oder Greifer kommt.
     public static IEnumerable<Station> FindHobsInReach(this IReadOnlyList<Station> stations, Station station) =>
-        stations.Where(s => s.Kind == StationKind.Hob && (station.Kind == StationKind.Gripper
-            ? GripperRail.Reaches(station.Placement, s.Placement)
-            : SwingArm.Reaches(station.Placement, s.Placement)));
+        stations.Where(s => s.Kind == StationKind.Hob && station.Kind switch
+        {
+            StationKind.Gripper => GripperRail.Reaches(station.Placement, s.Placement),
+            StationKind.Drain => DrainArm.Reaches(station.Placement, s.Placement),
+            _ => SwingArm.Reaches(station.Placement, s.Placement)
+        });
 
     // Der Aufzug, über den es zu dieser Station geht. null = sie steht direkt am Band
     public static Station? FindLift(this IReadOnlyList<Station> stations, Station station) =>

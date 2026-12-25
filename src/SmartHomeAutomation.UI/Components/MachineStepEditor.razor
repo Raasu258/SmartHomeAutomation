@@ -51,7 +51,7 @@
             </MudItem>
         }
     }
-    else
+    else if (Step.Kind != MachineStepKind.Drain)
     {
         @if (Step.Kind == MachineStepKind.Heat)
         {

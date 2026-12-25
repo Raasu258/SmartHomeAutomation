@@ -20,6 +20,7 @@ public class MachineRecipeDraftTests
     [InlineData("Sauce erhitzen", MachineStepKind.Heat, null, 600)]     // wie heiß, steht nicht da: nicht raten
     [InlineData("Gut verrühren", MachineStepKind.Mix, null, 600)]
     [InlineData("Quellen lassen", MachineStepKind.Wait, null, 600)]
+    [InlineData("Drain the pasta", MachineStepKind.Drain, null, 0)]
     [InlineData("Bei 180 °C backen", MachineStepKind.Manual, null, 0)]  // einen Ofen gibt es nicht
     [InlineData("Kochsahne bereitstellen", MachineStepKind.Manual, null, 0)]
     public void StepText_IsRecognized(string name, MachineStepKind kind, int? temperature, int seconds)
@@ -50,6 +51,16 @@ public class MachineRecipeDraftTests
         Assert.Equal(
             [(MachineStepKind.Dose, pasta.ProductId), (MachineStepKind.Manual, onion.ProductId), (MachineStepKind.Manual, salt.ProductId), (MachineStepKind.Heat, null)],
             Draft().Select(s => (s.Kind, s.ProductId)));
+    }
+
+    [Fact]
+    public void PouringOff_IsAStepOfItsOwn()
+    {
+        var sauce = AddIngredient(DosingKind.Liquid, MeasuringUnit.Milliliter);
+        _recipe.AddStep("Nudeln kochen und abgießen", null, TimeSpan.FromMinutes(10));
+        _recipe.AddStep("Sauce zugeben", "Vorher das Wasser abgießen.", TimeSpan.FromMinutes(1), [(sauce.Id, 1)]);
+
+        Assert.Equal([MachineStepKind.Heat, MachineStepKind.Drain, MachineStepKind.Drain, MachineStepKind.Dose], Draft().Select(s => s.Kind));
     }
 
     // "Nudeln zugeben" ist mit dem Dosieren erledigt und braucht nicht noch einen Schritt Handarbeit.

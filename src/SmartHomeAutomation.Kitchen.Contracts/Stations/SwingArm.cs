@@ -8,10 +8,12 @@ public static class SwingArm
     public const double Parked = 180;           // nach hinten, weg vom Topf
     public const double DegreesPerSecond = 60;
 
-    public static bool Reaches(Placement station, Placement hob)
+    public static bool Reaches(Placement station, Placement hob) => DistanceTo(hob, station) <= Reach;
+
+    public static double DistanceTo(Placement hob, Placement station)
     {
         var (along, side) = Footprint.ToLocal(hob.X, hob.Z, station);
-        return Math.Sqrt(along * along + side * side) <= Reach;
+        return Math.Sqrt(along * along + side * side);
     }
 
     // Wohin der Arm zeigen muss, in Grad. 0 = nach vorne, 90 = rechts, -90 = links, von der Station aus gesehen.

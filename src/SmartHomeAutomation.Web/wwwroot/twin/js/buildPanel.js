@@ -152,6 +152,7 @@ export class BuildPanel {
                 isDevice && station.isSimulated ? action(t('Störung auslösen'), 'break') : null,
                 isOnMains(station.kind) && station.isSimulated ? action(t('Wasser abdrehen'), 'cut-water') : null,
                 isOnMains(station.kind) && station.isSimulated ? action(t('Leck auslösen'), 'leak') : null,
+                station.kind === 'Drain' && station.isSimulated ? action(t('Sieb verstopfen'), 'clog') : null,
                 isDevice ? action(t('Störung beheben'), 'reset') : null,
                 el('button', {
                     className: 'small danger', textContent: t('Löschen'),
@@ -184,6 +185,9 @@ export class BuildPanel {
         if (kind === 'Gripper')
             return el('div', { className: `wide belt ${reachesHob ? 'ok' : 'bad'}` },
                 reachesHob ? t('✓ Der Greifer erreicht den Herd') : t('Erreicht keinen Herd. Die Schiene muss über Herd und Band hängen.'));
+        if (kind === 'Drain')
+            return el('div', { className: `wide belt ${reachesHob ? 'ok' : 'bad'}` },
+                reachesHob ? t('✓ Das Sieb erreicht den Herd') : t('Zu weit weg vom Herd (höchstens 0,65 m von Mitte zu Mitte)'));
         return !hasArm(kind) ? null : el('div', { className: `wide belt ${reachesHob ? 'ok' : 'bad'}` },
             reachesHob ? t('✓ Der Arm reicht über den Herd') : t('Zu weit weg vom Herd (höchstens 0,5 m von Mitte zu Mitte)'));
     }

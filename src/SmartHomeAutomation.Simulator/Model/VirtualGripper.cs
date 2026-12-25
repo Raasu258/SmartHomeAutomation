@@ -107,14 +107,16 @@ internal sealed class VirtualGripper(LayoutStation layout, SimulatedKitchen kitc
     private bool MoveTo((double Along, double Side, double Height) target, TimeSpan time)
     {
         var step = Speed * time.TotalSeconds;
-        _position = (Approach(_position.Along, target.Along, step), Approach(_position.Side, target.Side, step), Approach(_position.Height, target.Height, step));
+        _position = (
+            StepperMotor.Approach(_position.Along, target.Along, step), StepperMotor.Approach(_position.Side, target.Side, step),
+            StepperMotor.Approach(_position.Height, target.Height, step));
         _isMoving = _position != target;
         return !_isMoving;
     }
 
     private bool Tilt(double angle, TimeSpan time)
     {
-        _tilt = Approach(_tilt, angle, DegreesPerSecond * time.TotalSeconds);
+        _tilt = StepperMotor.Approach(_tilt, angle, DegreesPerSecond * time.TotalSeconds);
         return _tilt == angle;
     }
 
@@ -129,7 +131,7 @@ internal sealed class VirtualGripper(LayoutStation layout, SimulatedKitchen kitc
         var portion = Math.Min(GramsPerSecond * time.TotalSeconds, box.ToPour!.Value);
         box.Grams -= portion;
         box.ToPour -= portion;
-        Kitchen.PotAt(hob.Id)?.Add(portion, box.Temperature);
+        Kitchen.PotAt(hob.Id)?.Add(portion, box.Temperature, box.Filling);
         _isPouring = box.ToPour > 0;
         return !_isPouring;
     }
@@ -139,9 +141,6 @@ internal sealed class VirtualGripper(LayoutStation layout, SimulatedKitchen kitc
         var (along, side) = Footprint.ToLocal(x, z, Rail);
         return (along, side, y - Rail.Y);
     }
-
-    private static double Approach(double value, double target, double step) =>
-        Math.Abs(target - value) <= step ? target : value + Math.Sign(target - value) * step;
 
     protected override double Read(Signal signal) => signal switch
     {

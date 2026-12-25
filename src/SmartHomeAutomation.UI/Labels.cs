@@ -84,6 +84,7 @@ public static class Labels
         MachineStepKind.Heat => T("Erhitzen"),
         MachineStepKind.Mix => T("Rühren"),
         MachineStepKind.Wait => T("Warten"),
+        MachineStepKind.Drain => T("Abgießen"),
         MachineStepKind.Manual => T("Handarbeit"),
         _ => kind.ToString()
     };
@@ -94,6 +95,7 @@ public static class Labels
         MachineStepKind.Heat => MudBlazor.Icons.Material.Filled.LocalFireDepartment,
         MachineStepKind.Mix => MudBlazor.Icons.Material.Filled.Cyclone,
         MachineStepKind.Wait => MudBlazor.Icons.Material.Filled.HourglassEmpty,
+        MachineStepKind.Drain => MudBlazor.Icons.Material.Filled.FilterAlt,
         _ => MudBlazor.Icons.Material.Filled.PanTool,
     };
 

@@ -16,10 +16,10 @@ public enum Signal
     LoadSensor,        // Lichtschranke: Es steht etwas in der Kabine
     Tipper,            // kippt die Dose aus
     HomeSwitch,        // Schalter am Nullpunkt (Shuttle links, Kabine unten). Danach zählt der ESP32 nur noch Schritte
-    HeightStep,        // zweiter Motor des Shuttles: hoch und runter
+    HeightStep,        // hoch und runter: Shuttle, Greifer, Sieb des Abgießers
     HeightDirection,
     HeightHomeSwitch,
-    DepthStep,         // dritter Motor des Greifers: vor und zurück
+    DepthStep,         // Greifer: vor und zurück. Abgießer: Arm aus- und einfahren
     DepthDirection,
     DepthHomeSwitch,
     Claw,              // Greifer oder Wendearm: Klaue zu
@@ -29,12 +29,12 @@ public enum Signal
     OutletDrive,       // öffnet an der Luke den Auslass eines Behälters, damit die Zutat in die Dose läuft
     ScaleClock,        // Waage mit HX711 braucht zwei Leitungen
     ScaleData,
-    Valve,
+    Valve,             // Magnetventil: Wasser zum Kochen, beim Abgießer zum Spülen des Siebs
     FlowMeter,         // Impulse: je mehr Wasser, desto schneller
-    PressureSensor,
+    PressureSensor,    // Wasserleitung. Beim Abgießer Unterdruck: 0 = zieht Luft, viel = verstopft
     Pump,              // Auslauf: Schlauchpumpe der ersten Flasche
     SecondPump,
-    Arm,               // Servo, der Karussell oder Auslauf über den Topf schwenkt
+    Arm,               // Servo, der Karussell, Auslauf oder Abgießer über den Topf schwenkt
     Heater,
     TemperatureSensor,
     FreezerSensor,
@@ -84,6 +84,13 @@ public static class Wiring
         StationKind.SpiceRack =>
             [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.MotorSpeed, Signal.Arm],
         StationKind.Spout => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor, Signal.Pump, Signal.SecondPump, Signal.Arm],
+        // Vier Antriebe: schwenken (Servo), ausfahren, senken, pumpen. Der Drucksensor sitzt zwischen Sieb und Pumpe.
+        StationKind.Drain =>
+        [
+            Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.Arm,
+            Signal.DepthStep, Signal.DepthDirection, Signal.DepthHomeSwitch, Signal.HeightStep, Signal.HeightDirection, Signal.HeightHomeSwitch,
+            Signal.PressureSensor, Signal.Valve
+        ],
         StationKind.Hob => [Signal.Heater, Signal.TemperatureSensor],
         StationKind.Mixer => [Signal.MotorSpeed],
         StationKind.Cupboard => Storage,

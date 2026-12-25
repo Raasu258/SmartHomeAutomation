@@ -57,6 +57,9 @@ internal sealed record UseStation(PlanSection Section, Func<string> GetText, Gui
         init;
     }
 
+    // Was dabei stillstehen muss, obwohl es nicht mitmacht: Es käme sich in die Quere.
+    public IReadOnlyList<Guid> Blocks { get; init; } = [];
+
     // Nur beim Heizen: Bis dahin dauert es, bis alles heiß ist. Danach zählt erst die Haltezeit.
     public TimeSpan HeatUp { get; init; }
 
@@ -70,6 +73,8 @@ internal sealed record UseStation(PlanSection Section, Func<string> GetText, Gui
         StationAction.MoveBox => 4 + Distance / MotorDrive.Default.MaxSpeed,
         StationAction.EmptyBox => 30,
         StationAction.TakeContainer => 15,
+        // Hin und zurück mit dem Arm, dazwischen pumpen.
+        StationAction.Drain => 20 + (double)(Command.Amount ?? 0) / DrainArm.GramsPerSecond,
         // Dose holen, Behälter holen und zurückstellen. Gefüllt werden 20 g in der Sekunde.
         StationAction.Fetch => 28 + (double)(Command.Amount ?? 0) * Weight.GramsPer(Command.Unit) / 20,
         _ => 15

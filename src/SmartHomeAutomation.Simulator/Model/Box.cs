@@ -4,8 +4,9 @@ namespace SmartHomeAutomation.Simulator.Model;
 
 // Die Dose, in der eine Zutat vom Schrank zum Topf fährt. Mit productId ist es keine Dose, sondern der Behälter dieser Zutat, der
 // danach zurück in sein Fach kommt.
-internal sealed class Box(double grams, double temperature, Guid? productId = null) : Cargo
+internal sealed class Box(double grams, double temperature, Guid? productId = null, Filling filling = Filling.Dry) : Cargo
 {
+    public Filling Filling => filling;
     public double Temperature => temperature;
     public double Grams { get; set; } = grams;   // Inhalt
     public Guid? ProductId => productId;

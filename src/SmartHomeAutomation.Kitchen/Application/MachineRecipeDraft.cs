@@ -20,7 +20,16 @@ internal static partial class MachineRecipeDraft
 
     private static IEnumerable<MachineStepInput> Translate(CookingStep step, Recipe recipe, IReadOnlyDictionary<Guid, ProductDto> products)
     {
-        // Erst alles in den Topf. In der Reihenfolge der Zutatenliste, denn die Schritte selbst merken sich keine.
+        // Der Name sagt meist, worum es geht. Die Beschreibung nur, wenn er nichts verrät.
+        var action = Recognize(step.Name, step) ?? Recognize(step.Description ?? "", step);
+
+        // "Nudeln kochen und abgießen" sind zwei Schritte. Steht sonst nichts da, kommt das Abgießen zuerst: "Abgießen und Sauce zugeben".
+        var hasToDrain = PourOff().IsMatch($"{step.Name} {step.Description}");
+        var drain = new MachineStepInput(MachineStepKind.Drain, step.Order);
+        if (hasToDrain && action is null)
+            yield return drain;
+
+        // Dann alles in den Topf. In der Reihenfolge der Zutatenliste, denn die Schritte selbst merken sich keine.
         foreach (var ingredient in recipe.Ingredients)
         {
             if (step.UsedIngredients.FirstOrDefault(u => u.IngredientId == ingredient.Id) is not { } used)
@@ -31,11 +40,13 @@ internal static partial class MachineRecipeDraft
                 step.Order, ProductId: ingredient.ProductId, Amount: used.Amount, Unit: ingredient.Unit);
         }
 
-        // Der Name sagt meist, worum es geht. Die Beschreibung nur, wenn er nichts verrät.
-        var action = Recognize(step.Name, step) ?? Recognize(step.Description ?? "", step);
         if (action is not null)
+        {
             yield return action;
-        else if (step.UsedIngredients.Count == 0 || step.Duration > TimeSpan.Zero)
+            if (hasToDrain)
+                yield return drain;
+        }
+        else if (!hasToDrain && (step.UsedIngredients.Count == 0 || step.Duration > TimeSpan.Zero))
             yield return new MachineStepInput(MachineStepKind.Manual, step.Order, Shorten(step.Description is null ? step.Name : $"{step.Name}: {step.Description}"));
     }
 
@@ -76,5 +87,6 @@ internal static partial class MachineRecipeDraft
     [GeneratedRegex(@"\b(\w*kochen|boil|cook)\b", Options)] private static partial Regex Boil();
     [GeneratedRegex(@"\b(\w*hitzen|\w*wärmen|\w*schmelzen|heat|warm|melt)\b", Options)] private static partial Regex Warm();
     [GeneratedRegex(@"\b(\w*rühren|\w*mischen|stir|mix)\b", Options)] private static partial Regex Mix();
+    [GeneratedRegex(@"\b(ab(zu)?gie(ß|ss)en|ab(zu)?schütten|abtropfen|drain)\b", Options)] private static partial Regex PourOff();
     [GeneratedRegex(@"\b(\w*quellen|\w*ruhen|\w*ziehen|\w*warten|rest|soak|wait)\b", Options)] private static partial Regex Rest();
 }

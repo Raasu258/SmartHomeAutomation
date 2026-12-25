@@ -49,6 +49,7 @@ public enum StationAction
     TakeContainer, // Schrank: den ganzen Behälter aus Fach Slot herausgeben. Amount (in Unit): so viel von ProductId ist darin
     EmptyBox,   // Greifer: Was vor TargetStationId auf dem Band steht, in den Topf dort kippen und zurückstellen. Mit Amount (in Unit) nur so viel
                 // Band, wenn es keinen Greifer gibt: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank, Aufzug oder Spülmaschine) bringen
+    Drain,      // Abgießer: Wasser aus dem Topf bei TargetStationId pumpen, bis das Sieb Luft zieht. Amount (in Unit): so viel wird es ungefähr
     Carry,      // Aufzug: was bei FromStationId bereitsteht, zu TargetStationId bringen. Eins davon ist das Band
     Store,      // Schränke, Spülmaschine: hereinholen, was vor der Luke steht, und auf Platz Slot stellen. IsFrozen: ins Gefrierfach
     Wash,       // Spülmaschine: Korb hinunter, Seconds lang spülen, Korb hinauf, trocknen
@@ -62,7 +63,8 @@ public enum StationAction
     // Störungen auslösen, nur im Simulator. Reset behebt sie.
     Break,      // Gerät kaputt
     CutWater,   // Absperrhahn zu oder kein Druck in der Leitung
-    Leak        // Wasser läuft, obwohl das Ventil zu ist
+    Leak,       // Wasser läuft, obwohl das Ventil zu ist
+    Clog        // Abgießer: Sieb verstopft
 }
 
 // Id: Der Broker darf eine Nachricht doppelt zustellen. Eine Station führt dieselbe Id nur einmal aus.
@@ -98,7 +100,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // und seinen Befehl vergessen hat.
 // Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), Pots und Box (wo Töpfe und Dose sind, meldet das Gerät, bei dem sie gerade sind.
 // Töpfe auf Herd, Rührer und Ausgabe meldet das Band, es hat sie dorthin geschoben),
-// Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
+// Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute, beim Abgießer hinaus).
 // Height: Boden der Kabine (Aufzug) oder des Korbs (Spülmaschine) über dem Fußboden.
 // Shuttle (Schränke): wo der Wagen vor den Fächern ist und was er trägt.
 // Gripper: wo der Greifer ist (GripperRail). Bei der Spülmaschine: wo ihr Wendearm ist.
@@ -106,7 +108,8 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // Hatch (Schränke): wie weit die Klappe vor der Öffnung offen ist, 0 bis 1.
 // Rollers (Aufzug, Schränke): Die Rollen in der Kabine oder an der Luke laufen und bewegen, was darauf steht. 1 = hinaus, -1 = herein.
 // Rail (Gewürzkarussell): welcher Platz gerade vorne steht, siehe Carousel.
-// Arm (Gewürzkarussell, Auslauf): wohin der Arm zeigt, in Grad (SwingArm).
+// Arm (Gewürzkarussell, Auslauf, Abgießer): wohin der Arm zeigt, in Grad (SwingArm).
+// Strainer (Abgießer): wo das Sieb ist (DrainArm).
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(
     Guid? CommandId = null,
@@ -127,7 +130,8 @@ public sealed record StationState(
     int? Rollers = null,
     double? Hatch = null,
     double? Height = null,
-    double? Arm = null);
+    double? Arm = null,
+    StrainerState? Strainer = null);
 
 // Along, Height, Reach: siehe ShelfGrid.
 // Container: Der Behälter aus diesem Fach (IsFrozen: im Gefrierteil) ist gerade auf der Gabel.
@@ -137,9 +141,13 @@ public sealed record ShuttleState(double Along, double Height, double Reach, int
 
 public sealed record GripperState(double Along, double Side, double Height, bool IsClosed, bool IsPouring);
 
+// Reach: wie weit der Arm ausgefahren ist, Height: Unterkante des Siebs über dem Fuß der Station.
+public sealed record StrainerState(double Reach, double Height, bool IsPumping, bool IsRinsing);
+
 // At: die Station, auf der er steht. null = unterwegs oder an einer Luke.
 // Tilt: so weit hat ihn der Wendearm der Spülmaschine gedreht, in Grad.
-public sealed record PotState(double X, double Y, double Z, Guid? At, double Tilt = 0);
+// Filled, Water: wie hoch der Inhalt steht und wie viel davon klares Wasser ist, in Metern. Nur fürs Bild, ein echtes Band weiß das nicht.
+public sealed record PotState(double X, double Y, double Z, Guid? At, double Tilt = 0, double Filled = 0, double Water = 0);
 
 // Along: wo er am Band steht, Reach: wie weit sein Arm ausgefahren ist, Side: auf welcher Seite er fährt (1 = vorne).
 public sealed record SliderState(double Along, double Reach, int Side, bool IsHolding);

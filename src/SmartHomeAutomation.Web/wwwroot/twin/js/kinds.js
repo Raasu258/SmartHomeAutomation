@@ -9,6 +9,7 @@ export const KINDS = {
     Water:       { label: t('Wasseranschluss'), device: true, y: COUNTER, size: [0.32, 0.6, 0.4] },
     SpiceRack:   { label: t('Gewürzkarussell'), device: true, y: COUNTER, size: [0.3, 0.42, 0.26] },
     Spout:       { label: t('Auslauf am Herd'), device: true, y: COUNTER, size: [0.3, 0.6, 0.12] },
+    Drain:       { label: t('Abgießer'),      device: true,  y: COUNTER, size: [0.08, 0.55, 0.24] },
     Hob:         { label: t('Herd'),          device: true,  y: COUNTER, size: [0.32, 0.05, 0.4] },
     Mixer:       { label: t('Rührer'),        device: true,  y: COUNTER, size: [0.32, 0.6, 0.4] },
     Gripper:     { label: t('Greifer'),       device: true,  y: 1.56,    size: [1.3, 0.1, 0.5] },

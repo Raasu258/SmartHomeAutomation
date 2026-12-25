@@ -9,5 +9,6 @@ public enum MachineStepKind
     Heat,     // auf TargetTemperature bringen, dann Seconds lang halten
     Mix,      // Seconds lang rühren
     Wait,     // nur Zeit abwarten: quellen, ruhen
+    Drain,    // Wasser abgießen
     Manual    // macht ein Mensch: schneiden, anrichten
 }

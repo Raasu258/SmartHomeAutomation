@@ -61,7 +61,7 @@ internal class VirtualWater(LayoutStation layout, SimulatedKitchen kitchen) : Vi
         var gramsPerUnit = (decimal)Weight.GramsPer(unit);
         var portion = Math.Min((decimal)(gramsPerSecond * time.TotalSeconds) / gramsPerUnit, command.Amount!.Value - _dosed);
         _dosed += portion;
-        Kitchen.PotAt(PotPlace(command))?.Add((double)(portion * gramsPerUnit));
+        Kitchen.PotAt(PotPlace(command))?.Add((double)(portion * gramsPerUnit), filling: command.Slot is null ? Filling.Water : Filling.Liquid);
         return _dosed >= command.Amount;
     }
 

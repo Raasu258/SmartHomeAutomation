@@ -1,6 +1,6 @@
 # Was die Küche kochen kann
 
-Stand: 2026-12-25, für die Standardküche. Wie sie funktioniert: [`simulated-kitchen.md`](simulated-kitchen.md).
+Stand: 2026-12-26, für die Standardküche. Wie sie funktioniert: [`simulated-kitchen.md`](simulated-kitchen.md).
 
 **Kurz gesagt:** alles, was in **einem Topf** gelingt, aus Zutaten, die **rieseln oder fließen**. Suppen, Breie, Nudeln, Reis, Couscous, Linsen.
 
@@ -8,8 +8,8 @@ Stand: 2026-12-25, für die Standardküche. Wie sie funktioniert: [`simulated-ki
 |---|---|
 | Trockenes, Flüssiges und Gefrorenes genau abmessen | schneiden, schälen, Eier aufschlagen |
 | kochen, köcheln, warm halten, rühren | scharf anbraten, backen, frittieren |
-| ruhen und quellen lassen | abgießen: Was an Wasser hineinkommt, bleibt drin |
-| zwei Gerichte gleichzeitig, jedes in seinem Topf | ein Gericht aus zwei Töpfen, pürieren, Deckel auflegen |
+| ruhen und quellen lassen, Wasser abgießen | pürieren, Deckel auflegen |
+| zwei Gerichte gleichzeitig, jedes in seinem Topf | ein Gericht aus zwei Töpfen |
 
 Bei allem, was sie nicht kann, hält sie an und fragt. Siehe "Mit etwas Handarbeit".
 
@@ -32,14 +32,14 @@ In der Demo einzeln auswählbar: Küche → Kochen → "Was soll gekocht werden?
 | Haferbrei mit Milch | 11 min |
 | Grießbrei | 14 min |
 | Couscous mit Erbsen | 15 min |
-| Nudeln mit Tomatensauce (fragt am Ende nach dem Verteilen) | 19 min |
-| Nudeln mit Sahnesauce und Käse | 19 min |
-| Nudeln mit Tomatensauce und Käse | 21 min |
+| Nudeln mit Tomatensauce (fragt am Ende nach dem Verteilen) | 25 min |
+| Nudeln mit Sahnesauce und Käse | 25 min |
+| Nudeln mit Tomatensauce und Käse | 25 min |
 | Rote-Linsen-Suppe | 25 min |
 | Reis mit Tomatensauce | 26 min |
 
-> Die drei Nudelrezepte nehmen 1 Liter Wasser auf 200 g Nudeln, so wie man es zum Abgießen macht. Abgießen kann die Küche aber nicht, in
-> echt würde das eine Suppe. Besser 450 bis 500 ml, wie bei den Nudeln unten.
+Diese drei Nudelgerichte kochen in viel Wasser und gießen es ab. Die Nudeln unten brauchen das nicht: Sie saugen alles auf, das spart Wasser und
+Zeit, klebt aber leichter.
 
 ### Nudeln
 
@@ -119,6 +119,8 @@ Plätze im Gewürzkarussell. **Nicht einzeln simuliert**, aber es ist dieselbe H
 | **Stärke, Kakao, Puddingpulver, Vanillezucker, Zimt** | Pudding, Kakao, Schokogrieß, Zimt-Haferbrei |
 | **Sojasauce** (statt Essig am Auslauf) | Congee, asiatische Nudelsuppe, Gemüsereis |
 
+**Mit Abgießen** gehen auch Reis in viel Wasser (körniger als aufgesogen), TK-Gemüse als Beilage und fertig gewürfelte TK-Kartoffeln.
+
 Bohnen und Kichererbsen aus der Dose gehen auch: Jemand lässt sie abtropfen und füllt sie in einen Behälter im Kühlteil. Nach zwei bis drei Tagen
 aufbrauchen.
 
@@ -131,7 +133,6 @@ Einen Schritt "Von Hand" ins Maschinenrezept eintragen. Die Küche kocht bis dah
 | Frisches vorher schneiden und zugeben | Kartoffelsuppe, Gemüsecurry, Ratatouille, Eintöpfe |
 | Ei unterrühren | Eierreis, Nudeln nach Carbonara-Art, Eierstich in der Suppe |
 | pürieren mit dem Stabmixer | Kürbis-, Brokkoli-, Möhren- und feine Erbsensuppe |
-| abgießen | normale Nudeln in viel Wasser, Pellkartoffeln, Gemüse als Beilage |
 | am Ende etwas darüberstreuen | Kräuter, Nüsse, frisches Obst auf Brei |
 
 **Zwei Töpfe für eine Mahlzeit** gehen, wenn man zwei Rezepte anlegt und beide in denselben Job nimmt: Reis und Linsen-Dal, Couscous und
@@ -144,7 +145,6 @@ Tomatensuppe, Käsegrieß und Linsen-Bolognese ohne Nudeln. Beide fangen zusamme
 | Schnitzel, Bratkartoffeln, Pfannkuchen, Rührei, Wokgerichte | Pfanne, hohe Hitze, etwas zum Wenden |
 | Pizza, Auflauf, Brot, Kuchen | Backofen, Teig kneten |
 | Pommes, Frittiertes | Fritteuse und viel Brandschutz |
-| Nudeln oder Kartoffeln in viel Wasser | Abgießen, zum Beispiel ein Siebeinsatz am Greifer |
 | feine Cremesuppen | Pürierstab als Station |
 | Salat, belegte Brote | Roboterarm zum Schneiden und Anrichten |
 
@@ -155,7 +155,8 @@ dem Gefrierfach ist die sichere Wahl.
 
 1. **Wie viel passt in den Topf?** 22 cm breit, 13 cm hoch, randvoll fast 5 l. Sinnvoll sind höchstens 3 l, bei Milch und Nudeln 2 l, denn sie
    schäumen. Die Küche prüft das nicht.
-2. **Wasser genau abmessen**, weil nichts abgegossen wird. Auf 100 g: Nudeln 230 bis 300 ml, Reis 220 bis 280 ml, Couscous 175 bis 200 ml, rote
+2. **Entweder viel Wasser und abgießen, oder genau abmessen.** Beim Abgießen kommt noch kaltes Wasser dazu (etwa 400 ml auf 1 l), das muss mit in den
+   Topf passen. Couscous und Grieß lassen sich nicht abgießen, sie sind zu fein. Ohne Abgießen: Auf 100 g: Nudeln 230 bis 300 ml, Reis 220 bis 280 ml, Couscous 175 bis 200 ml, rote
    Linsen 280 bis 430 ml, Grieß 600 ml und mehr.
 3. **Milch und Sahne mit höchstens 50 % Leistung**, sonst brennen sie an.
 4. **Nach dem Einrieseln rühren**, sonst klebt oder klumpt es. Bei Grieß mindestens eine Minute.

@@ -41,6 +41,7 @@ internal static class StationEndpoints
         stations.MapPost("/{id:guid}/break", Break);
         stations.MapPost("/{id:guid}/cut-water", CutWater);
         stations.MapPost("/{id:guid}/leak", Leak);
+        stations.MapPost("/{id:guid}/clog", Clog);
 
         return app;
     }
@@ -120,6 +121,9 @@ internal static class StationEndpoints
 
     private static Task<Results<NoContent, NotFound>> Leak(Guid id, IStationService service, CancellationToken ct) =>
         SendAsync(id, StationAction.Leak, service, ct);
+
+    private static Task<Results<NoContent, NotFound>> Clog(Guid id, IStationService service, CancellationToken ct) =>
+        SendAsync(id, StationAction.Clog, service, ct);
 
     private static async Task<Results<NoContent, NotFound>> SendAsync(
         Guid id, StationAction action, IStationService service, CancellationToken ct) =>

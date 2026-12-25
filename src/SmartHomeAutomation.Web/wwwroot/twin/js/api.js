@@ -40,7 +40,7 @@ export const api = {
     connect: (id, controllerId) => send('PUT', `kitchen/stations/${id}/controller`, { controllerId }),   // null = abziehen
     changePin: (id, signal, pin) => send('PUT', `kitchen/stations/${id}/wires/${signal}`, { pin }),
     createDefault: replace => send('POST', `kitchen/stations/default?replace=${replace}`),
-    stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break, cut-water, leak
+    stationAction: (id, action) => send('POST', `kitchen/stations/${id}/${action}`),   // refill, reset, break, cut-water, leak, clog
 
     addVessel: (stationId, kind) => send('POST', `kitchen/stations/${stationId}/vessels`, { kind }),   // Box, Pot
     deleteVessel: id => send('DELETE', `kitchen/vessels/${id}`),

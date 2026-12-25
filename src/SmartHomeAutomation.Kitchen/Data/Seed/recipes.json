@@ -13,7 +13,7 @@
     ],
     "steps": [
       { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
-      { "name": "Nudeln kochen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
+      { "name": "Nudeln kochen und abgießen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
       { "name": "Sauce zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
       { "name": "Anrichten", "durationMinutes": 1, "usedIngredients": [] }
     ],
@@ -24,6 +24,7 @@
       { "kind": "Dose", "step": 2, "ref": "pasta", "amount": 200 },
       { "kind": "Mix", "step": 2, "seconds": 20, "power": 30 },
       { "kind": "Heat", "step": 2, "temperature": 98, "seconds": 580, "power": 60 },
+      { "kind": "Drain", "step": 2 },
       { "kind": "Dose", "step": 3, "ref": "sauce", "amount": 250 },
       { "kind": "Dose", "step": 3, "ref": "oil", "amount": 10 },
       { "kind": "Mix", "step": 3, "seconds": 30, "power": 40 },
@@ -46,7 +47,7 @@
     ],
     "steps": [
       { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
-      { "name": "Nudeln kochen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
+      { "name": "Nudeln kochen und abgießen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
       { "name": "Sauce zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] },
       { "name": "Käse darüberstreuen", "durationMinutes": 0, "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] }
     ],
@@ -57,6 +58,7 @@
       { "kind": "Dose", "step": 2, "ref": "pasta", "amount": 200 },
       { "kind": "Mix", "step": 2, "seconds": 20, "power": 30 },
       { "kind": "Heat", "step": 2, "temperature": 98, "seconds": 580, "power": 60 },
+      { "kind": "Drain", "step": 2 },
       { "kind": "Dose", "step": 3, "ref": "sauce", "amount": 250 },
       { "kind": "Dose", "step": 3, "ref": "oil", "amount": 10 },
       { "kind": "Mix", "step": 3, "seconds": 30, "power": 40 },
@@ -78,7 +80,7 @@
     ],
     "steps": [
       { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
-      { "name": "Nudeln kochen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
+      { "name": "Nudeln kochen und abgießen", "durationMinutes": 10, "usedIngredients": [ { "ref": "pasta", "amount": 200 } ], "description": "Zwischendurch umrühren, damit nichts klebt." },
       { "name": "Sahne zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "cream", "amount": 200 } ] },
       { "name": "Käse einrühren", "durationMinutes": 1, "usedIngredients": [ { "ref": "cheese", "amount": 30 } ] }
     ],
@@ -89,6 +91,7 @@
       { "kind": "Dose", "step": 2, "ref": "pasta", "amount": 200 },
       { "kind": "Mix", "step": 2, "seconds": 20, "power": 30 },
       { "kind": "Heat", "step": 2, "temperature": 98, "seconds": 580, "power": 60 },
+      { "kind": "Drain", "step": 2 },
       { "kind": "Dose", "step": 3, "ref": "cream", "amount": 200 },
       { "kind": "Heat", "step": 3, "temperature": 80, "seconds": 60, "power": 40, "instruction": "Sahne brennt leicht an, deshalb wenig Leistung" },
       { "kind": "Dose", "step": 4, "ref": "cheese", "amount": 30 },

@@ -91,6 +91,7 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **Thinks ahead:** the next ingredient is fetched while the pot is still heating, timed to arrive just when it's needed
 - **Gentle pouring:** a gripper on a rail lowers each box into the pot before tipping it, so nothing splashes. Frozen food is poured straight from its own container.
 - **Seasoning at the hob:** a spice carousel and a spout for water and oil swing over the pot, so it can stay where it is
+- **Draining without tipping:** an arm lowers a strainer into the pot and a pump takes the water out, then rinses itself
 - **Every box and pot is tracked:** where it is, what was in it, and whether it may be reused or has to be washed first
 - **Dishwasher in the loop:** its rack comes up to the belt, washes, dries, and everything goes back to a free compartment
 - **Simulated physics:** heating takes time, frozen food cools the pot, and weak motors stall under heavy loads
@@ -100,6 +101,8 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **People fill the gaps:** if no station can do a step, the kitchen stops and asks you
 
 ![One pot heats up while the gripper pours milk into the other](src/docu/images/kitchen-two-pots.png)
+
+![The strainer hangs in the pot while the pump takes the water out](src/docu/images/kitchen-draining.png)
 
 ![Dishwasher: the rack is down and washing a pot and the used boxes](src/docu/images/kitchen-dishwasher.png)
 
@@ -134,7 +137,6 @@ The kitchen comes first, the rest of the house follows.
 - [ ] Two pots for one recipe, for example pasta and sauce, ready at the same time
 - [ ] Warning when the order makes no sense, such as pasta before water
 - [ ] Let the gripper stir as well, so the pot never has to leave the hob
-- [ ] Draining pasta
 - [ ] A spot where a person cuts or prepares ingredients before they go into the pot
 
 **Real hardware**

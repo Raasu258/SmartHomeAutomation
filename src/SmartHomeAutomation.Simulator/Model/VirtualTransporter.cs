@@ -229,7 +229,7 @@ internal sealed class VirtualTransporter(LayoutStation layout, SimulatedKitchen 
         _tipped += time;
         if (_tipped < TippingTime)
             return;
-        Kitchen.PotAt(target.Id)?.Add(box.Grams, box.Temperature);
+        Kitchen.PotAt(target.Id)?.Add(box.Grams, box.Temperature, box.Filling);
         (box.Grams, box.IsTipping) = (0, false);
     }
 

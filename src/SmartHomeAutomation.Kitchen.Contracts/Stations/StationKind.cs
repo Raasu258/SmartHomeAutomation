@@ -7,6 +7,7 @@ public enum StationKind
     Water,         // dasselbe mit Wasser aus der Leitung: wird nie leer, hat dafür Ventil und Durchflussmesser
     SpiceRack,     // Gewürzkarussell neben dem Herd: viele Gewürze, der Topf bleibt auf dem Herd stehen (HasArm)
     Spout,         // Auslauf am Herd: Wasser aus der Leitung und zwei Flaschen, ebenfalls ohne den Topf zu bewegen
+    Drain,         // Abgießer neben dem Herd: senkt ein Sieb in den Topf und pumpt das Wasser in den Abfluss (DrainArm)
     Hob,           // erhitzt den Topf und hält die Temperatur
     Mixer,         // rührt
     Gripper,       // Greifer an einer Schiene über Band und Herden: kippt Dosen langsam in den Topf (GripperRail)
@@ -35,7 +36,7 @@ public static class StationKinds
 {
     // Hat eine Steuerung, bekommt Befehle und meldet ihren Zustand.
     public static bool IsDevice(this StationKind kind) =>
-        kind.Doses() || kind.HasArm() || kind.HandsOver() || kind is StationKind.Hob or StationKind.Mixer or StationKind.Gripper or StationKind.Transporter or StationKind.Lift or StationKind.Controller;
+        kind.Doses() || kind.HasArm() || kind.HandsOver() || kind is StationKind.Drain or StationKind.Hob or StationKind.Mixer or StationKind.Gripper or StationKind.Transporter or StationKind.Lift or StationKind.Controller;
 
     // Gibt ein bestimmtes, fest eingestelltes Produkt in den Topf (Station.ProductId).
     public static bool Doses(this StationKind kind) => kind is StationKind.Doser || kind.IsOnMains();
@@ -61,5 +62,5 @@ public static class StationKinds
 
     // Hierhin muss das Band kommen, mit dem Topf oder um eine Dose zu holen.
     public static bool NeedsBelt(this StationKind kind) =>
-        kind == StationKind.Serving || kind.IsDevice() && !kind.HasArm() && kind is not (StationKind.Gripper or StationKind.Transporter or StationKind.Controller);
+        kind == StationKind.Serving || kind.IsDevice() && !kind.HasArm() && kind is not (StationKind.Drain or StationKind.Gripper or StationKind.Transporter or StationKind.Controller);
 }

@@ -28,7 +28,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             case StationAction.Break:
                 BreakDown(Mark("Gerät reagiert nicht (simulierte Störung)."));
                 return;
-            case StationAction.CutWater or StationAction.Leak:
+            case StationAction.CutWater or StationAction.Leak or StationAction.Clog:
                 Disturb(command.Action);
                 return;
             case StationAction.Reset:
@@ -78,7 +78,8 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     public virtual StationState GetState()
     {
         var pots = kitchen.Pots.Where(p => p.HolderId == Layout.Id)
-            .Select(p => new PotState(Round(p.Position.X), Round(p.Position.Y), Round(p.Position.Z), p.At, Math.Round(p.Tilt))).ToList();
+            .Select(p => new PotState(Round(p.Position.X), Round(p.Position.Y), Round(p.Position.Z), p.At, Math.Round(p.Tilt),
+                Round(Pot.HeightOf(p.Grams)), Round(Pot.HeightOf(p.ClearWater)))).ToList();
         var box = kitchen.Boxes.FirstOrDefault(b => b.HolderId == Layout.Id);
         return new StationState(
             CommandId: Current?.Id, Error: _error,

@@ -277,6 +277,64 @@ public class SimulatedKitchenTests
         Assert.Contains("kennt die Station nicht", Run(spout, StationCommand.New(StationAction.Dose, amount: 50)).Result.Error);
     }
 
+    // Nudeln in viel Wasser: Ein Teil ist aufgesogen, der Rest fließt ab. Danach ist das Sieb wieder sauber in seinem Becken.
+    [Fact]
+    public void Drain_PumpsTheWaterOut_ParksAndRinses()
+    {
+        var drain = ApplyDrain();
+        Pot.Add(1400, temperature: 80, filling: Filling.Water);
+        Pot.Add(200, temperature: 80);
+        _kitchen.Advance(TimeSpan.FromMinutes(5));
+        Assert.InRange(Pot.Liquid, 1200, 1280);   // 260 g könnten sie aufsaugen, zwei Drittel davon haben sie schon
+
+        _kitchen.Receive(drain.Id, DrainPot());
+        _kitchen.Advance(TimeSpan.FromSeconds(12));
+        Assert.Equal((-90, 0.5, 1.5), (State(drain).Arm, State(drain).Strainer!.Reach, State(drain).Flow));   // der Herd ist links
+        Assert.Equal((0.61, true), (State(drain).Strainer!.Height, State(drain).Strainer!.IsPumping));       // auf dem Boden des Topfs
+        Assert.Equal(-0.1, State(drain).Signals![Signal.PressureSensor]);
+
+        _kitchen.Advance(TimeSpan.FromSeconds(60));
+        Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
+        Assert.InRange(Pot.Liquid, DrainArm.LeftInPot - 10, DrainArm.LeftInPot);   // die Nudeln saugen noch etwas weiter
+        Assert.InRange(Pot.Grams, 400, 450);
+        Assert.Equal((180, DrainArm.Parked, DrainArm.InBasin), (State(drain).Arm, State(drain).Strainer!.Reach, State(drain).Strainer!.Height));
+        Assert.Equal((true, 1), (State(drain).Strainer!.IsRinsing, State(drain).Signals![Signal.Valve]));
+
+        _kitchen.Advance(TimeSpan.FromSeconds(12));
+        Assert.Equal((false, 0, 0), (State(drain).Strainer!.IsRinsing, State(drain).Signals![Signal.Valve], State(drain).Flow));
+    }
+
+    // Fast kochendes Wasser verdampft im Schlauch, die Pumpe saugt dann nur noch Dampf.
+    [Fact]
+    public void Drain_RefusesBoilingWater()
+    {
+        var drain = ApplyDrain();
+        Pot.Add(1000, temperature: 100, filling: Filling.Water);
+
+        Assert.Contains("zu heiß", Run(drain, DrainPot()).Result.Error);
+        Pot.Add(500, temperature: 20, filling: Filling.Water);
+        Assert.True(Run(drain, DrainPot()).Result.Succeeded);
+    }
+
+    [Fact]
+    public void CloggedStrainer_IsNoticedByThePressure_AndWorksAfterCleaning()
+    {
+        var drain = ApplyDrain();
+        Pot.Add(500, filling: Filling.Water);
+        _kitchen.Receive(drain.Id, StationCommand.New(StationAction.Clog));
+
+        _kitchen.Receive(drain.Id, DrainPot());
+        _kitchen.Advance(TimeSpan.FromSeconds(10));
+        Assert.Equal((-0.6, 0), (State(drain).Signals![Signal.PressureSensor], State(drain).Flow));
+        _kitchen.Advance(TimeSpan.FromSeconds(20));
+        Assert.Contains("verstopft", Assert.Single(_kitchen.TakeResults()).Result.Error);
+        Assert.Equal(500, Pot.Liquid, 3);
+
+        _kitchen.Receive(drain.Id, StationCommand.New(StationAction.Reset));
+        Assert.True(Run(drain, DrainPot()).Result.Succeeded);
+        Assert.Equal(DrainArm.LeftInPot, Pot.Liquid, 3);
+    }
+
     // Tief in die Öffnung, langsam kippen, und nur so viel, wie die Waage verlangt. Der Rest fährt im selben Behälter zurück.
     [Fact]
     public void Gripper_PoursOnlyTheAmount_FromInsideThePot()
@@ -871,6 +929,18 @@ public class SimulatedKitchenTests
         MovePotTo(_hob);
         return gripper;
     }
+
+    // Abgießer rechts neben dem Herd, der Topf steht schon darauf.
+    private LayoutStation ApplyDrain()
+    {
+        var drain = Device("Abgießer", StationKind.Drain, x: 2.5, width: 0.1) with { Pins = Wiring.SignalsOf(StationKind.Drain).ToDictionary(s => s, _ => 0) };
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, drain]));
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        return drain;
+    }
+
+    private StationCommand DrainPot() => StationCommand.New(StationAction.Drain, targetStationId: _hob.Id);
 
     private static StationCommand TakePeas() => StationCommand.New(
         StationAction.TakeContainer, amount: 1500, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, isFrozen: true, slot: 3);

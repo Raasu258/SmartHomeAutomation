@@ -17,9 +17,10 @@ Rezept                         Maschinenrezept                          Checklis
 1. Salzwasser aufkochen  ◄───  1 Dose  1000 ml Wasser   ─┐
                                2 Dose  5 g Salz          │ KitchenPlanner   Topf zu 'Herd links'
                                3 Heat  100 °C            ├───────────────►  1000 ml Wasser dosieren
-2. Nudeln kochen         ◄───  4 Dose  200 g Nudeln      │ + Bauplan        5 g Salz dosieren
+2. … und abgießen        ◄───  4 Dose  200 g Nudeln      │ + Bauplan        5 g Salz dosieren
                                5 Mix   20 s, 30 %        │ + Portionen      …
-                               6 Heat  98 °C, 9:40 min  ─┘
+                               6 Heat  98 °C, 9:40 min   │
+                               7 Drain                  ─┘                400 ml kaltes Wasser, dann abgießen
 ```
 
 Das Maschinenrezept kennt keine Geräte. Erst der `KitchenPlanner` entscheidet beim Start, welche Station was macht. Fehlt eine,
@@ -43,7 +44,7 @@ nichts, was dort fehlt. Verwendet es weniger, wird man vor dem Kochen daran erin
 ## Der Vorschlag
 
 `Kitchen/Application/MachineRecipeDraft.cs` liest den Text des Rezepts und erkennt Stichwörter auf Deutsch und Englisch: "aufkochen" → 100 °C, "simmer" →
-95 °C, "quellen lassen" → warten. Er rät nicht: Bei "Sauce erhitzen" bleibt die Temperatur leer, und Speichern geht erst, wenn
+95 °C, "quellen lassen" → warten, "kochen und abgießen" → zwei Schritte. Er rät nicht: Bei "Sauce erhitzen" bleibt die Temperatur leer, und Speichern geht erst, wenn
 sie jemand einträgt. Neue Stichwörter kommen unten in die Datei, mit einer Zeile in `MachineRecipeDraftTests`.
 
 ## Erweitern

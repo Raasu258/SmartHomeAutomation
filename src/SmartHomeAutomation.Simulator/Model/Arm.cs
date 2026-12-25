@@ -2,7 +2,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Der Schwenkarm von Gewürzkarussell und Auslauf (siehe SwingArm).
+// Der Schwenkarm von Gewürzkarussell, Auslauf und Abgießer (siehe SwingArm).
 internal sealed class Arm
 {
     public double Angle { get; private set; } = SwingArm.Parked;

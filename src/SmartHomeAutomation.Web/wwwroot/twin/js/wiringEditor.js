@@ -13,7 +13,7 @@ const SIGNALS = {
     HomeSwitch:        { label: t('Endschalter Nullpunkt') },
     HeightStep:        { label: t('Höhe: Schritte'), unit: 'Hz' },
     HeightDirection:   { label: t('Höhe: Richtung') },
-    HeightHomeSwitch:  { label: t('Endschalter unten') },
+    HeightHomeSwitch:  { label: t('Endschalter Höhe') },
     DepthStep:         { label: t('Tiefe: Schritte'), unit: 'Hz' },
     DepthDirection:    { label: t('Tiefe: Richtung') },
     DepthHomeSwitch:   { label: t('Endschalter hinten') },

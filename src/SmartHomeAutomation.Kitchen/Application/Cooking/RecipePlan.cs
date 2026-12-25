@@ -14,12 +14,6 @@ namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 internal sealed class RecipePlan
 {
     private static readonly TimeSpan TypicalTrip = TimeSpan.FromSeconds(75);   // eine Zutat holen, im Durchschnitt
-    private const double HobWatt = 1600;       // was von einer 2000-W-Platte etwa im Topf ankommt
-    private const double HeatLoss = 1.5;       // W pro Grad über Raumtemperatur
-    private const double FrozenHeat = -89;     // Gefrorenes zählt wie Wasser mit so viel Grad: So viel Wärme braucht das Auftauen
-    private const double WaterHeat = 4.18;     // J pro Gramm und Grad
-    private const double EmptyPotGrams = 120;  // so viel Wasser bräuchte dieselbe Wärme wie ein leerer Topf
-    private const double RoomTemperature = 20;
 
     private readonly JobItem _item;
     private readonly Recipe _recipe;
@@ -36,8 +30,7 @@ internal sealed class RecipePlan
     private Guid? _potAt;          // null = wartet auf dem Band, oder es gibt noch keinen
     private bool _isJustEmptied;   // derselbe Topf wie beim letzten Rezept
 
-    // Geschätzt, damit die Timeline weiß, wie lange das Erhitzen dauert.
-    private (double Grams, double Temperature) _content = (EmptyPotGrams, RoomTemperature);
+    private readonly PotEstimate _content = new();
 
     // allPlaces: alle Plätze der Küche, auch der eigene.
     public RecipePlan(JobItem item, CookingPlace place, IReadOnlyList<CookingPlace> allPlaces, IReadOnlyList<Station> stations,
@@ -131,7 +124,7 @@ internal sealed class RecipePlan
             case MachineStepKind.Heat:
                 UseOrAsk(_place.Hob, () => T($"Auf {step.TargetTemperature} °C erhitzen") + Hold() + Power() + Note(),
                     StationCommand.New(StationAction.Heat, targetTemperature: step.TargetTemperature, seconds: step.Seconds, power: step.Power),
-                    HeatUp(step));
+                    _content.HeatUp(step.TargetTemperature!.Value, step.Power));
                 break;
 
             case MachineStepKind.Mix:
@@ -142,6 +135,10 @@ internal sealed class RecipePlan
             case MachineStepKind.Wait:
                 StepAside();
                 _resting = _dishes.Add(new WaitTime(_dishes.Section, () => T($"{FormatTime(step.Seconds)} warten") + Note(), TimeSpan.FromSeconds(step.Seconds)));
+                break;
+
+            case MachineStepKind.Drain:
+                PourOffWater(Note);
                 break;
 
             case MachineStepKind.Manual:
@@ -201,7 +198,7 @@ internal sealed class RecipePlan
         string Text() => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} dosieren") + note();
 
         var isFrozen = _stations.Any(s => s.Kind.IsStorage() && s.IsFrozen(product.Id));
-        _content = Mix(_content, (double)amount * Weight.GramsPer(product.DefaultUnit), isFrozen ? FrozenHeat : RoomTemperature);
+        _content.Add((double)amount * Weight.GramsPer(product.DefaultUnit), Weight.IsLiquid(product.DefaultUnit), isFrozen);
 
         // Am liebsten dort, wo der Topf auf dem Herd stehen bleiben kann: aus Gewürzkarussell oder Auslauf.
         if (_place.Hob is { } hob && FindSeasoner(product.Id) is { } seasoner)
@@ -298,6 +295,46 @@ internal sealed class RecipePlan
         return true;
     }
 
+    // Heizen und Pumpen zugleich geht nicht, weil beides den Herd braucht (PlannedStep.Needs).
+    private void PourOffWater(Func<string> note)
+    {
+        if (_place.Hob is not { } hob
+            || _stations.FirstOrDefault(s => s.Kind == StationKind.Drain && DrainArm.Reaches(s.Placement, hob.Placement)) is not { } drain)
+        {
+            StepAside();
+            Ask(() => T("Wasser abgießen") + note());
+            _content.Drain();
+            return;
+        }
+
+        BringPotTo(hob);
+        CoolDown(hob);
+        var amount = _content.Drain();
+        // Der Arm liegt dabei quer unter der Schiene des Greifers. Der darf so lange auch zum anderen Herd nicht fahren.
+        _resting = _dishes.Add(new UseStation(_dishes.Section, () => T($"Etwa {amount:0} ml Wasser abgießen") + note(), drain.Id,
+            StationCommand.New(StationAction.Drain, amount: amount, unit: MeasuringUnit.Milliliter, targetStationId: hob.Id))
+        {
+            Blocks = _stations.Where(s => s.Kind == StationKind.Gripper).Select(s => s.Id).ToList()
+        });
+    }
+
+    // Stoppt nebenbei das Garen, wie das Abschrecken im Sieb.
+    private void CoolDown(Station hob)
+    {
+        var amount = _content.WaterToCoolDown;
+        if (amount == 0)
+            return;
+        _content.Add((double)amount, isLiquid: true, isFrozen: false);
+        string Text() => T($"{amount:0} ml kaltes Wasser zum Abkühlen, sonst dampft es im Schlauch");
+
+        if (_stations.FirstOrDefault(s => s.Kind == StationKind.Spout && SwingArm.Reaches(s.Placement, hob.Placement)) is { ProductId: { } water } spout
+            && _products.GetValueOrDefault(water) is { } product
+            && MeasuringUnitConversion.TryConvert(amount, MeasuringUnit.Milliliter, product.DefaultUnit, out var converted))
+            Use(spout, Text, StationCommand.New(StationAction.Dose, amount: converted, targetStationId: hob.Id, unit: product.DefaultUnit), PotGets(water));
+        else
+            Ask(Text);
+    }
+
     private Station? FindGripper() => _place.Hob is { } hob && _transporter is not null
         ? _stations.FirstOrDefault(s => s.Kind == StationKind.Gripper && GripperRail.Reaches(s.Placement, hob.Placement))
         : null;
@@ -361,21 +398,6 @@ internal sealed class RecipePlan
 
     private SoilLevel SoilOf(Guid productId) => Hygiene.SoilOf(_products.GetValueOrDefault(productId));
     private IReadOnlyList<VesselState> PotGets(Guid productId) => _dishes.PotGets(_potId, productId, SoilOf(productId));
-
-    // So lange braucht die Platte ungefähr. Danach ist der Topf so heiß wie verlangt.
-    private TimeSpan HeatUp(MachineStep step)
-    {
-        var (grams, temperature) = _content;
-        var target = step.TargetTemperature!.Value;
-        _content = (grams, Math.Max(temperature, target));
-        var loss = HeatLoss * Math.Max(0, (target - RoomTemperature) / 2);   // im Mittel, denn der Topf wird ja erst heiß
-        var watt = Math.Max(100, HobWatt * (step.Power ?? 100) / 100 - loss);
-        return TimeSpan.FromSeconds(Math.Max(0, target - temperature) * grams * WaterHeat / watt);
-    }
-
-    // Kaltes kommt zu Heißem.
-    private static (double Grams, double Temperature) Mix((double Grams, double Temperature) content, double added, double temperature) =>
-        (content.Grams + added, (content.Grams * content.Temperature + added * temperature) / (content.Grams + added));
 
     private void UseOrAsk(Station? station, Func<string> text, StationCommand command, TimeSpan heatUp = default)
     {

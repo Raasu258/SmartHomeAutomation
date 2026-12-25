@@ -40,13 +40,13 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
         var temperature = (isFrozen ? Freezer : Fridge) ?? Pot.RoomTemperature;
         if (command.Action == StationAction.TakeContainer)
         {
-            var container = new Box(grams, temperature, command.ProductId);
+            var container = new Box(grams, temperature, command.ProductId, FillingOf(command));
             ThenBringOut(container, slot, isFrozen);
             ThenPushOut(container);
             return;
         }
 
-        var box = _box = new Box(grams: 0, temperature);
+        var box = _box = new Box(grams: 0, temperature, filling: FillingOf(command));
 
         if (command.BoxSlot is { } boxSlot)
             ThenBringOut(box, boxSlot, isFrozen: Layout.Kind == StationKind.Freezer);   // Dosen stehen bei der Kombi im Kühlteil
@@ -66,6 +66,8 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
         ThenReachIn(() => Container = null);
         ThenPushOut(box);
     }
+
+    private static Filling FillingOf(StationCommand command) => Weight.IsLiquid(command.Unit) ? Filling.Liquid : Filling.Dry;
 
     protected override void Idle(TimeSpan time)
     {

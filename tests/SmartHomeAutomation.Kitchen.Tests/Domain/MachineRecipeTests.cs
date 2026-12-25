@@ -41,6 +41,7 @@ public class MachineRecipeTests
         { "Dauer", new(MachineStepKind.Manual, Instruction: "Schneiden", Seconds: 60) },
         { "Leistung", new(MachineStepKind.Heat, TargetTemperature: 100, Power: 9) },
         { "Leistung", new(MachineStepKind.Heat, TargetTemperature: 100, Power: 101) },
+        { "Dauer", new(MachineStepKind.Drain, Seconds: 60) },
         { "Leistung", new(MachineStepKind.Wait, Seconds: 60, Power: 50) },
         { "was zu tun ist", new(MachineStepKind.Manual, Instruction: "  ") },
         { "Rezeptschritt 2", new(MachineStepKind.Wait, RecipeStep: 2, Seconds: 60) },   // das Rezept hat nur einen

@@ -2,7 +2,7 @@
 // (onSelect, onMove). show(live) zeichnet den Stand vom Server.
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { createModel, createPot, createBox, createContainer, createTiltable, createLabel } from './models.js';
+import { createModel, createFilledPot, createBox, createContainer, createTiltable, createLabel } from './models.js';
 import { Links, hatchOf, wallOf } from './links.js';
 import { KINDS, describeState, handsOver } from './kinds.js';
 import { isActive } from './cookPanel.js';
@@ -12,7 +12,7 @@ const SNAP = 0.05;          // Raster beim Verschieben, Meter
 const CLICK_TOLERANCE = 5;  // Pixel: darunter ist es ein Klick, darüber ein Ziehen
 
 // Bekommen nur ein Schild, wenn sie ausgewählt sind oder etwas nicht stimmt. Sonst sieht man vor Schildern die Küche nicht.
-const isQuiet = kind => ['Transporter', 'Controller', 'Lift', 'Gripper'].includes(kind) || handsOver(kind);
+const isQuiet = kind => ['Transporter', 'Controller', 'Lift', 'Gripper', 'Drain'].includes(kind) || handsOver(kind);
 
 export class KitchenScene {
     onSelect = () => {};
@@ -28,7 +28,7 @@ export class KitchenScene {
     #containers = [];        // und für Behälter, die selbst zum Topf fahren
     #links = new Links(this.#scene);
     #selectedId = null;
-    #gripper = null;         // wo der Greifer gerade arbeitet
+    #workplace = null;         // wo Greifer oder Abgießer gerade arbeiten
     #drag = null;            // { id, plane, offset, moved, startX, startY }
     #lastFrame = performance.now();
     #framed = false;
@@ -76,7 +76,7 @@ export class KitchenScene {
 
     show(live) {
         markReport();
-        this.#gripper = findWorkingGripper(live);
+        this.#workplace = findWorkingArm(live);
         const ids = new Set(live.stations.map(s => s.station.id));
         for (const id of [...this.#items.keys()])
             if (!ids.has(id)) this.#remove(id);
@@ -106,7 +106,7 @@ export class KitchenScene {
             tiltable.group.rotation.order = 'YXZ';   // erst drehen, dann kippen
             return tiltable;
         };
-        this.#assign(this.#pots, pots, target => target.position, () => create({ group: createPot() }));
+        this.#assign(this.#pots, pots, target => target.position, () => create(createFilledPot()));
         this.#assign(this.#boxes, boxes.filter(b => !b.item), target => target.position, () => create(createBox()));
         this.#assign(this.#containers, boxes.filter(b => b.item), target => target.position, () => create(createContainer()));
         this.#links.show(live);
@@ -174,8 +174,8 @@ export class KitchenScene {
     #updateLabel({ live, label }) {
         const { station } = live;
         const { text, tone } = live.isDevice ? describeState(live) : { text: '', tone: '' };
-        // Unter dem Greifer ist das Schild genau dort im Weg, wo man hinsehen will.
-        const isCovering = this.#gripper && Math.hypot(this.#gripper.x - station.placement.x, this.#gripper.z - station.placement.z) < 0.5;
+        // Unter Greifer und Abgießer ist das Schild genau dort im Weg, wo man hinsehen will.
+        const isCovering = this.#workplace && Math.hypot(this.#workplace.x - station.placement.x, this.#workplace.z - station.placement.z) < 0.5;
         label.sprite.visible = station.id === this.#selectedId || tone === 'bad'
             || !isCovering && (station.kind === 'Serving' || live.isDevice && !isQuiet(station.kind));
         label.set(station.name, text, tone);
@@ -198,9 +198,9 @@ export class KitchenScene {
     #findPots(live) {
         const stations = live.stations.map(s => s.station);
         const surface = station => station.placement.y + (['Hob', 'Serving'].includes(station.kind) ? station.placement.height : 0.05);
-        const pots = live.stations.flatMap(({ station: holder, state }) => (state?.pots ?? []).map(({ x, y, z, at, tilt }) => {
+        const pots = live.stations.flatMap(({ station: holder, state }) => (state?.pots ?? []).map(({ x, y, z, at, tilt, filled, water }) => {
             const station = stations.find(s => s.id === at);
-            return { position: new THREE.Vector3(x, station ? surface(station) : y, z), tilt: THREE.MathUtils.degToRad(tilt), turn: THREE.MathUtils.degToRad(tilt ? holder.placement.rotation : 0) };
+            return { filled, water, position: new THREE.Vector3(x, station ? surface(station) : y, z), tilt: THREE.MathUtils.degToRad(tilt), turn: THREE.MathUtils.degToRad(tilt ? holder.placement.rotation : 0) };
         }));
         if (stations.some(s => s.kind === 'Transporter') || !isActive(live.run))
             return pots;
@@ -249,6 +249,7 @@ export class KitchenScene {
             model.group.position.set(x, y, z);
             model.group.rotation.y = target.turn;
             model.pivot.rotation.x = tilt;
+            model.fill(target.filled ?? 0, target.water ?? 0, step);
         }
         for (const { model, target, glide } of [...this.#boxes, ...this.#containers]) {
             model.setFull?.(target.isFull);
@@ -361,13 +362,14 @@ function findExit(station, stations) {
     };
 }
 
-function findWorkingGripper(live) {
-    const working = live.stations.find(s => s.state?.gripper && s.state.commandId);
+function findWorkingArm(live) {
+    const working = live.stations.find(s => (s.state?.gripper || s.state?.strainer) && s.state.commandId);
     if (!working)
         return null;
-    const { placement } = working.station;
-    const { along, side } = working.state.gripper;
+    const { station: { placement }, state: { gripper, strainer, arm } } = working;
     const angle = THREE.MathUtils.degToRad(placement.rotation);
+    const turned = THREE.MathUtils.degToRad(arm ?? 0);
+    const { along, side } = gripper ?? { along: Math.sin(turned) * strainer.reach, side: Math.cos(turned) * strainer.reach };
     return {
         x: placement.x + along * Math.cos(angle) + side * Math.sin(angle),
         z: placement.z - along * Math.sin(angle) + side * Math.cos(angle),

@@ -135,6 +135,7 @@ internal sealed class StationService(
             StationAction.Reset => station.Kind.IsDevice(),
             StationAction.Break => station.IsSimulated,
             StationAction.CutWater or StationAction.Leak => station.IsSimulated && station.Kind.IsOnMains(),
+            StationAction.Clog => station.IsSimulated && station.Kind == StationKind.Drain,
             _ => false   // Arbeit verteilt nur der KitchenRunner
         };
         if (!allowed)
@@ -237,6 +238,6 @@ internal sealed class StationService(
             stations.FindAccess(station), station.Drive, station.MaxLoadKg, station.ControllerId, wires,
             station.CountPlaces(isFrozen: false), station.FindShelf(isFrozen: false),
             station.Kind == StationKind.FridgeFreezer ? station.FindShelf(isFrozen: true) : null,
-            station.Kind.HasArm() || station.Kind == StationKind.Gripper ? stations.FindHobsInReach(station).Any() : null);
+            station.Kind.HasArm() || station.Kind is StationKind.Gripper or StationKind.Drain ? stations.FindHobsInReach(station).Any() : null);
     }
 }

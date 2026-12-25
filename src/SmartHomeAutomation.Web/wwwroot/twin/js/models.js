@@ -310,6 +310,84 @@ const SHAPES = {
         };
     },
 
+    // Säule, oben der Arm, daran an einer Schubkette das Sieb. Der Schlauch läuft vom Sieb über die Trommel zur Pumpe am Fuß. Geparkt hängt
+    // das Sieb hinten in seinem Becken, darüber der Hahn zum Spülen. Auf dem Server: DrainArm.cs.
+    Drain(group, w, h, d) {
+        const [parked, longest, top] = [0.08, 0.66, 0.5];
+        const [steel, dark, orange] = [material(0xb0b8be, STEEL), material(0x37474f), material(0xff8f00)];
+        group.add(box(w, 0.012, d, material(0x9aa3ab, STEEL)), cylinder(0.011, 0.011, top - 0.03, steel));
+
+        // Becken, dahinter der Hahn. Zwischen ihm und dem Wasser ist Luft.
+        const basin = material(0xcfd8dc, { ...STEEL, side: THREE.DoubleSide });
+        group.add(cylinder(0.038, 0.034, 0.075, basin, 0, 0.012, -parked, true), cylinder(0.034, 0.034, 0.004, basin, 0, 0.012, -parked));
+        const spray = cylinder(0.004, 0.012, 0.07, material(0x4fa3d9, { transparent: true, opacity: 0.8 }), 0, 0.075, -parked - 0.018);
+        group.add(cylinder(0.006, 0.006, 0.15, steel, 0, 0, -parked - 0.044), box(0.01, 0.01, 0.034, steel, 0, 0.145, -parked - 0.031), spray);
+
+        // Pumpe: Rollen drücken den Schlauch gegen das Gehäuse und schieben das Wasser vor sich her.
+        const pump = new THREE.Group();
+        pump.position.set(0, 0.055, d / 2 - 0.045);
+        const housing = cylinder(0.036, 0.036, 0.03, dark);
+        housing.rotation.x = Math.PI / 2;
+        housing.position.set(0, 0, 0);
+        const rotor = new THREE.Group();
+        for (let i = 0; i < 3; i++) {
+            const angle = i / 3 * 2 * Math.PI;
+            const roller = cylinder(0.009, 0.009, 0.008, orange);
+            roller.rotation.x = Math.PI / 2;
+            roller.position.set(Math.cos(angle) * 0.02, Math.sin(angle) * 0.02, 0.018);
+            rotor.add(roller);
+        }
+        pump.add(housing, rotor);
+        group.add(pump);
+
+        // Schlauchtrommel: gibt so viel Schlauch her, wie Arm und Sieb gerade brauchen.
+        const hose = material(0xd7e3e8, { transparent: true, opacity: 0.85 });
+        const reel = new THREE.Group();
+        reel.position.set(0, 0.3, 0.042);
+        const coil = cylinder(0.032, 0.032, 0.03, hose);
+        coil.position.y = 0;
+        reel.rotation.z = Math.PI / 2;
+        const spoke = box(0.008, 0.034, 0.06, orange, 0, -0.017);
+        reel.add(coil, spoke);
+        group.add(reel, cylinder(0.006, 0.006, 0.18, hose, 0, 0.09, 0.062), cylinder(0.006, 0.006, 0.19, hose, 0, 0.31, 0.02));
+
+        // Der Arm, um die Säule drehbar. Der Schlauch liegt auf der Kette und hängt neben der zweiten hinunter.
+        const boom = new THREE.Group();
+        boom.position.y = top;
+        const [arm, drop] = [createChain(longest, { drum: { y: 0.036 } }), createChain(0.5, { width: 0.016, drum: { y: 0.036 } })];
+        drop.group.rotation.x = Math.PI / 2;   // fährt nach unten aus
+        const along = cylinder(0.006, 0.006, 1, hose);
+        along.rotation.x = Math.PI / 2;
+        const down = cylinder(0.006, 0.006, 1, hose);
+        const strainer = new THREE.Group();
+        strainer.add(cylinder(0.02, 0.032, 0.012, steel, 0, 0.018), cylinder(0.032, 0.032, 0.018, material(0x90a4ae, { ...STEEL, wireframe: true })), cylinder(0.031, 0.031, 0.002, dark));
+        boom.add(arm.group, drop.group, along, down, strainer);
+        group.add(boom);
+
+        const glide = new Glide();
+        let turned = null;
+        return ({ state }, seconds) => {
+            const { reach, height, isPumping, isRinsing } = state?.strainer ?? { reach: parked, height: 0.03 };
+            const [length, bottom] = glide.to(reach, height).step(seconds);
+            const target = THREE.MathUtils.degToRad(state?.arm ?? 180);
+            turned = turned === null ? target : turned + shortestTurn(target - turned) * Math.min(1, seconds * 5);
+            boom.rotation.y = turned;
+            arm.set(length);
+            const fall = Math.max(0, top - bottom - 0.03);
+            drop.group.position.z = length;
+            drop.set(fall);
+            strainer.position.set(0, bottom - top, length);
+            along.scale.y = length;
+            along.position.set(0, 0.014, length / 2);
+            down.scale.y = fall + 0.014;
+            down.position.set(0.014, 0.014 - down.scale.y / 2, length);
+            spoke.rotation.y = (length + fall) / 0.032;
+            if (isPumping)
+                rotor.rotation.z -= seconds * 9;
+            spray.visible = Boolean(isRinsing);
+        };
+    },
+
     // Von hinten nach vorne: Leitung, Magnetventil (blau, leuchtet, wenn offen), Durchflussmesser (Zeiger dreht sich), Auslauf.
     Water(group, w, h, d) {
         const steel = material(0xb0b8be, STEEL);
@@ -682,6 +760,31 @@ export function createPot() {
         pot.add(box(0.034, 0.012, 0.05, material(0x2b2f33), side * 0.124, 0.1));
     pot.traverse(child => { child.castShadow = child.isMesh; });
     return pot;
+}
+
+// Ein Topf, in dem man sieht, wie viel darin ist: unten das Feste, darüber Wasser.
+export function createFilledPot() {
+    const group = createPot();
+    const layer = (color, options) => {
+        const mesh = cylinder(0.106, 0.106, 1, material(color, options));   // Höhe 1, wird unten skaliert
+        mesh.scale.y = 0.001;
+        group.add(mesh);
+        return mesh;
+    };
+    const [food, water] = [layer(0xe0a53f), layer(0x5fb4dc, { transparent: true, opacity: 0.75, roughness: 0.15 })];
+    const show = (mesh, height, step) => {
+        mesh.scale.y += (Math.max(0.0005, Math.min(0.12, height)) - mesh.scale.y) * step;
+        mesh.position.y = 0.007 + mesh.scale.y / 2;
+        mesh.visible = mesh.scale.y > 0.001;
+    };
+    return {
+        group,
+        fill(filled, clear, step) {   // Meter. clear: so viel davon ist klares Wasser
+            show(food, filled - clear, step);
+            show(water, filled, step);
+            water.visible &&= clear > 0.002;   // der Rest am Boden fällt zwischen den Nudeln nicht auf
+        },
+    };
 }
 
 // Eine leere Dose im Schrank oder im Spülkorb. Braun = schon benutzt. Einfacher als createBox, weil es viele davon gibt.

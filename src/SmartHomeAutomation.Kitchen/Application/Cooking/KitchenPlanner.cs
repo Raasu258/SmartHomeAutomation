@@ -149,6 +149,9 @@ internal static class KitchenPlanner
                 case StationAction.Dose:
                     pot += GramsOf(command, command.ProductId ?? stations.First(s => s.Id == stationId).ProductId);
                     break;
+                case StationAction.Drain:
+                    pot -= (double)command.Amount!.Value;
+                    break;
                 case StationAction.Fetch or StationAction.TakeContainer:
                     box = Weight.Box + GramsOf(command, command.ProductId);
                     break;

@@ -58,7 +58,7 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 ```
         A  [ Vorratsschrank ]                                    Dose: Schrank → Aufzug → Band → Greifer → Topf → Spülmaschine
         u                             Auslauf
-Spüle   f  Ausgabe 1  Herd links  Karussell  Herd rechts  Rührer  Ausgabe 2  Spülmaschine  Kühl-Gefrier-Kombi
+Spüle   f  Ausgabe 1  Herd links | Karussell  Herd rechts  Rührer  Ausgabe 2  Spülmaschine  Kühl-Gefrier-Kombi
         z  ══════════════════════════════ Band ══════════════════════════════════════
         u
         g  [ Topfschrank ]                                       Topf: Topfschrank → Aufzug → Band → Herd
@@ -68,6 +68,7 @@ Spüle   f  Ausgabe 1  Herd links  Karussell  Herd rechts  Rührer  Ausgabe 2  S
 |---|---|---|
 | **Gewürzkarussell** | Salz, Pfeffer, Zucker … bis zu acht | Teller dreht sich, Arm schwenkt über den Topf und zurück |
 | **Auslauf am Herd** | Wasser, Öl, Essig | Schwenkrohr. Wasser aus der Leitung mit Druck, Ventil, Durchflussmesser und Leck, dazu zwei Flaschen mit Pumpe |
+| **Abgießer** (der Strich neben Herd links) | Wasser wieder hinaus | siehe "Abgießen" |
 | **Dosierer** | eine Zutat in großer Menge, z. B. Reis | eigener Behälter, wird leer. Der Topf fährt zu ihm |
 | **Wasseranschluss** | Wasser, wenn der Topf dorthin fahren soll | wie beim Auslauf, ohne Flaschen |
 | **Schrank, Kühlschrank, Gefrierschrank, Kombi** | alles andere | füllt die Menge in eine Dose. Gekühltes und Gefrorenes kühlt den Topf ab, Gefrorenes muss erst auftauen |
@@ -124,6 +125,35 @@ Gewürze und Flüssiges zum Topf:
 - Was darin ist, steht unter **Bauen** → Inhalt, wie bei den Schränken. Dort füllt man auch nach.
 
 > In echt: Rohr und Schnecken lassen sich zum Spülen abnehmen. Für den Auslauf gehören Schläuche, die für Lebensmittel zugelassen sind.
+
+### Abgießen
+
+Einen heißen, vollen Topf zu kippen ist für eine Maschine schwer und gefährlich. Einfacher ist es, das Wasser herauszuholen:
+
+```
+Sieb → Schlauch → Drucksensor → Schlauchpumpe → Abflussrohr → offen über der Spüle
+```
+
+1. **Abkühlen.** Der Auslauf gibt kaltes Wasser dazu, bis der Topf etwa 80 °C hat. Fast kochendes Wasser verdampft im Schlauch, sobald die
+   Pumpe daran saugt, und dann fördert sie nichts mehr. Über 90 °C lehnt der Abgießer ab. Nebenbei stoppt das Abkühlen das Garen.
+2. **Pumpen.** Der Arm fährt über den Topf und senkt das Sieb bis auf den Boden. Die Pumpe schafft 1,5 l pro Minute.
+3. **Aufhören, wenn Luft kommt.** Das merkt der Drucksensor: Unterdruck heißt Wasser, kein Unterdruck heißt Luft, sehr viel Unterdruck heißt
+   verstopft. Dann läuft die Pumpe kurz rückwärts und bläst das Sieb frei. Klappt das nicht, fragt die Küche.
+4. **Spülen.** Das Sieb parkt in einem kleinen Becken. Dort läuft heißes Wasser darüber, und die Pumpe zieht es durch den Schlauch. Der Herd muss
+   darauf nicht warten.
+
+- **Etwa 50 ml bleiben im Topf.** Für Nudeln ist das gut, die Stärke darin bindet die Sauce.
+- **Der Herd ist dabei immer aus**, weil Heizen und Abgießen denselben Herd brauchen (`PlannedStep.Needs`). Auch der Greifer wartet: Der Arm
+  liegt quer unter seiner Schiene (`UseStation.Blocks`).
+- **Der Arm reicht 0,65 m weit** (`DrainArm.cs`) und hat zum Ausfahren einen eigenen Motor, weil die beiden Herde verschieden weit weg sind.
+- **Wie viel Wasser übrig ist**, schätzt `PotEstimate.cs`: Trockenes saugt etwa das 1,3-fache seines Gewichts auf. Genau muss es nicht sein,
+  denn gepumpt wird, bis Luft kommt.
+- **Ohne Abgießer** oder zu weit weg gießt ein Mensch ab.
+- **"Sieb verstopfen"** unter Bauen löst die Störung zum Üben aus.
+
+> In echt: ein Sieb aus Edelstahl mit etwa 1 mm großen Löchern, damit auch Reis drinbleibt. Dazu ein dickwandiger Silikonschlauch für Lebensmittel,
+> ein dünner fällt beim Saugen zusammen. Kleine Bastelpumpen schaffen nur 0,1 l pro Minute, gebraucht wird eine mit 1 bis 2 l. Der Schlauch
+> ist ein Verschleißteil. Couscous und Grieß sind zu fein dafür, und Öl oder Sauce gehört nicht in den Abfluss.
 
 ### Der Greifer kippt es hinein
 
@@ -336,8 +366,8 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 96
-  Leitungen. Sie nimmt sieben (Band & Aufzug, Vorrat, Kühlen, Töpfe, Spülen, Kochen, Greifer), und stürzt eine
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 108
+  Leitungen. Sie nimmt acht (Band & Aufzug, Vorrat, Kühlen, Töpfe, Spülen, Kochen, Greifer, Abgießen), und stürzt eine
   ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
@@ -354,6 +384,29 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 > Ein Pin liefert nur ein schwaches Signal mit 3,3 V. Motoren, Ventile und Heizung hängen in echt an einem Treiber oder Relais mit
 > eigenem Netzteil, der ESP32 schaltet nur diesen.
+
+### Was kann ich damit im Browser ausprobieren?
+
+| Geht | Wo |
+|---|---|
+| Geräte an eine Steuerung anschließen, Pins umstecken | Bauen → Gerät oder Steuerung antippen |
+| zusehen, was auf jeder Leitung liegt | dort, während die Demo läuft (Tempo 1× bis 10×) |
+| eine Steuerung abstürzen lassen, Leck, Wasser weg, Sieb verstopft | dort, "Störung auslösen" und die Knöpfe daneben |
+| einem einzelnen Gerät einen Befehl schicken | im Terminal, siehe unten |
+
+**Eigenen Code auf den virtuellen ESP32 laden geht nicht.** Der Simulator spielt nur nach, was ein ESP32 nach außen tut. Sein Verhalten steht als C# in
+`Simulator/Model/`, zum Beispiel `VirtualDrain.cs`. Eigene Programme testet man auf einem echten ESP32 am selben Broker, siehe "Eine echte Station bauen".
+
+Einen Befehl von Hand schicken, hier die Spülmaschine. Die `id` im Befehl muss jedes Mal neu sein:
+
+```bash
+docker compose exec mqtt mosquitto_sub -C 1 -t smarthome/kitchen/layout      # der Bauplan, darin die Id jedes Geräts
+docker compose exec mqtt mosquitto_sub -v -t 'smarthome/kitchen/<Id>/#'      # mitlesen, in einem zweiten Terminal
+docker compose exec mqtt mosquitto_pub -t 'smarthome/kitchen/<Id>/command' \
+  -m "{\"id\":\"$(uuidgen)\",\"action\":\"Wash\",\"seconds\":20}"
+```
+
+Nur, wenn gerade nichts kocht: Die Küche weiß von solchen Befehlen nichts.
 
 ### Welche Steuerung für was?
 
@@ -397,6 +450,7 @@ Befehle je Gerät:
 |---|---|---|
 | Dosierer, Wasseranschluss | `Dose` | `amount` in der Einheit des Produkts |
 | Gewürzkarussell, Auslauf | `Dose` | dazu `targetStationId` (der Herd), `productId`, `unit` und `slot` (welcher Behälter). Ohne `slot` gibt der Auslauf Wasser |
+| Abgießer | `Drain` | `targetStationId` (der Herd), `amount` und `unit`: so viel wird es ungefähr. Aufhören, wenn Luft kommt |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
 | Schrank | `Fetch` | `productId`, `amount`, `unit`, `slot` (Nummer des Fachs), `isFrozen` (Gefrierfach der Kombi), `boxSlot` (Fach der leeren Dose). Füllt die Dose und schiebt sie aufs Band oder zur Öffnung am Aufzug |
@@ -422,7 +476,7 @@ Regeln, die jedes Gerät einhalten muss:
 4. **Beim Dosieren immer `dosed` melden**, auch bei einem Fehler.
 
 Wo Töpfe und Dose sind (`pots`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Das Band meldet
-auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell und Auslauf melden `arm` (wohin er zeigt), Schränke
+auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell, Auslauf und Abgießer melden `arm` (wohin er zeigt), der Abgießer auch `strainer` (wo das Sieb ist), Schränke
 `shuttle` (wo es ist und was es trägt), der Greifer `gripper`, das Band `slider` (sein Schieber), Schränke `hatch` (wie weit die Klappe offen ist), Aufzug und Schränke `rollers` (1 = hinaus, -1 = herein), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
 
 Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).
@@ -440,12 +494,12 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
 1. `Kitchen/Domain/Entities/Station.cs` → ein Gerät oder Möbelstück im Bauplan.
 2. `Kitchen/Application/Cooking/KitchenPlanner.cs` → aus Maschinenrezept und Bauplan wird die Checkliste. **Hier anfangen**, wenn sich ändern
    soll, *was* die Küche tut.
-   Daneben: `RecipePlan.cs` (ein Rezept), `Timeline.cs` (wer wann dran ist), `PlannedStep.cs` (die Regel für mehrere Töpfe), `DishPlan.cs` (welcher Topf, welche Dose, wann gespült wird) und `Hygiene.cs` (was noch einmal benutzt werden darf).
+   Daneben: `RecipePlan.cs` (ein Rezept), `PotEstimate.cs` (was im Topf ist), `Timeline.cs` (wer wann dran ist), `PlannedStep.cs` (die Regel für mehrere Töpfe), `DishPlan.cs` (welcher Topf, welche Dose, wann gespült wird) und `Hygiene.cs` (was noch einmal benutzt werden darf).
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
 5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
    `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `VirtualShelf.cs` und `Shuttle.cs` die Schränke, `VirtualGripper.cs` der Greifer,
-   `VirtualDishwasher.cs` die Spülmaschine.
+   `VirtualDishwasher.cs` die Spülmaschine, `VirtualDrain.cs` der Abgießer.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
    `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `reach.js` (Schubkette und Teleskoprohr), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `picker.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
    `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
