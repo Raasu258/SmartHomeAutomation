@@ -7,8 +7,7 @@ around it: storing food, using it up before it spoils, planning meals, ordering 
   date. Cook, and the ingredients are taken out of stock.
 - **Local first.** It runs on your own hardware, and your data stays there. No account and no cloud needed. The app asks only one outside
   service: Open Food Facts, when you scan a barcode it doesn't know yet.
-- **Free and open source.** That's the plan for the whole project, and it's already built on open-source software. The license still has to
-  be added.
+- **Free and open source.** Use it, read it, change it and share it, under the [AGPL-3.0](LICENSE).
 
 | | What it's for | Status |
 |---|---|---|
@@ -121,10 +120,6 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - [ ] First real station: a dispenser with a scale
 - [ ] Replace the virtual devices with real ones, one at a time
 
-**The project itself**
-
-- [ ] Add an open-source license
-
 ## The end goal
 
 A home that takes care of the whole round, with a real kitchen line doing the work:
@@ -178,3 +173,12 @@ The documentation is in German:
 - [Machine recipes](src/docu/machine-recipes.md)
 - [Home Assistant](src/docu/home-assistant.md)
 - [Vision](src/vision/README.md)
+
+## License
+
+Copyright (C) 2026 Raasu. Licensed under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only).
+
+In short: you may use, change and share it, also commercially. If you share a changed version, or let others use one over a network, you have
+to give them its source code under the same license. It comes without any warranty. The [license text](LICENSE) is what counts.
+
+Included parts from others keep their own licenses, for example Three.js ([MIT](src/SmartHomeAutomation.Web/wwwroot/twin/lib/LICENSE-three.txt)).

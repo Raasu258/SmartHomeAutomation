@@ -69,6 +69,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ Lizenz AGPL-3.0 (`LICENSE`), Link zum Quellcode in den Einstellungen.
 - ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
   Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment, Fächer auf Schienen, Aufzug, Topfschrank,
   virtuelle ESP32 mit Pins, nummerierte Töpfe und Dosen mit Hygiene-Stufen, Spülmaschine und "Aufräumen" → [`simulated-kitchen.md`](simulated-kitchen.md).

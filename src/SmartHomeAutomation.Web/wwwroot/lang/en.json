@@ -287,6 +287,7 @@
   "Foto oder PDF wählen": "Choose photo or PDF",
   "Frei verfügbar:": "Available:",
   "frei: {0:0.###}": "available: {0:0.###}",
+  "Freie Software unter der AGPL-3.0, ohne Gewährleistung.": "Free software under the AGPL-3.0, without any warranty.",
   "Funktionen": "Features",
   "Fällt die Steuerung aus, verstummt alles, was an ihr hängt.": "If the controller fails, everything connected to it goes silent.",
   "Für diesen Job ist nichts reserviert. Am Bestand ändert sich nichts.": "Nothing is reserved for this job. The stock does not change.",
@@ -554,6 +555,7 @@
   "Produkte löschen": "Delete products",
   "Programm läuft": "Programme running",
   "Programm starten": "Start programme",
+  "Quellcode und Lizenz": "Source code and license",
   "Raumtemperatur": "Room temperature",
   "Rechts": "Right",
   "Rechts (m)": "Right (m)",
@@ -766,6 +768,7 @@
   "{0}: verloren ({1})": "{0}: lost ({1})",
   "{0}: {1} von {2}": "{0}: {1} of {2}",
   "{0}× schneller": "{0}× faster",
+  "Über diese App": "About this app",
   "Übersicht": "Overview",
   "✓ Mit dem Band verbunden": "✓ Connected to the belt",
   "✓ Mit dem Band verbunden über '{0}'": "✓ Connected to the belt by '{0}'"
