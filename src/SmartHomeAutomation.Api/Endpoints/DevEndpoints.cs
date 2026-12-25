@@ -29,7 +29,7 @@ internal static class DevEndpoints
     {
         // Reihenfolge ist Pflicht: Die Rezepte brauchen die Guids der Produkte.
         var productIds = await productSeeder.SeedAsync(ct);
-        var recipesCreated = await recipeSeeder.SeedAsync(productIds, ct);
+        var recipesCreated = await recipeSeeder.SeedAsync(productIds, ct: ct);
 
         return TypedResults.Ok(new SeedResult(productIds.Count, recipesCreated));
     }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Data;
@@ -20,7 +21,7 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
     // Sprachdatei von .NET und legte sie in eine eigene DLL.
     private static string TranslationsOf(string language) => $"SmartHomeAutomation.Kitchen.Data.Seed.recipes-{language}.json";
 
-    public async Task<int> SeedAsync(IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct = default)
+    public async Task<int> SeedAsync(IReadOnlyDictionary<string, Guid> productIds, bool createMissing = true, CancellationToken ct = default)
     {
         var entries = await EmbeddedJson.ReadAsync<List<RecipeSeedEntry>>(typeof(RecipeSeeder).Assembly, ResourceName, ct);
 
@@ -31,11 +32,16 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
         {
             // Idempotent: Rezepte haben keinen eindeutigen Namen, deshalb Name + Creator ("Seed") als Erkennungszeichen.
             var recipes = await db.Recipes.WithDetails().Where(r => r.Name == entry.Name && r.Creator == entry.Creator).ToListAsync(ct);
-            if (recipes.Count == 0)
+            if (recipes.Count == 0 && createMissing)
             {
-                recipes.Add(db.Recipes.Add(BuildRecipe(entry, productIds)).Entity);
+                var recipe = BuildRecipe(entry, productIds);
+                recipe.MarkAsSample();
+                db.Recipes.Add(recipe);
+                recipes.Add(recipe);
                 created++;
             }
+            foreach (var recipe in recipes.Where(r => r.IsSample))
+                await BringUpToDateAsync(recipe, entry, productIds, ct);
 
             // Auch bei Rezepten aus einem früheren Lauf, als es noch keine Übersetzungen gab.
             foreach (var recipe in recipes)
@@ -45,6 +51,28 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
         await db.SaveChangesAsync(ct);
         return created;
     }
+
+    public Task<bool> HasSamplesAsync(CancellationToken ct = default) => db.Recipes.AnyAsync(r => r.IsSample, ct);
+
+    private async Task BringUpToDateAsync(Recipe recipe, RecipeSeedEntry entry, IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct)
+    {
+        if (Describe(recipe) == Describe(BuildRecipe(entry, productIds)))
+            return;
+        // Abgebucht wird am Ende nach dem Rezept. Das darf sich nicht ändern, während danach gekocht wird. Der nächste Start holt es nach.
+        if (await db.Jobs.AnyAsync(j => j.Status == JobStatus.Running && j.Items.Any(i => i.RecipeId == recipe.Id), ct))
+            return;
+
+        recipe.ClearSteps();
+        recipe.ClearIngredients();
+        recipe.ChangeDescription(entry.Description);
+        recipe.ChangeServings(entry.Servings);
+        Fill(recipe, entry, productIds);
+    }
+
+    private static string Describe(Recipe recipe) => string.Join("\n",
+        (recipe.MachineRecipe?.Steps ?? []).OrderBy(s => s.Order)
+            .Select(s => $"{s.Kind} {s.RecipeStep} {s.ProductId} {s.Amount:0.###} {s.Unit} {s.TargetTemperature} {s.Seconds} {s.Power} {s.Instruction}")
+            .Prepend(RecipeService.DescribeCooking(recipe)).Prepend(recipe.Description));
 
     public async Task<IReadOnlyList<DemoSampleDto>> GetSamplesAsync(CancellationToken ct = default)
     {
@@ -95,7 +123,13 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
     private static Recipe BuildRecipe(RecipeSeedEntry entry, IReadOnlyDictionary<string, Guid> productIds)
     {
         var recipe = new Recipe(entry.Name, entry.Creator, entry.Servings, entry.Description);
+        Fill(recipe, entry, productIds);
+        return recipe;
+    }
 
+    // recipe hat noch keine Zutaten und Schritte.
+    private static void Fill(Recipe recipe, RecipeSeedEntry entry, IReadOnlyDictionary<string, Guid> productIds)
+    {
         // Zweite Ebene: ref → Ingredient.Id. Die Id entsteht erst in AddIngredient, deshalb erst alle Zutaten,
         // dann die Schritte. Das Dictionary verlässt diese Methode nie.
         var ingredientIds = new Dictionary<string, Guid>();
@@ -119,8 +153,6 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
 
         if (entry.MachineSteps is { } machineSteps)
             recipe.ChangeMachineRecipe(machineSteps.Select(BuildMachineStep).ToList());
-
-        return recipe;
 
         MachineStepInput BuildMachineStep(MachineStepSeedEntry step)
         {

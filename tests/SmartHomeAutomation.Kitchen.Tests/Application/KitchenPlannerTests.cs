@@ -580,7 +580,7 @@ public class KitchenPlannerTests
         Assert.Equal(expected, problems.Any(p => p.Contains("zu schwach") && p.Contains("6")));
     }
 
-    // 1000 ml sind drin, 260 davon in den Nudeln. Vorher kommt kaltes Wasser dazu, denn kochendes lässt sich nicht pumpen.
+    // 1000 ml sind drin, 350 davon in den Nudeln. Vorher kommt kaltes Wasser dazu, denn kochendes lässt sich nicht pumpen.
     [Fact]
     public void Draining_CoolsDownFirst_AndKeepsHobAndGripperFree()
     {
@@ -600,11 +600,11 @@ public class KitchenPlannerTests
             [
                 (hob.Id, StationAction.Heat, null, null),
                 (spout.Id, StationAction.Dose, 400m, hob.Id),
-                (drain.Id, StationAction.Drain, 1100m, hob.Id),
+                (drain.Id, StationAction.Drain, 1000m, hob.Id),
             ],
             steps.Select(s => (s.StationId, s.Command.Action, s.Command.Amount, s.Command.TargetStationId)));
         Assert.Contains("400 ml kaltes Wasser", steps[1].Text);
-        Assert.Equal("Etwa 1100 ml Wasser abgießen", steps[2].Text);
+        Assert.Equal("Etwa 1000 ml Wasser abgießen", steps[2].Text);
         Assert.Superset(new HashSet<Guid> { hob.Id, gripper.Id, drain.Id }, steps[2].Needs.ToHashSet());
         Assert.Empty(plan.OfType<AskPerson>());
     }
@@ -619,7 +619,7 @@ public class KitchenPlannerTests
         AddDoser(water);
         Add("Abgießer", StationKind.Drain, placement: new Placement(0.7, 0, 0, 0, 0.1, 0.5, 0.2));   // zu weit weg
 
-        Assert.Equal("Wasser abgießen. Nicht abschrecken", Assert.Single(Plan().OfType<AskPerson>()).Text);
+        Assert.Equal("Wasser von Hand abgießen, am Herd fehlt ein Abgießer. Nicht abschrecken", Assert.Single(Plan().OfType<AskPerson>()).Text);
     }
 
     // ---- Hilfen ----

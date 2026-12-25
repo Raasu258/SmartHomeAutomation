@@ -30,11 +30,15 @@ internal sealed class MachineRecipeService(KitchenDbContext db, IProductCatalog 
 
         // Dass jedes Produkt eine Zutat des Rezepts ist, prüft die Entity. Dann gibt es das Produkt auch.
         recipe.ChangeMachineRecipe(request.Steps);
+        recipe.MakeOwn();
         await db.SaveChangesAsync(ct);
 
         return recipe.ToDto(await catalog.GetByIdsAsync(recipe.Ingredients.Select(i => i.ProductId), ct));
     }
 
-    public async Task<bool> DeleteAsync(Guid recipeId, CancellationToken ct = default) =>
-        await db.MachineRecipes.Where(m => m.RecipeId == recipeId).ExecuteDeleteAsync(ct) > 0;
+    public async Task<bool> DeleteAsync(Guid recipeId, CancellationToken ct = default)
+    {
+        await db.Recipes.Where(r => r.Id == recipeId).ExecuteUpdateAsync(r => r.SetProperty(x => x.IsSample, false), ct);   // sonst käme es zurück
+        return await db.MachineRecipes.Where(m => m.RecipeId == recipeId).ExecuteDeleteAsync(ct) > 0;
+    }
 }

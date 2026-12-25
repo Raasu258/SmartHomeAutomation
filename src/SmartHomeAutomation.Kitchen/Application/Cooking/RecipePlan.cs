@@ -302,7 +302,7 @@ internal sealed class RecipePlan
             || _stations.FirstOrDefault(s => s.Kind == StationKind.Drain && DrainArm.Reaches(s.Placement, hob.Placement)) is not { } drain)
         {
             StepAside();
-            Ask(() => T("Wasser abgießen") + note());
+            Ask(() => T("Wasser von Hand abgießen, am Herd fehlt ein Abgießer") + note());
             _content.Drain();
             return;
         }

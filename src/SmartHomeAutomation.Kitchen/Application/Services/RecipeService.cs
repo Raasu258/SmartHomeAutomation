@@ -83,6 +83,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         AddSteps(recipe, request.Steps, ingredients);
         if (DescribeCooking(recipe) != before)
             recipe.StartNewRevision();
+        recipe.MakeOwn();
 
         await db.SaveChangesAsync(ct);
 
@@ -125,7 +126,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
 
     // Alles, was fürs Kochen zählt, als ein Text zum Vergleichen. Wer nur den Namen oder das Bild ändert, muss das
     // Maschinenrezept nicht neu prüfen. (Mit Format, weil 200 aus der Datenbank als 200,000 zurückkommt.)
-    private static string DescribeCooking(Recipe recipe)
+    internal static string DescribeCooking(Recipe recipe)
     {
         var ingredients = recipe.Ingredients.ToDictionary(i => i.Id, i => $"{i.ProductId} {i.Amount:0.###} {i.Unit}");
         var steps = recipe.CookingSteps.OrderBy(s => s.Order).Select(s =>

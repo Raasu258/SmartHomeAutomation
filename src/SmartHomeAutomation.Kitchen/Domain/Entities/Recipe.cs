@@ -35,6 +35,9 @@ internal sealed class Recipe
     // Die Fassung für die automatische Küche. Null = noch keine, dann ist alles Handarbeit.
     public MachineRecipe? MachineRecipe { get; private set; }
 
+    // Ein mitgeliefertes Rezept, das noch niemand geändert hat. Nur solche bringt die App selbst auf den neuesten Stand (RecipeSeeder).
+    public bool IsSample { get; private set; }
+
     // Null = noch keine. Zum Lesen Translate nehmen.
     public RecipeTranslations? Translations { get; private set; }
 
@@ -193,6 +196,11 @@ internal sealed class Recipe
     }
 
     public void StartNewRevision() => Revision++;
+
+    public void MarkAsSample() => IsSample = true;
+
+    // Jemand hat es geändert. Ab jetzt gehört es ihm, und die App lässt es in Ruhe.
+    public void MakeOwn() => IsSample = false;
 
     // Legt das Maschinenrezept an oder ersetzt seine Schritte. Danach gilt es als geprüft für die aktuelle Revision.
     public void ChangeMachineRecipe(IReadOnlyList<MachineStepInput> steps)

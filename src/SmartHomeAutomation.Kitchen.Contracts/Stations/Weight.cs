@@ -10,8 +10,8 @@ public static class Weight
     public const double MaxInContainer = 3000;   // so viel hält der Greifer, wenn er einen ganzen Behälter holt
     public const double MaxInBox = 1000;   // 1 l. Mehr kommt in mehreren Dosen
 
-    // So viel Gramm Wasser saugt ein Gramm Trockenes beim Kochen auf. Nudeln etwas weniger, Reis etwas mehr.
-    public const double SoakedUpPerGram = 1.3;
+    // So viel Gramm Wasser saugt ein Gramm Trockenes beim Kochen auf. Passt für Couscous, Reis und Linsen, Nudeln nehmen etwas weniger.
+    public const double SoakedUpPerGram = 1.75;
 
     public static bool IsLiquid(MeasuringUnit? unit) => unit is MeasuringUnit.Milliliter or MeasuringUnit.Liter;
 

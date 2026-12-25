@@ -104,24 +104,25 @@
     "servings": 2,
     "description": "Veganes Basisrezept mit Reis statt Nudeln.",
     "ingredients": [
-      { "ref": "water", "productKey": "water", "amount": 400, "unit": "Milliliter" },
-      { "ref": "salt", "productKey": "salt", "amount": 3, "unit": "Gram" },
+      { "ref": "water", "productKey": "water", "amount": 1000, "unit": "Milliliter" },
+      { "ref": "salt", "productKey": "salt", "amount": 5, "unit": "Gram" },
       { "ref": "rice", "productKey": "rice", "amount": 180, "unit": "Gram" },
       { "ref": "sauce", "productKey": "tomato_sauce", "amount": 250, "unit": "Milliliter" },
       { "ref": "oil", "productKey": "olive_oil", "amount": 10, "unit": "Milliliter" }
     ],
     "steps": [
-      { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 400 }, { "ref": "salt", "amount": 3 } ] },
-      { "name": "Reis kochen", "durationMinutes": 18, "usedIngredients": [ { "ref": "rice", "amount": 180 } ], "description": "Bei kleiner Hitze, bis das Wasser aufgesogen ist." },
+      { "name": "Salzwasser aufkochen", "durationMinutes": 5, "usedIngredients": [ { "ref": "water", "amount": 1000 }, { "ref": "salt", "amount": 5 } ] },
+      { "name": "Reis kochen und abgießen", "durationMinutes": 18, "usedIngredients": [ { "ref": "rice", "amount": 180 } ], "description": "In viel Wasser wie Nudeln, so klebt er weniger." },
       { "name": "Sauce zugeben und erhitzen", "durationMinutes": 5, "usedIngredients": [ { "ref": "sauce", "amount": 250 }, { "ref": "oil", "amount": 10 } ] }
     ],
     "machineSteps": [
-      { "kind": "Dose", "step": 1, "ref": "water", "amount": 400 },
-      { "kind": "Dose", "step": 1, "ref": "salt", "amount": 3 },
+      { "kind": "Dose", "step": 1, "ref": "water", "amount": 1000 },
+      { "kind": "Dose", "step": 1, "ref": "salt", "amount": 5 },
       { "kind": "Heat", "step": 1, "temperature": 100 },
       { "kind": "Dose", "step": 2, "ref": "rice", "amount": 180 },
       { "kind": "Mix", "step": 2, "seconds": 15, "power": 30 },
-      { "kind": "Heat", "step": 2, "temperature": 96, "seconds": 1080, "power": 40 },
+      { "kind": "Heat", "step": 2, "temperature": 98, "seconds": 900, "power": 60 },
+      { "kind": "Drain", "step": 2 },
       { "kind": "Dose", "step": 3, "ref": "sauce", "amount": 250 },
       { "kind": "Dose", "step": 3, "ref": "oil", "amount": 10 },
       { "kind": "Mix", "step": 3, "seconds": 30, "power": 40 },

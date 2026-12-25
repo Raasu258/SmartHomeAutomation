@@ -17,7 +17,7 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225202639_HatchWires";
+    public override string LastMigrationId => "20261225233831_SpoonWires";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -238,6 +238,9 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid?>("ImageId")
                     .HasColumnType("uuid");
+
+                b.Property<bool>("IsSample")
+                    .HasColumnType("boolean");
 
                 b.Property<string>("Name")
                     .IsRequired()

@@ -76,6 +76,7 @@ if (app.Environment.IsDevelopment())
     // In Produktion würde man Migrationen bewusst als eigenen Schritt ausführen.
     await app.Services.MigrateInventoryDatabaseAsync();
     await app.Services.MigrateKitchenDatabaseAsync();
+    await app.Services.UpdateSampleRecipesAsync();
 
     app.MapOpenApi();            // /openapi/v1.json
     app.MapScalarApiReference(); // /scalar – UI zum Ausprobieren
