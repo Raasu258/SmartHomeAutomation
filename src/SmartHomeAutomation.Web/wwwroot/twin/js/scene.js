@@ -6,6 +6,7 @@ import { createModel, createPot, createBox, createLabel } from './models.js';
 import { Links, hatchOf } from './links.js';
 import { KINDS, describeState, handsOver } from './kinds.js';
 import { isActive } from './cookPanel.js';
+import { Glide, markReport } from './glide.js';
 
 const SNAP = 0.05;          // Raster beim Verschieben, Meter
 const CLICK_TOLERANCE = 5;  // Pixel: darunter ist es ein Klick, darüber ein Ziehen
@@ -22,7 +23,7 @@ export class KitchenScene {
     #scene = new THREE.Scene();
     #camera = new THREE.PerspectiveCamera(45, 1, 0.2, 60);
     #items = new Map();      // Id → { live, key, group, update, label }
-    #pots = [];              // { model, target }: ein Topf im Bild und wohin er gleiten soll
+    #pots = [];              // { model, target, glide }: ein Topf im Bild und wohin er gleitet
     #boxes = [];             // dasselbe für Dosen, target = { position, tilt, turn }
     #links = new Links(this.#scene);
     #selectedId = null;
@@ -72,6 +73,7 @@ export class KitchenScene {
     }
 
     show(live) {
+        markReport();
         const ids = new Set(live.stations.map(s => s.station.id));
         for (const id of [...this.#items.keys()])
             if (!ids.has(id)) this.#remove(id);
@@ -81,7 +83,7 @@ export class KitchenScene {
             const { station } = entry;
             const { width, height, depth } = station.placement;
             const exit = handsOver(station.kind) ? findExit(station, live.stations.map(s => s.station)) : undefined;
-            const key = [station.kind, width, height, depth, station.unit, station.capacity, station.places, station.freezerPlaces, JSON.stringify(exit)].join('|');
+            const key = [station.kind, width, height, depth, station.unit, station.capacity, station.places, JSON.stringify(exit)].join('|');
             if (this.#items.get(station.id)?.key !== key) {
                 this.#remove(station.id);
                 this.#add(entry, key, exit);
@@ -217,7 +219,7 @@ export class KitchenScene {
             const model = create();
             model.group.position.copy(position);
             this.#scene.add(model.group);
-            items.push({ model, target });
+            items.push({ model, target, glide: new Glide() });
         }
         for (const { model } of free) {
             this.#scene.remove(model.group);
@@ -226,18 +228,18 @@ export class KitchenScene {
     }
 
     #frame(now) {
-        const seconds = Math.min(0.1, (now - this.#lastFrame) / 1000);
+        const seconds = Math.min(0.25, (now - this.#lastFrame) / 1000);
         this.#lastFrame = now;
         for (const item of this.#items.values())
             item.update(item.live, seconds);
 
-        // Der Server meldet alles nur einmal pro Sekunde. Dazwischen gleiten Töpfe und Dosen hin.
+        // Dosen kippen etwas weicher, als sie fahren.
         const step = Math.min(1, seconds * 4);
-        for (const { model, target } of this.#pots)
-            model.group.position.lerp(target, step);
-        for (const { model: { group, setFull }, target } of this.#boxes) {
+        for (const { model, target, glide } of this.#pots)
+            model.group.position.set(...glide.to(...target).step(seconds));
+        for (const { model: { group, setFull }, target, glide } of this.#boxes) {
             setFull(target.isFull);
-            group.position.lerp(target.position, step);
+            group.position.set(...glide.to(...target.position).step(seconds));
             group.rotation.x += (target.tilt - group.rotation.x) * step;
             if (target.tilt > 0)
                 group.rotation.y = target.turn;

@@ -19,7 +19,7 @@ public enum StationKind
     Freezer,
     FridgeFreezer, // beides in einem Gerät, zwei Fächer (StoredItem.IsFrozen)
 
-    PotStorage,    // Topfschrank: leere Töpfe an einer Schiene
+    PotStorage,    // Topfschrank: leere Töpfe in großen Fächern
     Dishwasher,    // Spülmaschine: Der Korb steht oben neben dem Band und fährt zum Spülen hinunter
 
     Controller,    // Steuerung (ESP32): an ihren Pins hängen andere Geräte (Wiring)

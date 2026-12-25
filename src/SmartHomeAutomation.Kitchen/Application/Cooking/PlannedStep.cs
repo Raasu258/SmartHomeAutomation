@@ -51,6 +51,7 @@ internal sealed record UseStation(PlanSection Section, Func<string> GetText, Gui
     {
         StationAction.Heat or StationAction.Mix => Command.Seconds ?? 0,
         StationAction.Wash => DishRack.WashSeconds + DishRack.DrySeconds,
+        StationAction.Fetch => 40,   // Dose holen, Behälter holen, füllen, zurückstellen
         _ => 15
     });
 }

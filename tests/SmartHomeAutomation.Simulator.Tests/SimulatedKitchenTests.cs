@@ -221,7 +221,7 @@ public class SimulatedKitchenTests
 
         Assert.True(Run(_freezer, StationCommand.New(StationAction.Store, slot: 4)).Result.Succeeded);
         Assert.Null(State(_transporter).Box);
-        Assert.Equal(4, State(_freezer).Rail);
+        Assert.Equal(ShelfGrid.Of(StationKind.Freezer, 0.4, 0.6)!.PositionOf(4).Along, State(_freezer).Shuttle!.Along, 3);
         Assert.Contains("steht nichts", Run(_freezer, StationCommand.New(StationAction.Store, slot: 4)).Result.Error);
     }
 
@@ -277,27 +277,98 @@ public class SimulatedKitchenTests
         Assert.Contains("kennt die Station nicht", Run(spout, StationCommand.New(StationAction.Dose, amount: 50)).Result.Error);
     }
 
-    // Die Schiene läuft im Kreis. Vom ersten zum letzten Fach ist es deshalb nur ein Schritt zurück.
+    // Ein Shuttle holt erst die Dose, dann die Zutat, und stellt den Behälter wieder zurück.
     [Fact]
-    public void Rail_BringsTheCompartment_TheShortWayRound()
+    public void Shuttle_FillsTheBox_AndPutsTheContainerBack()
     {
-        var places = Carousel.PlacesIn(StationKind.Freezer, _freezer.Placement.Width, _freezer.Placement.Height)!.Value;
+        var shelf = ShelfGrid.Of(StationKind.Freezer, _freezer.Placement.Width, _freezer.Placement.Height)!;
+        _kitchen.Receive(_freezer.Id, StationCommand.New(
+            StationAction.Fetch, amount: 60, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, isFrozen: true, slot: 2, boxSlot: 4));
 
-        var opposite = FetchFrom(1 + places / 2);
-        Assert.Equal(1 + places / 2, State(_freezer).Rail);
-        FetchFrom(1);
-        var neighbour = FetchFrom(places);
-
-        Assert.Equal(places, State(_freezer).Rail);
-        Assert.True(neighbour < opposite, $"{neighbour} < {opposite}");
-
-        TimeSpan FetchFrom(int slot)
+        // Die Dose ist erst im Fach, dann auf dem Shuttle, dann an der Luke. Der Behälter kommt danach dran.
+        var exitHeight = BeltAccess.HatchHeight(_freezer.Placement, _transporter.Placement) - _freezer.Placement.Y;
+        var wasAbove = false;
+        var seen = new List<(int? Taken, int? Container, bool IsPouring)>();
+        while (_kitchen.TakeResults() is not [{ Result.Succeeded: true }])
         {
-            var (result, duration) = Run(_freezer, StationCommand.New(
-                StationAction.Fetch, amount: 20, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: slot));
-            Assert.True(result.Succeeded, result.Error);
-            return duration;
+            var (along, height, reach, container, _, taken, isPouring) = State(_freezer).Shuttle!;
+            if (seen.Count == 0 || seen[^1] != (taken, container, isPouring))
+                seen.Add((taken, container, isPouring));
+            if (reach == 1 && container is null && taken is null)
+                Assert.Equal(shelf.PositionOf(4).Height, height, 3);
+            // Vor der Luke (hier in der Mitte) ist eine Ablage. Darüber und darunter darf es fahren, hindurch nicht.
+            var isAbove = height > exitHeight - 0.01;
+            Assert.False(Math.Abs(along) < 0.05 && isAbove != wasAbove, $"Durch die Ablage bei {along}, {height}");
+            wasAbove = isAbove;
+            if (isPouring)
+                Assert.True(State(_freezer).Box!.Y < _freezer.Placement.Y + height);   // von oben hinein
+            _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+            Assert.True(seen.Count < 20);
         }
+
+        Assert.Equal([(null, null, false), (4, null, false), (4, 2, false), (4, 2, true), (4, 2, false), (4, null, false)], seen);
+        Assert.Null(State(_freezer).Shuttle!.Taken);
+        Assert.True(State(_transporter).Box!.IsFull);
+    }
+
+    // Not-Aus, während die Dose noch im Schrank ist: Sie gilt als nie herausgeholt, und die Wiederholung gibt nichts doppelt.
+    [Fact]
+    public void StoppedShuttle_StartsOver_WithTheForkPulledBack()
+    {
+        var fetch = StationCommand.New(StationAction.Fetch, amount: 60, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: 2, boxSlot: 4);
+        _kitchen.Receive(_freezer.Id, fetch);
+        while (State(_freezer).Shuttle is not { Container: 2, Reach: > 0.3 and < 0.7 })
+            _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+
+        _kitchen.StopAll();
+        _kitchen.TakeResults();
+
+        Assert.Empty(_kitchen.Boxes);
+        Assert.Equal((null, null), (State(_freezer).Shuttle!.Container, State(_freezer).Shuttle!.Taken));
+        Assert.True(Run(_freezer, fetch with { Id = Guid.NewGuid() }).Result.Succeeded);
+        Assert.Equal(60, Assert.Single(_kitchen.Boxes).Grams, 3);
+    }
+
+    // Ein weiter Weg dauert länger als ein kurzer. Danach richtet sich die Zeitschätzung in echt.
+    [Fact]
+    public void Shuttle_NeedsLongerForAFarCompartment()
+    {
+        var places = ShelfGrid.Of(StationKind.Freezer, _freezer.Placement.Width, _freezer.Placement.Height)!.Places;
+        var fridge = _freezer with { Id = Guid.NewGuid(), Kind = StationKind.Fridge, Placement = _freezer.Placement with { Width = 2 } };
+        _kitchen.Apply(new KitchenLayout(1, [_transporter, fridge]));
+        var far = ShelfGrid.Of(StationKind.Fridge, 2, fridge.Placement.Height)!.Places;
+
+        Assert.True(places < far);
+        Assert.True(Fetch(far) > Fetch(far / 2) + TimeSpan.FromSeconds(1));
+
+        TimeSpan Fetch(int slot) => Run(fridge, StationCommand.New(StationAction.Fetch, amount: 20, productId: Guid.NewGuid(), unit: MeasuringUnit.Gram, slot: slot)).Duration;
+    }
+
+    // Fächer liegen dicht an dicht im Schrank, keins doppelt und keins außerhalb.
+    [Theory]
+    [InlineData(StationKind.Cupboard, 1.2, 0.65, 32)]
+    [InlineData(StationKind.FridgeFreezer, 0.6, 1.9, 28)]
+    [InlineData(StationKind.Freezer, 0.6, 0.9, 20)]
+    [InlineData(StationKind.PotStorage, 0.8, 0.86, 8)]
+    public void ShelfGrid_FillsTheCupboard(StationKind kind, double width, double height, int expected)
+    {
+        var shelf = ShelfGrid.Of(kind, width, height)!;
+
+        Assert.Equal(expected, shelf.Places);
+        var positions = Enumerable.Range(1, shelf.Places).Select(shelf.PositionOf).ToList();
+        Assert.Equal(positions.Count, positions.Distinct().Count());
+        Assert.All(positions, p => Assert.True(Math.Abs(p.Along) + shelf.CellWidth / 2 <= width / 2 && p.Height + shelf.CellHeight <= height));
+    }
+
+    // Bei der Kombi liegt das Gefrierfach unten und der Kühlteil genau darüber.
+    [Fact]
+    public void Combination_HasTwoShelves_AndOneShuttle()
+    {
+        var (cold, frozen) = (ShelfGrid.Of(StationKind.FridgeFreezer, 0.6, 1.9)!, ShelfGrid.Of(StationKind.FridgeFreezer, 0.6, 1.9, isFrozen: true)!);
+
+        Assert.Equal(16, frozen.Places);
+        Assert.True(frozen.PositionOf(frozen.Places).Height + frozen.CellHeight <= cold.Bottom);
+        Assert.Null(ShelfGrid.Of(StationKind.Hob, 1, 1));
     }
 
     [Theory]
@@ -370,7 +441,6 @@ public class SimulatedKitchenTests
         _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, lift, pots]));
 
         Assert.True(Run(pots, TakePot(slot: 2)).Result.Succeeded);
-        Assert.Equal(2, State(pots).Rail);
         Assert.Equal(0.61, Assert.Single(State(pots).Pots!).Y);   // wartet an der Luke
         Assert.True(Run(lift, Carry(pots, _transporter)).Result.Succeeded);
         Assert.Equal(1.5, Assert.Single(State(_transporter).Pots!).Y);
@@ -381,7 +451,7 @@ public class SimulatedKitchenTests
         Assert.Null(Pot.At);
         Assert.True(Run(lift, Carry(_transporter, pots)).Result.Succeeded);
         Assert.True(Run(pots, StationCommand.New(StationAction.Store, slot: 5)).Result.Succeeded);
-        Assert.Equal((5, null), (State(pots).Rail, State(pots).Pots));
+        Assert.Equal((null, 0), (State(pots).Pots, State(pots).Shuttle!.Reach));
 
         Assert.True(Run(pots, TakePot(slot: 1)).Result.Succeeded);
         Assert.Equal(0, Pot.Grams);   // ein anderer, sauberer Topf

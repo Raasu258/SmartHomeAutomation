@@ -98,7 +98,8 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // Töpfe auf Herd, Rührer und Ausgabe meldet das Band, es hat sie dorthin geschoben),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 // Height: Boden der Kabine (Aufzug) oder des Korbs (Spülmaschine) über dem Fußboden.
-// Rail (Schränke, Gewürzkarussell): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.
+// Shuttle (Schränke): wo der Wagen vor den Fächern ist und was er trägt.
+// Rail (Gewürzkarussell): welcher Platz gerade vorne steht, siehe Carousel.
 // Arm (Gewürzkarussell, Auslauf): wohin der Arm zeigt, in Grad (SwingArm).
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(
@@ -114,9 +115,14 @@ public sealed record StationState(
     MotorState? Motor = null,
     IReadOnlyDictionary<Signal, double>? Signals = null,
     double? Rail = null,
-    double? FreezerRail = null,
+    ShuttleState? Shuttle = null,
     double? Height = null,
     double? Arm = null);
+
+// Along, Height, Reach: siehe ShelfGrid.
+// Container: Der Behälter aus diesem Fach (IsFrozen: im Gefrierteil) ist gerade auf der Gabel.
+// Taken: Topf oder Dose aus diesem Fach sind schon unterwegs, wo genau steht in Pots und Box. Im Schrank steht dort nichts mehr.
+public sealed record ShuttleState(double Along, double Height, double Reach, int? Container, bool IsFrozen, int? Taken, bool IsPouring);
 
 // At: die Station, auf der er steht. null = unterwegs oder an einer Luke.
 public sealed record PotState(double X, double Y, double Z, Guid? At);
@@ -126,7 +132,7 @@ public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool Is
 // Antrieb von Band oder Aufzug. Speed in m/s, Effort: wie viel Prozent seiner Kraft der Motor gerade braucht.
 public sealed record MotorState(double Speed, double LoadKg, double Effort);
 
-// Aus Placement und Drive rechnen die Geräte ihre Wege und wie schnell es geht (BeltTrack, BeltAccess, MotorDrive, Carousel).
+// Aus Placement und Drive rechnen die Geräte ihre Wege und wie schnell es geht (BeltTrack, BeltAccess, MotorDrive, ShelfGrid).
 // ControllerId und Pins: an welcher Steuerung das Gerät hängt. Ein ESP32 sucht sich hier heraus, was an ihm angeschlossen ist.
 // Speed: Zeitraffer für den Simulator. Mit echten Geräten immer 1.
 public sealed record KitchenLayout(int Speed, IReadOnlyList<LayoutStation> Stations);

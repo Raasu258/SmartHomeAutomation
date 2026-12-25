@@ -75,12 +75,13 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ 3D-Küche: feste Fächer mit Shuttle in allen Schränken, gleichmäßige Bewegungen → [`simulated-kitchen.md`](simulated-kitchen.md), "Fächer und Shuttle".
 - ✅ 3D-Küche: Gewürzkarussell und Auslauf direkt am Herd, zwei Herde mit zwei Töpfen gleichzeitig → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ Rezepte in mehreren Sprachen, Seite "Übersetzen", englische Texte für die Beispielrezepte → [`languages.md`](languages.md), "Rezepte".
 - ✅ Produktnamen pro Sprache, Suche in allen Sprachen, englische Namen für die Beispielprodukte → [`languages.md`](languages.md), "Produktnamen".
 - ✅ Lizenz AGPL-3.0 (`LICENSE`), Link zum Quellcode in den Einstellungen.
 - ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
-  Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment, Fächer auf Schienen, Aufzug, Topfschrank,
+  Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment, Aufzug, Topfschrank,
   virtuelle ESP32 mit Pins, nummerierte Töpfe und Dosen mit Hygiene-Stufen, Spülmaschine und "Aufräumen" → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ HTTPS in nginx mit eigenem Zertifikat → [`https.md`](https.md).
 - ✅ Umstieg auf .NET 11.

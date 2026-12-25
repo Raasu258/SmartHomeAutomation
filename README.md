@@ -85,7 +85,7 @@ The sensors are covered by automated tests, but none of this has run against a r
 A virtual version of the kitchen line. It behaves the way the real one is meant to, so ideas can be tried out before anything gets built.
 
 - **Build your own kitchen** in the browser, or start with the default one
-- **Everything has to travel:** compartments on rails, a lift, a conveyor belt, and a cupboard for pots
+- **Everything has to travel:** a shuttle that pulls boxes out of the shelves, a lift, a conveyor belt, and a cupboard for pots
 - **Two pots at once:** one simmers while the belt brings ingredients to the other
 - **Seasoning at the hob:** a spice carousel and a spout for water and oil swing over the pot, so it can stay where it is
 - **Every box and pot is tracked:** where it is, what was in it, and whether it may be reused or has to be washed first

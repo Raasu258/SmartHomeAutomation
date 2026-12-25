@@ -235,7 +235,8 @@ internal sealed class StationService(
         return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
             station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents,
             stations.FindAccess(station), station.Drive, station.MaxLoadKg, station.ControllerId, wires,
-            station.CountPlaces(isFrozen: false), station.Kind == StationKind.FridgeFreezer ? station.CountPlaces(isFrozen: true) : null,
+            station.CountPlaces(isFrozen: false), station.FindShelf(isFrozen: false),
+            station.Kind == StationKind.FridgeFreezer ? station.FindShelf(isFrozen: true) : null,
             station.Kind.HasArm() ? stations.FindHobsInReach(station).Any() : null);
     }
 }

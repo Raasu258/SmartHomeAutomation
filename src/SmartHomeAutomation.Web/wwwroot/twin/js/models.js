@@ -2,7 +2,8 @@
 // Ursprung jeder Form ist die Mitte ihrer Unterseite, vorne ist +Z.
 import * as THREE from 'three';
 import { material, box, cylinder, STEEL } from './shapes.js';
-import { createCarousel } from './carousel.js';
+import { createShelf } from './shelf.js';
+import { Glide } from './glide.js';
 
 const STRIPE = 0.1;   // Abstand der Streifen auf dem Band, Meter
 
@@ -22,39 +23,45 @@ function createBeltTexture(length) {
     return texture;
 }
 
-// Schrank mit Glastür. An der Schiene hängt pro Produkt ein Behälter, je nach Menge verschieden voll, dazwischen Dosen.
-// find: welcher Inhalt in diesem Fach liegt. rail: welche Schiene im Zustand gemeint ist. hasDishes: ob hier Dosen stehen.
-function createStorage(group, w, h, d, { color, inside, places, exit, find, rail = state => state?.rail, hasDishes = true }) {
+// Schrank mit Glastür. In jedem Fach steht ein Behälter mit einer Zutat, je nach Menge verschieden voll, oder eine leere Dose.
+// parts: die Regale darin, siehe createShelf. Bei der Kombi zwei.
+function createStorage(group, w, h, d, { color, inside, parts, exit }) {
     createCabinet(group, w, h, d, color, inside);
-    const size = { width: 0.12, height: 0.12, depth: d * 0.45 };
-    const show = createCarousel(group, w, h, d, { places, exit, side: 0.09, hang: size.height + 0.02 });
-    const slots = Array.from({ length: places }, () => {
-        const jar = box(size.width, size.height, size.depth, material(0xffffff, { transparent: true, opacity: 0.25, depthWrite: false }));
+    const show = createShelf(group, w, h, d, { parts, exit });
+    const size = { width: 0.12, height: 0.12, depth: 0.13 };
+    const slots = new Map(parts.flatMap(({ shelf, isFrozen }) => Array.from({ length: shelf.columns * shelf.rows }, (_, i) => {
+        const jar = new THREE.Group();
         const fill = box(size.width * 0.92, 1, size.depth * 0.92, material(0xffffff));   // Höhe 1, wird unten skaliert
+        jar.add(box(size.width, size.height, size.depth, material(0xffffff, { transparent: true, opacity: 0.3, depthWrite: false })),
+            box(size.width * 0.5, 0.02, 0.004, material(0x37474f), 0, size.height * 0.75, size.depth / 2), fill);   // Griff für die Gabel
         const dish = createSteelBox();
-        group.add(jar, fill, dish.group);
-        return { jar, fill, dish };
-    });
+        group.add(jar, dish.group);
+        return [keyOf(i + 1, isFrozen), { jar, fill, dish }];
+    })));
 
     return ({ station, state, vessels }, seconds) => {
-        const items = new Map(station.contents.filter(find).map(item => [item.slot, item]));
-        const dishes = new Map(hasDishes ? vessels.map(vessel => [vessel.slot, vessel]) : []);
-        show(rail(state), seconds, (slot, x, y) => {
-            const { jar, fill, dish } = slots[slot - 1];
-            const item = items.get(slot);
-            fill.visible = Boolean(item);
-            jar.position.set(x, y + size.height / 2, d * 0.08);
-            dish.show(dishes.get(slot));
-            dish.group.position.set(x, y, d * 0.08);
-            jar.visible = !dish.group.visible;
+        const items = new Map(station.contents.map(item => [keyOf(item.slot, isCombination(parts) && item.isFrozen), item]));
+        const dishes = new Map(vessels.map(vessel => [keyOf(vessel.slot, false), vessel]));   // Dosen stehen nie im Gefrierteil der Kombi
+        show(state?.shuttle, seconds, (slot, isFrozen, position) => {
+            const key = keyOf(slot, isCombination(parts) && isFrozen);
+            const { jar, fill, dish } = slots.get(keyOf(slot, isFrozen));
+            const item = items.get(key);
+            // Ist die Dose schon unterwegs, zeichnet sie scene.js.
+            dish.show(slot === state?.shuttle?.taken ? null : dishes.get(key));
+            dish.group.position.copy(position);
+            jar.visible = Boolean(item);
+            jar.position.copy(position);
             if (!item)
                 return;
             fill.material.color.setHSL(hueOf(item.productId), 0.7, 0.5);
             fill.scale.y = size.height * 0.95 * Math.max(0.06, fillLevel(item));
-            fill.position.set(x, y + 0.003 + fill.scale.y / 2, d * 0.08);
+            fill.position.y = 0.003 + fill.scale.y / 2;
         });
     };
 }
+
+const keyOf = (slot, isFrozen) => `${slot}|${Boolean(isFrozen)}`;
+const isCombination = parts => parts.length > 1;
 
 function createCabinet(group, w, h, d, color, inside) {
     const wall = 0.02;
@@ -324,10 +331,9 @@ const SHAPES = {
         const rope = box(0.006, 1, 0.006, material(0x111111));   // Höhe 1, wird unten skaliert
         group.add(cabin, rope);
 
-        let height = null;
+        const glide = new Glide();
         return ({ station, state }, seconds) => {
-            const target = (state?.height ?? station.placement.y + 0.95) - station.placement.y;
-            height = height === null ? target : height + (target - height) * Math.min(1, seconds * 4);
+            const [height] = glide.to((state?.height ?? station.placement.y + 0.95) - station.placement.y).step(seconds);
             cabin.position.y = height;
             rope.scale.y = Math.max(0.01, h - 0.1 - height - 0.25);
             rope.position.set(0, height + 0.25 + rope.scale.y / 2, -d / 2 + 0.05);
@@ -373,11 +379,10 @@ const SHAPES = {
             pot.position.set((slot === 1 ? -1 : 1) * w * 0.22, 0.14, 0);
         group.add(rack);
 
-        let height = null;
+        const glide = new Glide();
         let time = 0;
         return ({ station, state, vessels }, seconds) => {
-            const target = (state?.height ?? station.placement.y + h * 0.79) - station.placement.y;
-            height = height === null ? target : height + (target - height) * Math.min(1, seconds * 4);
+            const [height] = glide.to((state?.height ?? station.placement.y + h * 0.79) - station.placement.y).step(seconds);
             rack.position.y = height;
             const isInside = height + 0.16 < bodyHeight;
             lid.rotation.x = isInside ? 0 : -Math.PI / 2;
@@ -418,44 +423,25 @@ const SHAPES = {
         group.add(box(w, top, d, material(0x8a6b4f), 0, h - top));
     },
 
-    Cupboard: (group, w, h, d, station, exit) =>
-        createStorage(group, w, h, d, { color: 0xe4e0d8, inside: 0xf5efe2, places: station.places, exit, find: () => true }),
-    Fridge: (group, w, h, d, station, exit) =>
-        createStorage(group, w, h, d, { color: 0xcfd6db, inside: 0xf2f8fb, places: station.places, exit, find: () => true }),
-    Freezer: (group, w, h, d, station, exit) =>
-        createStorage(group, w, h, d, { color: 0xb8c9d6, inside: 0xd9ecf7, places: station.places, exit, find: () => true }),
+    Cupboard: (group, w, h, d, { shelf }, exit) =>
+        createStorage(group, w, h, d, { color: 0xe4e0d8, inside: 0xf5efe2, exit, parts: [{ shelf, isFrozen: false }] }),
+    Fridge: (group, w, h, d, { shelf }, exit) =>
+        createStorage(group, w, h, d, { color: 0xcfd6db, inside: 0xf2f8fb, exit, parts: [{ shelf, isFrozen: false }] }),
+    Freezer: (group, w, h, d, { shelf }, exit) =>
+        createStorage(group, w, h, d, { color: 0xb8c9d6, inside: 0xd9ecf7, exit, parts: [{ shelf, isFrozen: true }] }),
+    // Oben gekühlt, unten gefroren. Das Shuttle fährt vor beiden, im kühlen Teil.
+    FridgeFreezer: (group, w, h, d, { shelf, freezerShelf }, exit) =>
+        createStorage(group, w, h, d, { color: 0xcfd6db, inside: 0xf2f8fb, exit, parts: [{ shelf, isFrozen: false }, { shelf: freezerShelf, isFrozen: true }] }),
 
-    PotStorage(group, w, h, d, { places }, exit) {
+    PotStorage(group, w, h, d, { shelf }, exit) {
         createCabinet(group, w, h, d, 0xe4e0d8, 0xf5efe2);
-        const hang = 0.19;
-        const show = createCarousel(group, w, h, d, { places, exit, side: 0.16, hang });
-        const pots = Array.from({ length: places }, () => {
-            const pot = createPot();
-            pot.add(box(0.012, hang - 0.11, 0.012, material(0x6b747c, STEEL), 0, 0.11));   // Haken zur Schiene
-            group.add(pot);
-            return pot;
+        const show = createShelf(group, w, h, d, { parts: [{ shelf, isFrozen: false }], exit });
+        const pots = Array.from({ length: shelf.columns * shelf.rows }, () => createPot());
+        group.add(...pots);
+        return ({ state, vessels }, seconds) => show(state?.shuttle, seconds, (slot, _, position) => {
+            pots[slot - 1].visible = slot !== state?.shuttle?.taken && vessels.some(v => v.slot === slot);
+            pots[slot - 1].position.copy(position);
         });
-        return ({ state, vessels }, seconds) => show(state?.rail, seconds, (place, x, y) => {
-            pots[place - 1].visible = vessels.some(v => v.slot === place);
-            pots[place - 1].position.set(x, y, 0);
-        });
-    },
-
-    // Unten gefroren, oben gekühlt, jedes Abteil mit eigener Schiene
-    FridgeFreezer(group, w, h, d, station, exit) {
-        const split = h * 0.35;
-        const [freezer, fridge] = [new THREE.Group(), new THREE.Group()];
-        fridge.position.y = split;
-        group.add(freezer, fridge);
-        const updates = [
-            createStorage(freezer, w, split, d, {
-                color: 0xb8c9d6, inside: 0xd9ecf7, places: station.freezerPlaces, exit, find: item => item.isFrozen, rail: state => state?.freezerRail, hasDishes: false,
-            }),
-            createStorage(fridge, w, h - split, d, {
-                color: 0xcfd6db, inside: 0xf2f8fb, places: station.places, exit: { x: exit.x, y: exit.y - split }, find: item => !item.isFrozen,
-            }),
-        ];
-        return (live, seconds) => updates.forEach(update => update(live, seconds));
     },
 
     Sink(group, w, h, d) {

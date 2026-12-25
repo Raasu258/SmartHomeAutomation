@@ -14,7 +14,7 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //           u [ Topfschrank, unter der Arbeitsplatte ]
 //           g
 //
-// Vier Steuerungen (ESP32) an der Wand. Zusammen sind es 62 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
+// Fünf Steuerungen (ESP32) an der Wand. Zusammen sind es 74 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
 // steht nur ihre Gruppe.
 //
 // Zwei Herde: Es kochen zwei Töpfe gleichzeitig. Karussell und Auslauf stehen dazwischen und erreichen beide (SwingArm),
@@ -24,6 +24,7 @@ internal static class DefaultKitchen
 {
     private const double CounterHeight = 0.9;
     private const double BeltLength = 2.9;
+    private const int Pots = 6;
     private const int Boxes = 6;   // so viele, wie in den Spülkorb passen
 
     public static IReadOnlyList<Station> Build(IReadOnlyDictionary<string, Guid> productIds)
@@ -59,11 +60,12 @@ internal static class DefaultKitchen
             new Station("Rückwand", StationKind.Wall, new Placement(-0.31, 0, -0.4, 0, 4.9, 2.5, 0.1)),
         ];
         stations.Add(Controller("ESP32 Band & Aufzug", -0.05, s => s.Kind.HasDrive()));
-        stations.Add(Controller("ESP32 Vorrat", 0.2, s => s.Kind is StationKind.Cupboard or StationKind.PotStorage));
-        stations.Add(Controller("ESP32 Kühlen & Spülen", 0.45, s => s.Kind is StationKind.FridgeFreezer or StationKind.Dishwasher));
-        stations.Add(Controller("ESP32 Kochen", 0.7, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
+        stations.Add(Controller("ESP32 Vorrat", 0.2, s => s.Kind is StationKind.Cupboard));
+        stations.Add(Controller("ESP32 Kühlen", 0.45, s => s.Kind is StationKind.FridgeFreezer));
+        stations.Add(Controller("ESP32 Geschirr", 0.7, s => s.Kind is StationKind.PotStorage or StationKind.Dishwasher));
+        stations.Add(Controller("ESP32 Kochen", 0.95, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
 
-        foreach (var (kind, count) in new[] { (VesselKind.Pot, stations.Single(s => s.Kind == StationKind.PotStorage).CountPlaces(isFrozen: false)!.Value), (VesselKind.Box, Boxes) })
+        foreach (var (kind, count) in new[] { (VesselKind.Pot, Pots), (VesselKind.Box, Boxes) })
         {
             var homes = stations.Where(s => kind == VesselKind.Pot ? s.Kind == StationKind.PotStorage : s.Kind.IsStorage()).ToList();
             for (var i = 0; i < count; i++)

@@ -10,7 +10,7 @@ internal sealed class VirtualSpiceRack(LayoutStation layout, SimulatedKitchen ki
 {
     private const double GramsPerSecond = 2;   // langsam, dafür auf das Gramm genau
 
-    private readonly Rail _carousel = new(Carousel.SpiceSpacing);
+    private readonly Turntable _carousel = new();
     private readonly Arm _arm = new();
     private decimal _dosed;
     private bool _isDosing;

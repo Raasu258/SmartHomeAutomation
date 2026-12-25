@@ -1,4 +1,4 @@
-// Verbindet alles: holt einmal pro Sekunde den Stand vom Server und gibt ihn an Ansicht und Bedienfelder weiter.
+// Verbindet alles: holt laufend den Stand vom Server und gibt ihn an Ansicht und Bedienfelder weiter.
 // Alle Regeln liegen auf dem Server. Hier wird nur angezeigt und abgeschickt.
 import { api } from './api.js';
 import { KitchenScene } from './scene.js';
@@ -9,6 +9,7 @@ import { el } from './dom.js';
 import { t, translatePage } from '../../lang/language.js';
 
 const POLL_MS = 1000;
+const POLL_COOKING_MS = 500;   // öfter melden sich die Geräte auch nicht.
 const JOBS_EVERY = 10;   // Jobs ändern sich selten, die reichen bei jeder zehnten Runde
 
 const $ = id => document.getElementById(id);
@@ -131,5 +132,5 @@ for (let round = 0; ; round++) {
         api.locations().then(locations => build.setLocations(locations)).catch(() => {});
     }
     await refresh();
-    await new Promise(resolve => setTimeout(resolve, POLL_MS));
+    await new Promise(resolve => setTimeout(resolve, wasActive ? POLL_COOKING_MS : POLL_MS));
 }

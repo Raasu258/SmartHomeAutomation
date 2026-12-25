@@ -54,13 +54,18 @@ internal sealed class SimulatedKitchen
     // Ein Schrank ist fertig: Steht er am Band, schiebt er es gleich darauf. Sonst wartet es an der Luke auf den Aufzug.
     public void HandOver(Cargo cargo, LayoutStation from)
     {
-        if (FindAccess(from) is { LiftId: { } liftId } && FindInLayout(liftId) is { } lift)
-            Put(cargo, from.Id, HandoverPoint(from, lift));
-        else if (Belt is { } belt)
+        if (FindLift(from) is null && Belt is { } belt)
             Put(cargo, belt.Id, HandoverPoint(belt, from));
         else
-            Put(cargo, from.Id, cargo.Position);
+            Put(cargo, from.Id, ExitOf(from));
     }
+
+    // Die Luke eines Schranks: innen, so nah wie möglich am Aufzug oder am Band.
+    public Point ExitOf(LayoutStation storage) => (FindLift(storage) ?? Belt) is { } neighbour
+        ? HandoverPoint(storage, neighbour)
+        : new Point(storage.Placement.X, storage.Placement.Y, storage.Placement.Z);
+
+    private LayoutStation? FindLift(LayoutStation station) => FindAccess(station)?.LiftId is { } id ? FindInLayout(id) : null;
 
     // Wo etwas hingestellt wird, war in echt Platz. Stand hier noch etwas, hat es inzwischen jemand weggeräumt.
     public void Put(Cargo cargo, Guid holderId, Point position)
@@ -89,7 +94,8 @@ internal sealed class SimulatedKitchen
         }
 
         const double wall = 0.08;   // Luke: innen im Schrank, so nah am Nachbarn wie möglich
-        var (along, side) = Footprint.ToLocal(target.X, target.Z, place);
+        var (targetX, targetZ) = neighbour.Kind == StationKind.Transporter ? BeltTrack.Of(target).ClosestTo(place.X, place.Z) : (target.X, target.Z);
+        var (along, side) = Footprint.ToLocal(targetX, targetZ, place);
         var (maxAlong, maxSide) = (Math.Max(0, place.Width / 2 - wall), Math.Max(0, place.Depth / 2 - wall));
         var hatch = Footprint.ToRoom(Math.Clamp(along, -maxAlong, maxAlong), Math.Clamp(side, -maxSide, maxSide), place);
         return new Point(hatch.X, BeltAccess.HatchHeight(place, belt), hatch.Z);

@@ -158,7 +158,7 @@ export function hatchOf(station, stations) {
 
 // ---- Kabel von der Steuerung zum Gerät ----
 
-const CABLES = [0xff8f00, 0x8e24aa, 0x00897b, 0x3949ab];   // jede Steuerung hat ihre Farbe
+const CABLES = [0xff8f00, 0x8e24aa, 0x00897b, 0x3949ab, 0xc2185b];   // jede Steuerung hat ihre Farbe
 
 // Leuchtet, wenn das Gerät arbeitet, und wird grau, wenn es sich nicht meldet.
 function createCable(points, color) {

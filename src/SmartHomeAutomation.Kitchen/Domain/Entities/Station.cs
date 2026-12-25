@@ -122,10 +122,19 @@ internal sealed class Station
 
     public int? SlotOf(Guid productId) => _contents.FirstOrDefault(i => i.ProductId == productId)?.Slot;
 
-    // So viele Fächer hat die Schiene. Wurde der Schrank nachträglich verkleinert, zählt das höchste belegte.
+    // null = hat keine Fächer. isFrozen zählt nur bei der Kombi.
+    public ShelfGrid? FindShelf(bool isFrozen) => ShelfGrid.Of(Kind, Placement.Width, Placement.Height, isFrozen);
+
+    // So viele Plätze gibt es. Wurde der Schrank nachträglich verkleinert, zählt der höchste belegte.
     public int? CountPlaces(bool isFrozen)
     {
-        if (Carousel.PlacesIn(Kind, Placement.Width, Placement.Height, isFrozen) is not { } places)
+        int? count = Kind switch
+        {
+            StationKind.SpiceRack => Carousel.SpicePlaces,
+            StationKind.Spout => Carousel.Bottles,
+            _ => FindShelf(isFrozen)?.Places
+        };
+        if (count is not { } places)
             return null;
         return UsedSlots(Kind == StationKind.FridgeFreezer ? isFrozen : IsAllFrozen).Append(places).Max();
     }

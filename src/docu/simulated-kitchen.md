@@ -94,7 +94,7 @@ Gewürze und Flüssiges zum Topf:
 ### Zwei Töpfe gleichzeitig
 
 Gibt es zwei Herde am Band und mindestens zwei Töpfe mit Nummer, kochen zwei Rezepte eines Jobs gleichzeitig. Grießbrei und Couscous sind
-zusammen nach 16 statt 31 Minuten fertig.
+zusammen nach 17 statt 31 Minuten fertig.
 
 Die Checkliste bleibt dabei **eine einzige Liste**. Zu jedem Schritt steht, was er für sich allein braucht (`PlannedStep.Needs`): Herd,
 Band, Rührer, Topf, Dose. Daraus folgt eine einzige Regel:
@@ -116,14 +116,35 @@ So kann nichts zusammenstoßen, und niemand muss sich beim Programmieren merken,
   Zeit hat. Liegt die Schätzung daneben, wartet einer etwas länger. Falsch wird dadurch nichts.
 - Hat ein Job mehr Rezepte als Herde, rückt das nächste nach, sobald ein Herd frei wird.
 
-### Fächer auf Schienen
+### Fächer und Shuttle
 
-In jedem Schrank hängen die Fächer an einer Schiene, die innen im Kreis läuft, wie bei einem Paternoster. Das gesuchte Fach fährt zur
-**Luke** (grün), und nur dort sitzen Greifer und Waage. Ein Greifer, der jedes Fach selbst erreicht, wäre viel aufwendiger.
+In jedem Schrank stehen gleich große Fächer dicht an dicht, davor ist ein Gang. Darin fährt ein **Shuttle** zur Seite und in die Höhe,
+zieht ein Fach heraus und bringt es zur **Luke** (grün). Nur dort sitzt die Waage. Vorbild sind automatische Lager.
 
-- Wie viele Fächer es gibt, folgt aus der Größe des Schranks (`Carousel.cs`). Jedes Produkt behält sein Fach (`StoredItem.Slot`).
-- Die Schiene nimmt immer den kürzeren Weg herum.
-- Der ESP32 weiß nach dem Einschalten nicht, wo sie steht. Er fährt einmal zum Endschalter und zählt ab da die Schritte des Motors.
+```
+von vorne                    von der Seite
+┌──┬──┬──┬──┐                hinten   vorne
+│  │  │  │  │                ┌──────┬────┐
+├──┼──┼──┼──┤                │ Fach─┼►▣  │  1. leere Dose zur Luke
+│  │▣ │  │  │                ├──────┤ │  │  2. Behälter holen, Menge in die Dose füllen
+├──┼──┼──┼──┤                │ Fach │ ▼  │  3. Behälter zurück in sein Fach
+│  │  │  │  │ ► Luke         └──────┴────┘  4. Dose hinausschieben
+└──┴──┴──┴──┘                        Gang
+```
+
+- **Drei Motoren reichen für beliebig viele Fächer:** zur Seite, hoch und runter, Gabel. Bewegt wird immer nur ein Behälter, nicht der
+  ganze Vorrat.
+- **Ein Fach ist 14 × 15 cm groß**, im Topfschrank 30 × 20 cm. Wie viele hineinpassen, folgt aus der Größe des Schranks (`ShelfGrid.cs`).
+  Jedes Produkt behält sein Fach (`StoredItem.Slot`).
+- **Gefrorenes steht hinter isolierten Klappen**, die das Shuttle beim Herausziehen aufdrückt. Es selbst fährt im kühlen Teil und vereist
+  deshalb nicht. Bei der Kombi bedient ein Shuttle beide Teile.
+- **An die Luke fährt es immer von der Seite.** Dort ist eine Ablage, auf der vielleicht schon eine Dose steht.
+- Der ESP32 weiß nach dem Einschalten nicht, wo es steht. Er fährt einmal zu den beiden Endschaltern und zählt ab da die Schritte.
+- Fällt das Shuttle aus, macht man die Tür auf und nimmt den Behälter von Hand heraus.
+
+> In echt: Behälter einer festen Größe kaufen, zum Beispiel kleine Gastronorm-Behälter, und das Raster danach ausrichten. Jeder braucht unten
+> einen Auslass, den ein Motor an der Luke öffnet. Am schwierigsten sind die Klappen im Gefrierfach: Sie müssen dicht schließen und
+> trotzdem leicht aufgehen.
 
 ### Aufzug
 
@@ -237,8 +258,8 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 62
-  Leitungen. Sie nimmt vier (Band & Aufzug, Vorrat, Kühlen & Spülen, Kochen), und stürzt eine
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 74
+  Leitungen. Sie nimmt fünf (Band & Aufzug, Vorrat, Kühlen, Geschirr, Kochen), und stürzt eine
   ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
@@ -255,6 +276,23 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 > Ein Pin liefert nur ein schwaches Signal mit 3,3 V. Motoren, Ventile und Heizung hängen in echt an einem Treiber oder Relais mit
 > eigenem Netzteil, der ESP32 schaltet nur diesen.
+
+### Welche Steuerung für was?
+
+Der normale ESP32 reicht für alles hier. Am einfachsten bekommt jedes große Gerät seinen eigenen, sie kosten wenig, und die Kabel bleiben kurz.
+
+| Baustein | Wofür |
+|---|---|
+| **ESP32 (WROOM)** | Standard. Einer pro Gerät oder kleiner Gruppe, verbunden über WLAN und MQTT |
+| **ESP32-S3** | wenn 19 Pins nicht reichen, er hat deutlich mehr. Pins vorher im Datenblatt prüfen, `Esp32.cs` kennt nur den WROOM |
+| **MCP23017** (Pin-Erweiterung) | mehr Ein- und Ausgänge für Langsames wie Endschalter und Klappen. Nicht für die Schritte der Motoren |
+| **Motortreiber**, z. B. TMC2209 | einer pro Schrittmotor. Der ESP32 schickt nur Schritt und Richtung |
+
+**MQTT oder direkte Leitung?** Beides, für verschiedene Dinge:
+
+- **MQTT** für Aufträge: "hole 200 g aus Fach 5". Da ist egal, ob es 50 ms länger dauert.
+- **Direkte Leitung** für alles, was sofort oder auch ohne WLAN gehen muss: Endschalter, Lichtschranken, Not-Aus. Sie gehören an denselben ESP32
+  wie der Motor, den sie anhalten. Der Not-Aus trennt zusätzlich den Strom.
 
 ## Eine echte Station bauen
 
@@ -305,7 +343,7 @@ Regeln, die jedes Gerät einhalten muss:
 
 Wo Töpfe und Dose sind (`pots`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Das Band meldet
 auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell und Auslauf melden `arm` (wohin er zeigt), Schränke
-außerdem `rail` (welches Fach an der Luke steht), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
+`shuttle` (wo es ist und was es trägt), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
 
 Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).
 
@@ -326,10 +364,10 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
 5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
-   `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `Rail.cs` die Schiene in den Schränken,
+   `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `VirtualShelf.cs` und `Shuttle.cs` die Schränke,
    `VirtualDishwasher.cs` die Spülmaschine.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
-   `models.js` (Formen), `carousel.js` (Schienen), `cookPanel.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
+   `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
    `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, `DishPlanTests`, `HygieneTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.
@@ -342,7 +380,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
 - **Keine Physik-Engine.** Fallende Nudeln sehen gut aus, sagen aber nichts über die Steuerung. Simuliert wird, was sie wirklich
   beeinflusst: Aufheizen dauert je nach Menge, Kaltes kühlt den Topf ab, Behälter werden leer, Wege brauchen Zeit, Geräte fallen aus.
 - **Eigener Container statt Attrappe in der Api.** So läuft der ganze Weg über MQTT, auch Verbindungsabbrüche.
-- **Die 3D-Ansicht entscheidet nichts.** Sie fragt einmal pro Sekunde `GET /api/kitchen/live` und schickt Änderungen ab. Sie ist
+- **Die 3D-Ansicht entscheidet nichts.** Sie fragt ein- bis zweimal pro Sekunde `GET /api/kitchen/live` und schickt Änderungen ab. Sie ist
   zugleich der Probelauf für den Umstieg von Blazor auf einfaches JavaScript.
 - **Three.js liegt im Repo** (`twin/lib`, Version 0.188.0, MIT), damit die Seite ohne Internet und ohne Build-Schritt läuft.
   Aktualisieren: `three.module.js`, `three.core.js` und `OrbitControls.js` aus dem npm-Paket `three` ersetzen.

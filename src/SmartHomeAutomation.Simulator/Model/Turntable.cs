@@ -2,8 +2,8 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
 
-// Die Schiene mit den Fächern in einem Schrank (siehe Carousel). Bleibt nach einer Störung dort stehen, wo sie war.
-internal sealed class Rail(double spacing = Carousel.Spacing)
+// Der Teller des Gewürzkarussells (siehe Carousel). Bleibt nach einer Störung dort stehen, wo er war.
+internal sealed class Turntable
 {
     public double Position { get; private set; } = 1;
     public bool IsMoving { get; private set; }
@@ -11,11 +11,11 @@ internal sealed class Rail(double spacing = Carousel.Spacing)
 
     public void Stop() => IsMoving = false;
 
-    // Fährt das Fach Richtung Luke. true = es ist da.
+    // Dreht den Platz nach vorne. true = er ist da.
     public bool MoveTo(int place, int places, TimeSpan time)
     {
         var distance = Carousel.Distance(Position, place, places);
-        var step = Carousel.Speed / spacing * time.TotalSeconds;
+        var step = Carousel.Speed / Carousel.SpiceSpacing * time.TotalSeconds;
         IsMoving = Math.Abs(distance) > step;
         if (!IsMoving)
         {
@@ -27,6 +27,6 @@ internal sealed class Rail(double spacing = Carousel.Spacing)
         return false;
     }
 
-    // Nach dem letzten Fach kommt wieder das erste.
+    // Nach dem letzten Platz kommt wieder der erste.
     private static double Wrap(double position, int places) => ((position - 1) % places + places) % places + 1;
 }
