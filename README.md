@@ -88,6 +88,7 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **Nothing moves by itself:** a slider with a magnet pushes pots onto the hob, driven rollers load the lift, and an arm turns dishes upside down for the rack
 - **Everything has to travel:** a shuttle that pulls boxes out of the shelves, a lift, a conveyor belt, and a cupboard for pots
 - **Two pots at once:** one simmers while the belt brings ingredients to the other
+- **Thinks ahead:** the next ingredient is fetched while the pot is still heating, timed to arrive just when it's needed
 - **Gentle pouring:** a gripper on a rail lowers each box into the pot before tipping it, so nothing splashes. Frozen food is poured straight from its own container.
 - **Seasoning at the hob:** a spice carousel and a spout for water and oil swing over the pot, so it can stay where it is
 - **Every box and pot is tracked:** where it is, what was in it, and whether it may be reused or has to be washed first

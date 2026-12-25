@@ -143,11 +143,12 @@ internal sealed class KitchenRunner(
     {
         // Ein unerwarteter Fehler an einem Topf hält auch die anderen an.
         using var failed = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var tasks = new List<Task>();
+        var tasks = new Task[run.Steps.Count];   // Array statt Liste: Die ersten Schritte laufen schon, während hier noch weitere dazukommen
+        var begun = run.Steps.Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).ToList();
         foreach (var (index, step) in run.Steps.Index())
         {
-            var before = tasks.Where((_, i) => step.MustWaitFor(run.Steps[i])).ToList();
-            tasks.Add(RunStepAsync(index, step, before));
+            var before = tasks.Take(index).Where((_, i) => step.MustWaitFor(run.Steps[i])).ToList();
+            tasks[index] = RunStepAsync(index, step, before);
         }
 
         // Task.WhenEach liefert sie, wie sie fertig werden. Der erste Fehler ist der Grund, alles danach nur seine Folge.
@@ -163,13 +164,30 @@ internal sealed class KitchenRunner(
         async Task RunStepAsync(int index, PlannedStep step, IReadOnlyList<Task> before)
         {
             await Task.WhenAll(before);
+            if (step.Headstart is { } headstart)
+                await WaitForHeadstartAsync(headstart);
             run.Begin(index);
+            begun[index].SetResult();
             await CompleteAsync(run, index, step, failed.Token);
             if (step.After.Count > 0)
                 await RememberVesselsAsync(step.After);
             if (step.Container is var (storage, product, isOut))
                 await ChangeContentsAsync(contents => contents.MarkContainerAsync(storage, product, isOut));
             run.Finish(index);
+        }
+
+        // Bis kurz vor dem geschätzten Ende. Ist der andere Schritt früher fertig, geht es sofort los.
+        async Task WaitForHeadstartAsync(Headstart headstart)
+        {
+            var other = run.Steps.Index().First(s => ReferenceEquals(s.Item, headstart.Of)).Index;
+            await Task.WhenAny(begun[other].Task, tasks[other]);
+            var pause = headstart.Of.Estimate - headstart.Lead;
+            if (pause <= TimeSpan.Zero)
+                return;
+            using var over = CancellationTokenSource.CreateLinkedTokenSource(failed.Token);
+            await Task.WhenAny(clock.DelayAsync(pause, over.Token), tasks[other]);
+            await over.CancelAsync();
+            failed.Token.ThrowIfCancellationRequested();
         }
     }
 

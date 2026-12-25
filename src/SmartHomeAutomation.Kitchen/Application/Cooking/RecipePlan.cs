@@ -13,7 +13,10 @@ namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 // Rezepte auf den anderen Herden dran (siehe KitchenPlanner.Plan). Merkt sich dafür, wo der eigene Topf steht.
 internal sealed class RecipePlan
 {
+    private static readonly TimeSpan TypicalTrip = TimeSpan.FromSeconds(75);   // eine Zutat holen, im Durchschnitt
     private const double HobWatt = 1600;       // was von einer 2000-W-Platte etwa im Topf ankommt
+    private const double HeatLoss = 1.5;       // W pro Grad über Raumtemperatur
+    private const double FrozenHeat = -89;     // Gefrorenes zählt wie Wasser mit so viel Grad: So viel Wärme braucht das Auftauen
     private const double WaterHeat = 4.18;     // J pro Gramm und Grad
     private const double EmptyPotGrams = 120;  // so viel Wasser bräuchte dieselbe Wärme wie ein leerer Topf
     private const double RoomTemperature = 20;
@@ -26,7 +29,8 @@ internal sealed class RecipePlan
     private readonly IReadOnlyDictionary<Guid, ProductDto> _products;
     private readonly DishPlan _dishes;
     private readonly Station? _transporter;
-    private readonly Queue<Action> _parts = [];   // was noch zu planen ist
+    private readonly Queue<(Action Plan, MachineStep? Step)> _parts = [];   // was noch zu planen ist
+    private PlannedStep? _resting;   // der Topf heizt oder ruht gerade, und danach kommt noch nichts
 
     private Guid? _potId;          // null = kein Topfschrank, also auch keine Nummern
     private Guid? _potAt;          // null = wartet auf dem Band, oder es gibt noch keinen
@@ -44,19 +48,19 @@ internal sealed class RecipePlan
 
         if (_recipe.MachineRecipe is not { } machine)
         {
-            _parts.Enqueue(AddStepsByHand);
+            _parts.Enqueue((AddStepsByHand, null));
             return;
         }
-        _parts.Enqueue(() =>
+        _parts.Enqueue((() =>
         {
             TakePot();
             var unused = machine.FindUnused(_recipe).ToList();
             if (unused.Count > 0)
                 Remind(() => unused.Select(rest => Describe(rest.ProductId, rest.Amount, rest.Unit)));
-        });
+        }, null));
         foreach (var step in machine.Steps.OrderBy(s => s.Order))
-            _parts.Enqueue(() => Add(step));
-        _parts.Enqueue(Serve);
+            _parts.Enqueue((() => Add(step), step));
+        _parts.Enqueue((Serve, null));
     }
 
     public bool IsDone => _parts.Count == 0;
@@ -64,8 +68,15 @@ internal sealed class RecipePlan
     public void PlanNext()
     {
         BeginSection();
-        _parts.Dequeue()();
+        _parts.Dequeue().Plan();
     }
+
+    // Kommt als Nächstes etwas aus einem Schrank, während der Topf noch heizt, wird es schon vorher geholt.
+    public TimeSpan Lead => _parts.TryPeek(out var next) && next.Step is { Kind: MachineStepKind.Dose } step && CanFetchAhead(step) ? TypicalTrip : TimeSpan.Zero;
+
+    private bool CanFetchAhead(MachineStep step) =>
+        _resting is not null && _potAt == _place.HobId && FindGripper() is not null
+        && _products.GetValueOrDefault(step.ProductId!.Value) is { } product && FindSeasoner(product.Id) is null && FindDoser(product.Id) is null;
 
     // Danach kommt hier das nächste Rezept. Einen Topf mit Nummer lässt DishPlan leeren, von einem ohne weiß es nichts.
     public void MakeRoom()
@@ -101,6 +112,8 @@ internal sealed class RecipePlan
     private void Add(MachineStep step)
     {
         BeginSection(_recipe.CookingSteps.FirstOrDefault(s => s.Order == step.RecipeStep));
+        var ahead = step.Kind == MachineStepKind.Dose && CanFetchAhead(step) ? _resting : null;
+        _resting = null;
 
         // Zusätze am Ende der Zeile. Funktionen, weil sie erst beim Anzeigen übersetzt werden (siehe PlannedStep).
         string? Instruction() => _recipe.Translate(step.Instruction);
@@ -111,7 +124,7 @@ internal sealed class RecipePlan
         switch (step.Kind)
         {
             case MachineStepKind.Dose:
-                if (!TryDose(step, Note))
+                if (!TryDose(step, Note, ahead))
                     AskFor(step.ProductId!.Value, () => T($"Von Hand zugeben: {Describe(step)}") + Note());
                 break;
 
@@ -128,7 +141,7 @@ internal sealed class RecipePlan
 
             case MachineStepKind.Wait:
                 StepAside();
-                _dishes.Add(new WaitTime(_dishes.Section, () => T($"{FormatTime(step.Seconds)} warten") + Note(), TimeSpan.FromSeconds(step.Seconds)));
+                _resting = _dishes.Add(new WaitTime(_dishes.Section, () => T($"{FormatTime(step.Seconds)} warten") + Note(), TimeSpan.FromSeconds(step.Seconds)));
                 break;
 
             case MachineStepKind.Manual:
@@ -173,7 +186,8 @@ internal sealed class RecipePlan
     private void Remind(Func<IEnumerable<string>> ingredients) =>
         Ask(() => T($"Bereitlegen, kein Schritt gibt es zu: {string.Join(", ", ingredients())}"));
 
-    private bool TryDose(MachineStep step, Func<string> note)
+    // ahead: Währenddessen darf es schon geholt werden.
+    private bool TryDose(MachineStep step, Func<string> note, PlannedStep? ahead)
     {
         // Umrechnen kann scheitern: 1 EL Mehl lässt sich nicht in Gramm sagen.
         if (_products.GetValueOrDefault(step.ProductId!.Value) is not { } product
@@ -186,11 +200,11 @@ internal sealed class RecipePlan
 
         string Text() => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} dosieren") + note();
 
-        _content = Mix(_content, (double)amount * Weight.GramsPer(product.DefaultUnit));
+        var isFrozen = _stations.Any(s => s.Kind.IsStorage() && s.IsFrozen(product.Id));
+        _content = Mix(_content, (double)amount * Weight.GramsPer(product.DefaultUnit), isFrozen ? FrozenHeat : RoomTemperature);
 
         // Am liebsten dort, wo der Topf auf dem Herd stehen bleiben kann: aus Gewürzkarussell oder Auslauf.
-        if (_place.Hob is { } hob && _stations.FirstOrDefault(s => s.Kind.HasArm() && SwingArm.Reaches(s.Placement, hob.Placement)
-                && (s.ProductId == product.Id || s.AmountOf(product.Id) > 0)) is { } seasoner)
+        if (_place.Hob is { } hob && FindSeasoner(product.Id) is { } seasoner)
         {
             BringPotTo(hob);
             var slot = seasoner.SlotOf(product.Id);   // null = Wasser aus der Leitung
@@ -199,16 +213,22 @@ internal sealed class RecipePlan
             return true;
         }
 
-        if (_stations.FirstOrDefault(s => s.Kind.Doses() && !s.Kind.HasArm() && s.ProductId == product.Id) is not { } doser)
-            return TryFetch(product, amount, note);
+        if (FindDoser(product.Id) is not { } doser)
+            return TryFetch(product, amount, note, ahead);
 
         BringPotTo(doser);
         Use(doser, Text, StationCommand.New(StationAction.Dose, amount: amount), PotGets(product.Id));
         return true;
     }
 
+    // Gewürzkarussell oder Auslauf, dessen Arm über den eigenen Herd reicht.
+    private Station? FindSeasoner(Guid productId) => _place.Hob is not { } hob ? null : _stations.FirstOrDefault(s =>
+        s.Kind.HasArm() && SwingArm.Reaches(s.Placement, hob.Placement) && (s.ProductId == productId || s.AmountOf(productId) > 0));
+
+    private Station? FindDoser(Guid productId) => _stations.FirstOrDefault(s => s.Kind.Doses() && !s.Kind.HasArm() && s.ProductId == productId);
+
     // Kein eigener Dosierer, aber in einem Schrank vorhanden: Die Zutat kommt in einer Dose zum Topf. Der bleibt stehen.
-    private bool TryFetch(ProductDto product, decimal amount, Func<string> note)
+    private bool TryFetch(ProductDto product, decimal amount, Func<string> note, PlannedStep? ahead)
     {
         // Eine ganze Zwiebel in den Topf zu kippen hilft niemandem, die muss erst jemand schneiden.
         if (product.Food?.Dosing is null or DosingKind.NotDosable)
@@ -226,7 +246,7 @@ internal sealed class RecipePlan
             BringPotTo(_place.Hob!);
             if (IsUsedDirectly(storage, product))
             {
-                PourFromContainer(gripper, storage, product, amount, note);
+                PourFromContainer(gripper, storage, product, amount, note, ahead);
                 return true;
             }
         }
@@ -242,15 +262,25 @@ internal sealed class RecipePlan
         for (var rest = amount; rest > 0; rest -= most)
         {
             var portion = Math.Min(rest, most);
-            if (_dishes.PlanTrip(storage, product.Id) is not { } trip)
+            DishPlan.Trip? trip = null;
+            Ahead(ahead, () =>
+            {
+                trip = _dishes.PlanTrip(storage, product.Id);
+                if (trip is null)
+                    return;
+                _dishes.Fetch(trip, () => T($"{portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.DisplayName}' holen") + note(),
+                    StationCommand.New(StationAction.Fetch, amount: portion, productId: product.Id, unit: product.DefaultUnit,
+                        isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)),
+                    product.Id, () => product.Name, SoilOf(product.Id));
+                if (gripper is not null)
+                    MoveBox(_stations.FindLift(storage) ?? storage, _place.Hob!, () => T($"Dose mit {product.Name} zu '{_place.Hob!.DisplayName}'"));
+            });
+            ahead = null;   // für die zweite Dose ist das Band erst frei, wenn die erste leer ist
+            if (trip is null)
             {
                 AskFor(product.Id, () => T($"Von Hand zugeben: {portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name}. In '{storage.DisplayName}' steht keine Dose") + note());
                 continue;
             }
-            _dishes.Fetch(trip, () => T($"{portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.DisplayName}' holen") + note(),
-                StationCommand.New(StationAction.Fetch, amount: portion, productId: product.Id, unit: product.DefaultUnit,
-                    isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)),
-                product.Id, () => product.Name, SoilOf(product.Id));
             var nextStop = _dishes.NextStop(trip);
             if (gripper is null)
             {
@@ -259,10 +289,9 @@ internal sealed class RecipePlan
             }
             else
             {
-                MoveBox(_place.Hob!, () => T($"Dose mit {product.Name} zu '{_place.Hob!.DisplayName}'"));
                 Use(gripper, () => T($"Dose mit {product.Name} in den Topf leeren"),
                     StationCommand.New(StationAction.EmptyBox, targetStationId: _place.Hob!.Id, fromStationId: _transporter.Id), PotGets(product.Id));
-                MoveBox(nextStop, () => T($"Leere Dose zu '{nextStop.DisplayName}'"));
+                MoveBox(_place.Hob!, nextStop, () => T($"Leere Dose zu '{nextStop.DisplayName}'"));
             }
             _dishes.PutAway(trip);
         }
@@ -281,26 +310,29 @@ internal sealed class RecipePlan
 
     // Der Behälter selbst fährt zum Topf, der Greifer schüttet mit seiner Waage genau so viel aus wie nötig, und er fährt gleich wieder
     // zurück. Das dauert etwa eine Minute, so schnell taut nichts auf. Keine Dose, die danach gespült werden muss.
-    private void PourFromContainer(Station gripper, Station storage, ProductDto product, decimal amount, Func<string> note)
+    private void PourFromContainer(Station gripper, Station storage, ProductDto product, decimal amount, Func<string> note, PlannedStep? ahead)
     {
         var (belt, hob, slot) = (_transporter!, _place.Hob!, storage.SlotOf(product.Id)!.Value);
         var exit = _stations.FindLift(storage) ?? belt;   // hier steht er, wenn der Schrank ihn herausgegeben hat
 
-        Use(storage, () => T($"Behälter mit {product.Name} aus '{storage.DisplayName}' holen"),
-            StationCommand.New(StationAction.TakeContainer, amount: Math.Max(amount, _dishes.AmountLeft(storage, product.Id)), productId: product.Id,
-                unit: product.DefaultUnit, isFrozen: true, slot: slot, targetStationId: exit.Id),
-            container: new ContainerMove(storage.Id, product.Id, IsOut: true));
-        if (exit != belt)
-            Use(exit, () => T($"'{exit.DisplayName}' bringt den Behälter mit {product.Name} zu '{belt.DisplayName}'"),
-                StationCommand.New(StationAction.Carry, fromStationId: storage.Id, targetStationId: belt.Id));
+        Ahead(ahead, () =>
+        {
+            Use(storage, () => T($"Behälter mit {product.Name} aus '{storage.DisplayName}' holen"),
+                StationCommand.New(StationAction.TakeContainer, amount: Math.Max(amount, _dishes.AmountLeft(storage, product.Id)), productId: product.Id,
+                    unit: product.DefaultUnit, isFrozen: true, slot: slot, targetStationId: exit.Id),
+                container: new ContainerMove(storage.Id, product.Id, IsOut: true));
+            if (exit != belt)
+                Use(exit, () => T($"'{exit.DisplayName}' bringt den Behälter mit {product.Name} zu '{belt.DisplayName}'"),
+                    StationCommand.New(StationAction.Carry, fromStationId: storage.Id, targetStationId: belt.Id));
 
-        MoveBox(hob, () => T($"Behälter mit {product.Name} zu '{hob.DisplayName}'"));
+            MoveBox(exit == belt ? storage : exit, hob, () => T($"Behälter mit {product.Name} zu '{hob.DisplayName}'"));
+        });
         Use(gripper, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} in den Topf schütten") + note(),
             StationCommand.New(StationAction.EmptyBox, amount: amount, unit: product.DefaultUnit, targetStationId: hob.Id, fromStationId: belt.Id),
             PotGets(product.Id), takes: new TakenAmount(storage.Id, product.Id, amount));
 
         var back = exit == belt ? storage : exit;
-        MoveBox(back, () => T($"Behälter mit {product.Name} zu '{back.DisplayName}'"));
+        MoveBox(hob, back, () => T($"Behälter mit {product.Name} zu '{back.DisplayName}'"));
         if (exit != belt)
             Use(exit, () => T($"'{exit.DisplayName}' bringt den Behälter mit {product.Name} zu '{storage.DisplayName}'"),
                 StationCommand.New(StationAction.Carry, fromStationId: belt.Id, targetStationId: storage.Id));
@@ -309,8 +341,23 @@ internal sealed class RecipePlan
             container: new ContainerMove(storage.Id, product.Id, IsOut: false));
     }
 
-    private void MoveBox(Station target, Func<string> text) =>
-        Use(_transporter!, text, StationCommand.New(StationAction.MoveBox, targetStationId: target.Id));
+    private void Ahead(PlannedStep? of, Action plan)
+    {
+        if (of is null)
+            plan();
+        else
+            _dishes.PlanAhead(of, plan);
+    }
+
+    private void MoveBox(Station from, Station target, Func<string> text)
+    {
+        var track = BeltTrack.Of(_transporter!.Placement);
+        var ((fromX, fromZ), (toX, toZ)) = (track.ClosestTo(from.Placement.X, from.Placement.Z), track.ClosestTo(target.Placement.X, target.Placement.Z));
+        _dishes.Add(new UseStation(_dishes.Section, text, _transporter.Id, StationCommand.New(StationAction.MoveBox, targetStationId: target.Id))
+        {
+            Distance = Math.Sqrt(Math.Pow(toX - fromX, 2) + Math.Pow(toZ - fromZ, 2))
+        });
+    }
 
     private SoilLevel SoilOf(Guid productId) => Hygiene.SoilOf(_products.GetValueOrDefault(productId));
     private IReadOnlyList<VesselState> PotGets(Guid productId) => _dishes.PotGets(_potId, productId, SoilOf(productId));
@@ -321,12 +368,14 @@ internal sealed class RecipePlan
         var (grams, temperature) = _content;
         var target = step.TargetTemperature!.Value;
         _content = (grams, Math.Max(temperature, target));
-        return TimeSpan.FromSeconds(Math.Max(0, target - temperature) * grams * WaterHeat / (HobWatt * (step.Power ?? 100) / 100));
+        var loss = HeatLoss * Math.Max(0, (target - RoomTemperature) / 2);   // im Mittel, denn der Topf wird ja erst heiß
+        var watt = Math.Max(100, HobWatt * (step.Power ?? 100) / 100 - loss);
+        return TimeSpan.FromSeconds(Math.Max(0, target - temperature) * grams * WaterHeat / watt);
     }
 
     // Kaltes kommt zu Heißem.
-    private static (double Grams, double Temperature) Mix((double Grams, double Temperature) content, double added) =>
-        (content.Grams + added, (content.Grams * content.Temperature + added * RoomTemperature) / (content.Grams + added));
+    private static (double Grams, double Temperature) Mix((double Grams, double Temperature) content, double added, double temperature) =>
+        (content.Grams + added, (content.Grams * content.Temperature + added * temperature) / (content.Grams + added));
 
     private void UseOrAsk(Station? station, Func<string> text, StationCommand command, TimeSpan heatUp = default)
     {
@@ -337,7 +386,9 @@ internal sealed class RecipePlan
             return;
         }
         BringPotTo(station);
-        Use(station, text, command, heatUp: heatUp);
+        var step = Use(station, text, command, heatUp: heatUp);
+        if (command.Action == StationAction.Heat)
+            _resting = step;
     }
 
     private void BringPotTo(Station station)
@@ -381,7 +432,7 @@ internal sealed class RecipePlan
             .MinBy(s => from is null ? 0 : Math.Pow(s.Placement.X - from.X, 2) + Math.Pow(s.Placement.Z - from.Z, 2));
     }
 
-    private void Use(Station station, Func<string> text, StationCommand command, IReadOnlyList<VesselState>? after = null, TimeSpan heatUp = default,
+    private PlannedStep Use(Station station, Func<string> text, StationCommand command, IReadOnlyList<VesselState>? after = null, TimeSpan heatUp = default,
         TakenAmount? takes = null, ContainerMove? container = null) =>
         _dishes.Add(new UseStation(_dishes.Section, text, station.Id, command) { After = after ?? [], HeatUp = heatUp, Takes = takes, Container = container });
     private void Ask(Func<string> text) => _dishes.Add(new AskPerson(_dishes.Section, text));

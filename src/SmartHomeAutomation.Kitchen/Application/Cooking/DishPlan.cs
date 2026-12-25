@@ -20,6 +20,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     private readonly Dictionary<Guid, VesselState> _vessels = stations.SelectMany(s => s.Vessels).ToDictionary(v => v.Id, v => v.ToState());
     private readonly Station? _belt = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter);
     private readonly Station? _dishwasher = stations.FirstOrDefault(s => s.Kind == StationKind.Dishwasher);
+    private List<PlannedStep>? _ahead;   // siehe PlanAhead
     private readonly Dictionary<(Guid StationId, Guid ProductId), decimal> _taken = [];
     private readonly HashSet<Guid> _inUse = [];   // Töpfe, in denen gerade gekocht wird
 
@@ -313,9 +314,28 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
 
     private void Ask(Func<string> text, params VesselState[] after) => Add(new AskPerson(Section, text) { After = after });
 
+    // Alles, was action plant, läuft schon, während of noch läuft, und ist fertig, wenn of fertig ist. Den Herd braucht es dafür nicht:
+    // Schrank, Aufzug und Band kommen ohne ihn aus.
+    public void PlanAhead(PlannedStep of, Action action)
+    {
+        _ahead = [];
+        action();
+        var steps = _ahead;
+        _ahead = null;
+
+        // Nur der erste wartet auf den richtigen Moment, die anderen kommen gleich nach ihm dran.
+        Headstart? headstart = new(of, TimeSpan.FromTicks(steps.Sum(s => s.Estimate.Ticks)));
+        foreach (var step in steps)
+        {
+            add(step with { Needs = step.Needs.Where(id => id != step.Section.HobId).ToHashSet(), Headstart = headstart });
+            headstart = null;
+        }
+    }
+
     // Hier kommt jeder Schritt vorbei, auch die vom RecipePlan. Merkt sich den neuen Stand und trägt ein, was der Schritt
     // für sich allein braucht: seinen Herd, die beteiligten Stationen, Töpfe und Dosen und wo diese vorher und nachher stehen.
-    public void Add(PlannedStep step)
+    // Zurück kommt der Schritt, wie er in der Liste steht.
+    public PlannedStep Add(PlannedStep step)
     {
         var needs = new HashSet<Guid?> { step.Section.HobId };
         if (step is UseStation work)
@@ -327,6 +347,11 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
             needs.UnionWith([vessel.Id, _vessels[vessel.Id].StationId, vessel.StationId]);
             _vessels[vessel.Id] = vessel;
         }
-        add(step with { Needs = needs.OfType<Guid>().ToHashSet() });
+        step = step with { Needs = needs.OfType<Guid>().ToHashSet() };
+        if (_ahead is not null)
+            _ahead.Add(step);
+        else
+            add(step);
+        return step;
     }
 }

@@ -34,8 +34,8 @@ internal static class KitchenPlanner
         var places = FindHobs(stations).Select(hob => new CookingPlace(hob)).ToList();
         var waiting = new Queue<JobItem>(job.Items.OrderBy(i => i.Recipe.Name));
 
-        // Immer den Platz ein Stück weiter planen, der als Nächstes Zeit hat. Ist sein Rezept fertig, bekommt er das nächste.
-        while (places.Where(p => !p.IsFree || waiting.Count > 0).MinBy(p => timeline.FreeAt(p.HobId)) is { } next)
+        // Immer den Platz ein Stück weiter planen, der als Nächstes Zeit hat, oder für den gleich etwas geholt werden muss. Ist sein Rezept fertig, bekommt er das nächste.
+        while (places.Where(p => !p.IsFree || waiting.Count > 0).MinBy(p => timeline.FreeAt(p.HobId) - p.Lead) is { } next)
         {
             if (next.IsFree)
             {

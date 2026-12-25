@@ -12,7 +12,10 @@ internal sealed class Timeline
 
     public void Add(PlannedStep step)
     {
-        var end = step.Needs.Max(FreeAt) + step.Estimate;
+        var start = step.Needs.Max(FreeAt);
+        if (step.Headstart is { } headstart && FreeAt(step.Section.HobId) - headstart.Lead is var earliest && earliest > start)
+            start = earliest;
+        var end = start + step.Estimate;
         foreach (var id in step.Needs)
             _freeAt[id] = end;
     }

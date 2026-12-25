@@ -150,7 +150,7 @@ Schiene  ══════╤═══════════
 ### Zwei Töpfe gleichzeitig
 
 Gibt es zwei Herde am Band und mindestens zwei Töpfe mit Nummer, kochen zwei Rezepte eines Jobs gleichzeitig. Grießbrei und Couscous sind
-zusammen nach etwa 20 statt 32 Minuten fertig.
+zusammen nach etwa 19 statt 30 Minuten fertig.
 
 Die Checkliste bleibt dabei **eine einzige Liste**. Zu jedem Schritt steht, was er für sich allein braucht (`PlannedStep.Needs`): Herd,
 Band, Rührer, Topf, Dose. Daraus folgt eine einzige Regel:
@@ -170,6 +170,17 @@ So kann nichts zusammenstoßen, und niemand muss sich beim Programmieren merken,
 - **Wer nur herumsteht, macht Platz.** Zum Quellen fährt ein Topf vom Rührer zurück auf seinen Herd.
 - **In welcher Reihenfolge die Schritte in der Liste stehen**, schätzt `Timeline.cs`: Es geht immer mit dem Topf weiter, der als Nächstes
   Zeit hat. Liegt die Schätzung daneben, wartet einer etwas länger. Falsch wird dadurch nichts.
+- **Die nächste Zutat ist schon unterwegs, während der Topf noch heizt oder ruht.** Sie soll genau dann vor dem Herd stehen, wenn er so weit ist:
+
+  ```
+  Couscous  ├──── auf 100 °C erhitzen, 2 min halten ────┤ schütten
+                              ├ Schrank ┤ Aufzug ┤ Band ┤
+                              └ Beginn = geschätztes Ende − geschätzter Weg
+  ```
+
+  Früher wäre schlecht: Eine wartende Dose belegt das Band, und der andere Topf bekommt nichts. Geschätzt wird aus Menge, Entfernung und
+  Leistung des Herds (`UseStation.Estimate`, `RecipePlan.HeatUp`). Ist der Topf schneller fertig als gedacht, geht es sofort los. Das macht nur eine
+  Küche mit Greifer (`RecipePlan.CanFetchAhead`, `DishPlan.PlanAhead`).
 - Hat ein Job mehr Rezepte als Herde, rückt das nächste nach, sobald ein Herd frei wird.
 
 ### Fächer und Shuttle
@@ -454,7 +465,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
 - Der Simulator spielt das Verhalten eines ESP32 nach, nicht sein Programm. Eigene Firmware testet man damit von außen: Sie muss auf
   dieselben Nachrichten genauso antworten.
 - Volle Töpfe leert ein Mensch. Auch Rührer, Band und Ausgabe werden schmutzig, das kennt die Küche noch nicht.
-- Innerhalb eines Rezepts läuft alles nacheinander. Der Aufzug holt also nicht schon die nächste Dose, während die erste noch fährt.
+- Vorausgeholt wird immer nur die nächste Zutat. Braucht ein Schritt zwei Dosen hintereinander, fährt die zweite erst los, wenn die erste leer ist.
 - Was in einer Dose noch klebt, wird nicht gewogen. Die Küche glaubt, dass alles im Topf gelandet ist.
 - Der Simulator weiß nicht, was jemand von Hand in den Topf gibt. Fast alles zählt für ihn als Wasser, verdampft wird nichts.
 - Füllstand im Dosierer, Inhalt der Schränke und Bestand im Lager sind verschiedene Zahlen. Auffüllen bucht nichts um.

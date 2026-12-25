@@ -28,6 +28,9 @@ internal abstract record PlannedStep(PlanSection Section, Func<string> GetText)
     // Ein ganzer Behälter hat sein Fach verlassen oder ist zurück. Gilt wie After erst, wenn der Schritt geschafft ist.
     public ContainerMove? Container { get; init; }
 
+    // Darf schon anfangen, während der Topf noch heizt oder ruht. null = ganz normal der Reihe nach.
+    public Headstart? Headstart { get; init; }
+
     // Was dieser Schritt für sich allein braucht: Herd, Stationen, Topf, Dose. Trägt DishPlan.Add ein.
     public IReadOnlySet<Guid> Needs { get; init; } = new HashSet<Guid>();
 
@@ -57,12 +60,18 @@ internal sealed record UseStation(PlanSection Section, Func<string> GetText, Gui
     // Nur beim Heizen: Bis dahin dauert es, bis alles heiß ist. Danach zählt erst die Haltezeit.
     public TimeSpan HeatUp { get; init; }
 
+    // Weg, den das Band dabei fährt, in Metern
+    public double Distance { get; init; }
+
     public override TimeSpan Estimate => HeatUp + TimeSpan.FromSeconds(Command.Action switch
     {
         StationAction.Heat or StationAction.Mix => Command.Seconds ?? 0,
         StationAction.Wash => DishRack.WashSeconds + DishRack.DrySeconds,
+        StationAction.MoveBox => 4 + Distance / MotorDrive.Default.MaxSpeed,
         StationAction.EmptyBox => 30,
-        StationAction.Fetch => 40,   // Dose holen, Behälter holen, füllen, zurückstellen
+        StationAction.TakeContainer => 15,
+        // Dose holen, Behälter holen und zurückstellen. Gefüllt werden 20 g in der Sekunde.
+        StationAction.Fetch => 28 + (double)(Command.Amount ?? 0) * Weight.GramsPer(Command.Unit) / 20,
         _ => 15
     });
 }
@@ -81,6 +90,9 @@ internal sealed record AskPerson(PlanSection Section, Func<string> GetText) : Pl
 
     public override TimeSpan Estimate => TimeSpan.FromMinutes(1);
 }
+
+// Der Schritt soll fertig sein, wenn Of fertig ist. Deshalb fängt er um Lead früher an als dessen geschätztes Ende.
+internal sealed record Headstart(PlannedStep Of, TimeSpan Lead);
 
 internal sealed record TakenAmount(Guid StationId, Guid ProductId, decimal Amount);
 

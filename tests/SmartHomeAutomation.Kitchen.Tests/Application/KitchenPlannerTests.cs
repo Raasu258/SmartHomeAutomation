@@ -282,6 +282,36 @@ public class KitchenPlannerTests
         Assert.Equal("In 'Kühlschrank' fehlt Erbsen: 120 von 150 da.", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState())));
     }
 
+    // Zwei Minuten kochen, dann Reis: Der steht schon vor dem Herd, wenn die zwei Minuten um sind. Aber nicht viel früher, denn so lange
+    // ist das Band belegt.
+    [Fact]
+    public void NextIngredient_IsFetchedWhileThePotIsStillCooking()
+    {
+        var rice = AddIngredient("Reis", 200, MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Heat(80, 60), new(MachineStepKind.Wait, Seconds: 600), Dose(rice, 200)]);
+        Add("Band", StationKind.Transporter);
+        var hob = Add("Herd", StationKind.Hob);
+        var gripper = Add("Greifer", StationKind.Gripper);
+        Add("Schrank", StationKind.Cupboard).Store(rice.ProductId, 1000);
+
+        var plan = Plan();
+
+        var wait = Assert.Single(plan.OfType<WaitTime>());
+        var ahead = plan.OfType<UseStation>().Where(s => !s.Needs.Contains(hob.Id)).ToList();   // brauchen den Herd nicht
+        Assert.Equal([StationAction.Fetch, StationAction.MoveBox], ahead.Select(s => s.Command.Action));
+        Assert.Same(wait, ahead[0].Headstart!.Of);
+        Assert.Null(ahead[1].Headstart);   // kommt gleich danach
+        Assert.All(ahead, s => Assert.False(s.MustWaitFor(wait)));
+        Assert.True(ahead[1].MustWaitFor(ahead[0]));
+        Assert.Equal(ahead[0].Estimate + ahead[1].Estimate, ahead[0].Headstart!.Lead);   // ist genau rechtzeitig da
+        Assert.InRange(ahead[0].Headstart!.Lead.TotalSeconds, 30, 90);
+
+        // Hineingeschüttet wird erst, wenn beides fertig ist.
+        var pour = plan.OfType<UseStation>().Single(s => s.StationId == gripper.Id);
+        Assert.True(pour.MustWaitFor(wait) && pour.MustWaitFor(ahead[1]));
+        Assert.Null(pour.Headstart);
+    }
+
     // Nach einem Not-Aus steht der Behälter irgendwo. Bevor es weitergeht, stellt ihn jemand zurück.
     [Fact]
     public void ContainerLeftOutside_IsPutBackFirst()
@@ -438,12 +468,16 @@ public class KitchenPlannerTests
 
     // Das Wichtigste an der Reihenfolge: Führt man immer nur aus, was laut MustWaitFor schon darf, egal in welcher
     // Reihenfolge, steht nie zweimal etwas am selben Platz, und jeder Topf fährt von dort los, wo er wirklich ist.
-    [Fact]
-    public void AnyAllowedOrder_IsSafe()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]    // dann wird vieles schon geholt, während der Topf noch heizt
+    public void AnyAllowedOrder_IsSafe(bool hasGripper)
     {
         var rice = AddIngredient("Reis", 2500, MeasuringUnit.Gram);
         var milk = AddIngredient("Milch", 1500, MeasuringUnit.Milliliter);
         AddKitchenWithTwoHobs();
+        if (hasGripper)
+            Add("Greifer", StationKind.Gripper);
         _stations.Single(s => s.Kind == StationKind.Fridge).Store(rice.ProductId, 50000);
         _stations.Single(s => s.Kind == StationKind.Fridge).Store(milk.ProductId, 50000);
         var recipes = Enumerable.Range(1, 5).Select(i =>
@@ -451,10 +485,11 @@ public class KitchenPlannerTests
             var recipe = new Recipe($"Rezept {i}", "test", servings: 2);
             recipe.AddIngredient(rice.ProductId, 2500, MeasuringUnit.Gram);
             recipe.AddIngredient(milk.ProductId, 1500, MeasuringUnit.Milliliter);
-            recipe.ChangeMachineRecipe([Dose(milk, 1500), Heat(80, i * 100), new(MachineStepKind.Mix, Seconds: i * 20), Dose(rice, 2500), Heat(90, 60), new(MachineStepKind.Mix, Seconds: 30)]);
+            recipe.ChangeMachineRecipe([Dose(milk, 1000), Heat(80, i * 100), Dose(milk, 500), new(MachineStepKind.Mix, Seconds: i * 20), Dose(rice, 2500), Heat(90, 60), new(MachineStepKind.Mix, Seconds: 30)]);
             return recipe;
         }).ToArray();
         var plan = Plan(servings: 2, recipes);
+        Assert.Equal(hasGripper, plan.Any(s => s.Headstart is not null));
         var start = _stations.SelectMany(s => s.Vessels).ToDictionary(v => v.Id, v => (v.StationId, v.Slot));
 
         for (var seed = 0; seed < 200; seed++)
