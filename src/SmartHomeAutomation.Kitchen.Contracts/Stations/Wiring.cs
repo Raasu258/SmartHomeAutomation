@@ -22,7 +22,10 @@ public enum Signal
     PressureSensor,
     Heater,
     TemperatureSensor,
-    FreezerSensor
+    FreezerSensor,
+    Door,              // Klappe der Spülmaschine
+    Program,           // startet das Spülprogramm, statt dass jemand auf den Knopf drückt
+    ProgramRunning     // Spülmaschine läuft noch
 }
 
 public enum PinMode { Input, Output, Analog }
@@ -47,6 +50,11 @@ public static class Wiring
         ],
         StationKind.PotStorage =>
             [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.Pusher],
+        StationKind.Dishwasher =>
+        [
+            Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.Pusher,
+            Signal.Door, Signal.Program, Signal.ProgramRunning
+        ],
         StationKind.Doser => [Signal.MotorSpeed, Signal.ScaleClock, Signal.ScaleData],
         StationKind.Water => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor],
         StationKind.Hob => [Signal.Heater, Signal.TemperatureSensor],
@@ -60,7 +68,7 @@ public static class Wiring
 
     public static PinMode ModeOf(Signal signal) => signal switch
     {
-        Signal.HomeSwitch or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
+        Signal.HomeSwitch or Signal.ProgramRunning or Signal.LoadSensor or Signal.EndStop or Signal.ScaleData or Signal.FlowMeter => PinMode.Input,
         Signal.PressureSensor or Signal.TemperatureSensor or Signal.FreezerSensor => PinMode.Analog,
         _ => PinMode.Output
     };

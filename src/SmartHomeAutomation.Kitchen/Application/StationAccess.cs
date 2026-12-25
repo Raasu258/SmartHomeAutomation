@@ -13,4 +13,8 @@ internal static class StationAccess
         var lifts = stations.Where(s => s.Kind == StationKind.Lift).Select(s => (s.Id, s.Placement));
         return BeltAccess.Find(station.Kind, station.Placement, belt.Placement, lifts);
     }
+
+    // Der Aufzug, über den es zu dieser Station geht. null = sie steht direkt am Band
+    public static Station? FindLift(this IReadOnlyList<Station> stations, Station station) =>
+        stations.FindAccess(station)?.LiftId is { } id ? stations.First(s => s.Id == id) : null;
 }

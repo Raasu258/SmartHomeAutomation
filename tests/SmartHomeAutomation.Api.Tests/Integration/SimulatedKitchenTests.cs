@@ -14,6 +14,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Jobs;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 
 namespace SmartHomeAutomation.Api.Tests.Integration;
 
@@ -96,7 +97,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         var plan = (await _http.GetFromJsonAsync<JobPlanDto>($"{Kitchen}/jobs/{job.Id}/plan", Json))!;
 
         Assert.Empty(plan.Problems);
-        Assert.All(plan.Steps.Where(s => s.IsByHand), s => Assert.True(s.Text.Contains("Topf entnehmen") || s.Text.Contains("Teller"), s.Text));
+        Assert.All(plan.Steps.Where(s => s.IsByHand), s => Assert.True(s.Text.Contains("leer wieder hinstellen") || s.Text.Contains("Teller"), s.Text));
     }
 
     // Wasser aus der Leitung, Gefrorenes aus dem Gefrierschrank, Trockenes aus dem Schrank.
@@ -111,6 +112,58 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
         Assert.Contains(run.Steps, s => s.Text == "150 g Erbsen, tiefgekühlt aus 'Kühlschrank' holen");
         Assert.Equal(1350, ContentOf((await GetLiveAsync()).Stations, "Kühlschrank", "Erbsen, tiefgekühlt"));
+    }
+
+    // Kochen macht Geschirr schmutzig, Aufräumen bringt alles sauber zurück. Dazwischen weiß die Küche, wo jedes Stück steht.
+    [Fact]
+    public async Task DefaultKitchen_TidiesUpAfterCooking()
+    {
+        var job = await PrepareDefaultKitchenAsync(r => r.Name == "Couscous mit Erbsen");
+        var before = (await GetLiveAsync()).Vessels;
+        Assert.Equal((6, 6), (before.Count(v => v.Kind == VesselKind.Box), before.Count(v => v.Kind == VesselKind.Pot)));
+        await AssertStatusAsync(await _http.PostAsync($"{Run}/clean", null), HttpStatusCode.Conflict);   // schon alles sauber
+        await StartAsync(job.Id, isTest: true);
+        Assert.Equal(RunStatus.Finished, (await WaitForRunAsync(r => r.Status != RunStatus.Cooking)).Status);
+
+        var live = await GetLiveAsync();
+        var serving = live.Stations.Single(s => s.Station.Kind == StationKind.Serving).Station.Id;
+        var dishwasher = live.Stations.Single(s => s.Station.Kind == StationKind.Dishwasher).Station.Id;
+        Assert.Equal(serving, Assert.Single(live.Vessels, v => v is { Kind: VesselKind.Pot, Slot: null }).StationId);
+        var used = live.Vessels.Where(v => v is { Kind: VesselKind.Box, Soil: not SoilLevel.Clean }).ToList();
+        Assert.NotEmpty(used);
+        Assert.All(used, v => Assert.Equal((dishwasher, true), (v.StationId, v.UsedAt is not null)));
+        Assert.Contains(used, v => v.Contents.SequenceEqual(["Erbsen, tiefgekühlt"]));
+
+        await SendAsync(HttpMethod.Post, $"{Run}/clean", null);
+        var asking = await WaitForRunAsync(r => r.Status == RunStatus.WaitingForPerson);
+        Assert.Null(asking.JobId);
+        Assert.Contains("leer wieder hinstellen", asking.Message);
+        await DecideAsync(RunDecision.Done);
+        var run = await WaitForRunAsync(r => r.Status is not (RunStatus.Cooking or RunStatus.WaitingForPerson));
+
+        Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
+        var after = await GetLiveAsync();
+        Assert.All(after.Vessels, v => Assert.Equal((SoilLevel.Clean, true, true), (v.Soil, v.Slot is not null, v.StationId != dishwasher)));
+        Assert.Equal(after.Vessels.Count, after.Vessels.DistinctBy(v => (v.StationId, v.Slot)).Count());
+        Assert.Equal(JobStatus.Pending, (await GetAsync<JobDto>($"{Kitchen}/jobs/{job.Id}")).Status);
+    }
+
+    [Fact]
+    public async Task Vessels_CanBeAddedWashedAndRemoved()
+    {
+        var cupboard = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, new StationRequest("Schrank", StationKind.Cupboard, Somewhere)));
+        Assert.Equal(3, (await GetLiveAsync()).Vessels.Count);   // ein neuer Schrank bringt welche mit
+
+        await SendAsync(HttpMethod.Post, $"{Stations}/{cupboard.Id}/vessels", new AddVesselRequest(VesselKind.Box));
+        await AssertStatusAsync(await _http.PostAsJsonAsync($"{Stations}/{cupboard.Id}/vessels", new AddVesselRequest(VesselKind.Pot), Json), HttpStatusCode.Conflict);
+        await AssertStatusAsync(await _http.PostAsJsonAsync($"{Stations}/{Guid.NewGuid()}/vessels", new AddVesselRequest(VesselKind.Box), Json), HttpStatusCode.NotFound);
+
+        var added = (await GetLiveAsync()).Vessels[^1];
+        Assert.Equal((4, cupboard.Id), (added.Slot, added.StationId));
+        await SendAsync(HttpMethod.Post, $"{Kitchen}/vessels/{added.Id}/washed", null);
+        await SendAsync(HttpMethod.Delete, $"{Kitchen}/vessels/{added.Id}", null);
+        await AssertStatusAsync(await _http.DeleteAsync($"{Kitchen}/vessels/{added.Id}"), HttpStatusCode.NotFound);
+        Assert.Equal(3, (await GetLiveAsync()).Vessels.Count);
     }
 
     [Fact]

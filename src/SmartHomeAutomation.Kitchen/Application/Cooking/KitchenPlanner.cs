@@ -3,6 +3,7 @@ using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 using SmartHomeAutomation.SharedKernel;
 
@@ -18,17 +19,27 @@ namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 internal static class KitchenPlanner
 {
     // Erwartet einen Job mit Items und Recipe, alles darin geladen (siehe RunPreparation).
-    public static IReadOnlyList<PlannedStep> Plan(Job job, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products)
+    public static IReadOnlyList<PlannedStep> Plan(
+        Job job, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products, DateTime now)
     {
         var steps = new List<PlannedStep>();
+        var dishes = new DishPlan(stations, now, steps.Add);
         foreach (var item in job.Items.OrderBy(i => i.Recipe.Name))
         {
-            // Es gibt nur einen Topf. Vor dem nächsten Rezept muss ihn jemand leeren.
-            if (steps.LastOrDefault() is { } last)
-                steps.Add(new AskPerson(new PlanSection(last.Section.Recipe), () => T($"'{last.Section.Recipe}' ist fertig. Topf entnehmen.")));
+            // Gekocht wird immer nur in einem Topf. Vor dem nächsten Rezept muss ihn jemand leeren. Hat er eine Nummer, fragt DishPlan danach.
+            if (steps.LastOrDefault() is { } last && !dishes.HasNumberedPot)
+                steps.Add(new AskPerson(new PlanSection(last.Section.Recipe), () => T($"'{last.Section.Recipe}' ist fertig. Essen entnehmen.")));
 
-            steps.AddRange(new RecipePlan(item, stations, products).Build());
+            new RecipePlan(item, stations, products, dishes, steps.Add).Build();
         }
+        return steps;
+    }
+
+    // Spülen und wegräumen, ohne zu kochen. Leer = es ist schon alles sauber und an seinem Platz.
+    public static IReadOnlyList<PlannedStep> PlanCleaning(IReadOnlyList<Station> stations, DateTime now)
+    {
+        var steps = new List<PlannedStep>();
+        new DishPlan(stations, now, steps.Add).CleanUp();
         return steps;
     }
 
@@ -44,15 +55,7 @@ internal static class KitchenPlanner
         foreach (var work in plan.OfType<UseStation>().GroupBy(s => s.StationId))
         {
             var station = stations.First(s => s.Id == work.Key);
-            var needed = work.Sum(s => s.Command.Action switch
-            {
-                StationAction.Dose => s.Command.Amount ?? 0,
-                StationAction.TakePot => 1,
-                _ => 0
-            });
-            // Mehr Rezepte als Töpfe: Ein voller Schrank genügt für den Anfang. Ist er leer, hält die Küche an, bis gespült ist.
-            if (station.Kind == StationKind.PotStorage)
-                needed = Math.Min(needed, station.CountPlaces(isFrozen: false)!.Value);
+            var needed = work.Where(s => s.Command.Action == StationAction.Dose).Sum(s => s.Command.Amount ?? 0);
 
             if (getState(station.Id) is not { } state)
                 problems.Add(stations.FirstOrDefault(s => s.Id == station.ControllerId) is { } controller
@@ -103,8 +106,9 @@ internal static class KitchenPlanner
     {
         var heaviest = new Dictionary<Guid, double>();   // Station mit Motor → Gramm
         var (pot, box) = (Weight.Pot, Weight.Box);
-        foreach (var (stationId, command) in plan.OfType<UseStation>().Select(s => (s.StationId, s.Command)))
+        foreach (var step in plan.OfType<UseStation>())
         {
+            var (stationId, command) = (step.StationId, step.Command);
             switch (command.Action)
             {
                 case StationAction.TakePot:
@@ -117,7 +121,7 @@ internal static class KitchenPlanner
                     box = Weight.Box + GramsOf(command, command.ProductId);
                     break;
                 case StationAction.Carry:
-                    Lifts(stationId, stations.Any(s => s.Id == command.FromStationId && s.Kind == StationKind.PotStorage) ? pot : box);
+                    Lifts(stationId, step.After.Any(v => v.Kind == VesselKind.Pot) ? pot : box);
                     break;
                 case StationAction.EmptyBox:
                     Lifts(stationId, box);
@@ -125,6 +129,8 @@ internal static class KitchenPlanner
                     box = Weight.Box;
                     break;
                 case StationAction.MovePot:
+                    if (command.IsEmpty == true)
+                        pot = Weight.Pot;
                     Lifts(stationId, pot);
                     break;
             }
@@ -141,22 +147,22 @@ internal static class KitchenPlanner
             (double)command.Amount!.Value * Weight.GramsPer(products.GetValueOrDefault(productId!.Value)?.DefaultUnit);
     }
 
-    // Plant ein Rezept. Eigene Klasse, weil sich die Methoden merken müssen, wo der Topf steht.
-    private sealed class RecipePlan(JobItem item, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products)
+    // Plant ein Rezept. Eigene Klasse, weil sich die Methoden merken müssen, wo der Topf steht. add: hängt einen Schritt an.
+    private sealed class RecipePlan(
+        JobItem item, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products, DishPlan dishes, Action<PlannedStep> add)
     {
         private readonly Recipe _recipe = item.Recipe;
         private readonly Station? _transporter = stations.FirstOrDefault(s => s.Kind == StationKind.Transporter);
-        private readonly List<PlannedStep> _steps = [];
-        private PlanSection _section = new(item.Recipe.Name);
         private Guid? _potAt;
+        private bool _isJustEmptied;   // derselbe Topf wie beim letzten Rezept
 
-        public IReadOnlyList<PlannedStep> Build()
+        public void Build()
         {
+            dishes.Section = new PlanSection(_recipe.Name);
             if (_recipe.MachineRecipe is { } machine)
                 AddMachineSteps(machine);
             else
                 AddStepsByHand();
-            return _steps;
         }
 
         private void AddMachineSteps(MachineRecipe machine)
@@ -169,29 +175,21 @@ internal static class KitchenPlanner
 
             foreach (var step in machine.Steps.OrderBy(s => s.Order))
             {
-                _section = new PlanSection(_recipe.Name, _recipe.CookingSteps.FirstOrDefault(s => s.Order == step.RecipeStep)?.Name);
+                dishes.Section = new PlanSection(_recipe.Name, _recipe.CookingSteps.FirstOrDefault(s => s.Order == step.RecipeStep)?.Name);
                 Add(step);
             }
 
-            _section = new PlanSection(_recipe.Name);
+            dishes.Section = new PlanSection(_recipe.Name);
             if (Find(StationKind.Serving) is { } serving)
                 BringPotTo(serving);
         }
 
-        // Aus dem Topfschrank, falls es einen gibt. Sonst hat jemand einen Topf an den Anfang des Bands gestellt.
         private void TakePot()
         {
             if (_transporter is null)
                 return;
-            if (Find(StationKind.PotStorage) is not { } storage)
-            {
-                Use(_transporter, () => T("Leeren Topf holen"), StationCommand.New(StationAction.TakePot));
-                return;
-            }
-
-            Use(storage, () => T($"Leeren Topf aus '{storage.Name}' holen"), StationCommand.New(StationAction.TakePot));
-            if (FindLift(storage) is { } lift)
-                Carry(lift, () => T($"'{lift.Name}' bringt den Topf zum Band"), from: storage, to: _transporter);
+            _potAt = dishes.TakePot(_recipe.Ingredients.Select(i => i.ProductId).ToHashSet());
+            _isJustEmptied = _potAt is not null;
         }
 
         // Neue Art von Schritt = neuer Fall hier: Welche Station macht das, und was steht in der Checkliste?
@@ -206,7 +204,7 @@ internal static class KitchenPlanner
             {
                 case MachineStepKind.Dose:
                     if (!TryDose(step, Note))
-                        Ask(() => T($"Von Hand zugeben: {Describe(step)}") + Note());
+                        AskFor(step.ProductId!.Value, () => T($"Von Hand zugeben: {Describe(step)}") + Note());
                     break;
 
                 case MachineStepKind.Heat:
@@ -220,11 +218,11 @@ internal static class KitchenPlanner
                     break;
 
                 case MachineStepKind.Wait:
-                    _steps.Add(new WaitTime(_section, () => T($"{FormatTime(step.Seconds)} warten") + Note(), TimeSpan.FromSeconds(step.Seconds)));
+                    add(new WaitTime(dishes.Section, () => T($"{FormatTime(step.Seconds)} warten") + Note(), TimeSpan.FromSeconds(step.Seconds)));
                     break;
 
                 case MachineStepKind.Manual:
-                    Ask(() => step.ProductId is null ? step.Instruction!
+                    AskFor(step.ProductId, () => step.ProductId is null ? step.Instruction!
                         : step.Instruction is null ? T($"Von Hand zugeben: {Describe(step)}")
                         : $"{step.Instruction}: {Describe(step)}");
                     break;
@@ -244,7 +242,7 @@ internal static class KitchenPlanner
 
             foreach (var step in _recipe.CookingSteps.OrderBy(s => s.Order))
             {
-                _section = new PlanSection(_recipe.Name, step.Name);
+                dishes.Section = new PlanSection(_recipe.Name, step.Name);
                 Ask(() => Describe(step));
             }
         }
@@ -282,7 +280,7 @@ internal static class KitchenPlanner
 
             BringPotTo(doser);
             Use(doser, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} dosieren") + note(),
-                StationCommand.New(StationAction.Dose, amount: amount));
+                StationCommand.New(StationAction.Dose, amount: amount), PotGets(product.Id));
             return true;
         }
 
@@ -304,26 +302,30 @@ internal static class KitchenPlanner
                     return false;
                 BringPotTo(place);
             }
-            Use(storage, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
-                StationCommand.New(StationAction.Fetch, amount: amount, productId: product.Id, unit: product.DefaultUnit,
-                    isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)));
 
-            // Hängt der Schrank höher als das Band, fährt die Dose mit dem Aufzug, voll hinunter und leer wieder hinauf.
-            var lift = FindLift(storage);
-            if (lift is not null)
-                Carry(lift, () => T($"Dose mit {product.Name}: '{lift.Name}' bringt sie zum Band"), from: storage, to: _transporter);
-            Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
-                StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: (lift ?? storage).Id));
-            if (lift is not null)
-                Carry(lift, () => T($"Leere Dose zurück in '{storage.Name}'"), from: _transporter, to: storage);
+            // Was nicht in eine Dose passt, kommt in mehreren.
+            var most = decimal.Round((decimal)(Weight.MaxInBox / Weight.GramsPer(product.DefaultUnit)), Quantity.Scale);
+            for (var rest = amount; rest > 0; rest -= most)
+            {
+                var portion = Math.Min(rest, most);
+                if (dishes.PlanTrip(storage, product.Id) is not { } trip)
+                {
+                    AskFor(product.Id, () => T($"Von Hand zugeben: {portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name}. In '{storage.Name}' steht keine Dose") + note());
+                    continue;
+                }
+                dishes.Fetch(trip, () => T($"{portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
+                    StationCommand.New(StationAction.Fetch, amount: portion, productId: product.Id, unit: product.DefaultUnit,
+                        isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)),
+                    product.Id, product.Name, SoilOf(product.Id));
+                Use(_transporter, () => T($"Dose mit {product.Name} in den Topf leeren"),
+                    StationCommand.New(StationAction.EmptyBox, targetStationId: _potAt, fromStationId: dishes.NextStop(trip).Id), PotGets(product.Id));
+                dishes.PutAway(trip);
+            }
             return true;
         }
 
-        private Station? FindLift(Station storage) =>
-            stations.FindAccess(storage)?.LiftId is { } id ? stations.First(s => s.Id == id) : null;
-
-        private void Carry(Station lift, Func<string> text, Station from, Station to) =>
-            Use(lift, text, StationCommand.New(StationAction.Carry, fromStationId: from.Id, targetStationId: to.Id));
+        private SoilLevel SoilOf(Guid productId) => Hygiene.SoilOf(products.GetValueOrDefault(productId));
+        private IReadOnlyList<VesselState> PotGets(Guid productId) => dishes.PotGets(productId, SoilOf(productId));
 
         private void UseOrAsk(StationKind kind, Func<string> text, StationCommand command)
         {
@@ -338,19 +340,25 @@ internal static class KitchenPlanner
 
         private void BringPotTo(Station station)
         {
-            if (_potAt == station.Id)
+            if (_potAt == station.Id && !_isJustEmptied)
                 return;
 
             if (_transporter is null)
                 Ask(() => T($"Topf zu '{station.Name}' stellen"));
             else
-                Use(_transporter, () => T($"Topf zu '{station.Name}'"), StationCommand.New(StationAction.MovePot, targetStationId: station.Id));
-            _potAt = station.Id;
+                Use(_transporter, () => T($"Topf zu '{station.Name}'"), StationCommand.New(StationAction.MovePot, targetStationId: station.Id,
+                    fromStationId: _isJustEmptied ? _potAt : null, isEmpty: _isJustEmptied ? true : null), dishes.PotMovedTo(station));
+            (_potAt, _isJustEmptied) = (station.Id, false);
         }
 
         private Station? Find(StationKind kind) => stations.FirstOrDefault(s => s.Kind == kind);
-        private void Use(Station station, Func<string> text, StationCommand command) => _steps.Add(new UseStation(_section, text, station.Id, command));
-        private void Ask(Func<string> text) => _steps.Add(new AskPerson(_section, text));
+        private void Use(Station station, Func<string> text, StationCommand command, IReadOnlyList<VesselState>? after = null) =>
+            add(dishes.Remember(new UseStation(dishes.Section, text, station.Id, command) { After = after ?? [] }));
+        private void Ask(Func<string> text) => add(new AskPerson(dishes.Section, text));
+
+        // Jemand gibt etwas von Hand in den Topf.
+        private void AskFor(Guid? productId, Func<string> text) =>
+            add(dishes.Remember(new AskPerson(dishes.Section, text) { After = productId is { } id ? PotGets(id) : [] }));
 
         // Wie Recipe.IngredientsFor: erst multiplizieren, dann teilen. Zeiten und Temperaturen bleiben gleich.
         private decimal Scale(decimal amount) => amount * item.Servings / _recipe.Servings;

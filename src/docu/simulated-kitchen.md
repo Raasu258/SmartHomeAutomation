@@ -50,12 +50,12 @@ der Browser-Konsole der 3D-Seite `localStorage.apiBase = "http://localhost:5055"
 ## Wie die Zutaten in den Topf kommen
 
 ```
-        A  [ Vorratsschrank ]                       Dose: Schrank → Aufzug → Band → Topf → leer zurück
+        A  [ Vorratsschrank ]                                    Dose: Schrank → Aufzug → Band → Topf → Spülmaschine
         u
-Spüle   f  Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Kühl-Gefrier-Kombi
-        z  ═══════════════ Band ═════════════════════════════
+Spüle   f  Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Spülmaschine  Kühl-Gefrier-Kombi
+        z  ═══════════════════════ Band ══════════════════════════════════
         u
-        g  [ Topfschrank ]                          Topf: Topfschrank → Aufzug → Band → Herd
+        g  [ Topfschrank ]                                       Topf: Topfschrank → Aufzug → Band → Herd
 ```
 
 | Woher | Wofür | Was simuliert wird |
@@ -68,6 +68,7 @@ Spüle   f  Wasser  Salz  Öl  Herd  Rührer  Ausgabe  Kühl-Gefrier-Kombi
   kommt nur, was als dosierbar eingetragen ist: Eine ganze Zwiebel gehört nicht in den Topf.
 - **Das Band trägt immer nur eins**, den Topf oder eine Dose. Zum Arbeiten schiebt es den Topf auf die Station, dadurch ist es für
   die Dosen frei.
+- **In eine Dose passt 1 l oder 1 kg.** Mehr kommt in mehreren Fahrten.
 - **Das Band kommt 0,6 m weit** (bis zur Mitte der Station, `BeltTrack.Reach`). Steht etwas zu weit weg, sagt die Küche das vor dem
   Start. So merkt man beim Planen, ob es auch in echt passen würde.
   **Ans Band stellen** (unter "Bauen") schiebt ein Gerät an den nächsten freien Platz, `BeltDock.cs` sucht ihn. Ein kleines Band im
@@ -94,11 +95,43 @@ Was höher oder tiefer hängt als das Band, kommt nicht von selbst dorthin. Ein 
 > In echt braucht er eine **Bremse, die ohne Strom schließt**. Sonst fällt die Kabine, sobald der Motor ausgeht. Dazu Endschalter oben und
 > unten, die den Motor direkt abschalten, und eine Verkleidung, damit niemand hineingreift.
 
-### Töpfe
+### Töpfe, Dosen und Spülmaschine
 
-Im **Topfschrank** hängen saubere Töpfe an einer Schiene, in der Standardküche sechs. Jedes Rezept nimmt sich einen neuen. "Auffüllen" unter
-"Kochen" heißt: Jemand hat gespült und alle zurückgehängt. Gehen sie mitten in einem Job aus, hält die Küche an, bis aufgefüllt ist.
-Ohne Topfschrank steht der Topf wie von selbst am Anfang des Bands.
+Jeder Topf und jede Dose hat eine **Nummer**. Die Küche weiß immer, wo jedes Stück steht (Schrank und Fach), was darin war und wie
+schmutzig es ist. Zu sehen im Reiter **Geschirr**.
+
+```
+Fach im Schrank → Band → Topf → Spülkorb → spülen → trocknen → irgendein freies Fach
+```
+
+- **Gespült wird erst, wenn es sein muss:** wenn der Korb voll oder nichts Sauberes mehr da ist. Der Knopf **Aufräumen** macht es sofort und
+  räumt alles ein.
+- **Volle Töpfe leert ein Mensch.** Die Küche fragt danach, bevor sie das nächste Rezept anfängt.
+- **Ohne Spülmaschine** spült ein Mensch, und die Küche sagt, was wohin gehört. Ohne Topfschrank steht der Topf wie von selbst am Anfang des
+  Bands und hat keine Nummer.
+- **Ein neuer Schrank bringt drei Dosen mit**, ein neuer Topfschrank so viele Töpfe, wie hineinpassen. Mehr oder weniger: Reiter Geschirr.
+- Nach Not-Aus steht vielleicht etwas mitten auf dem Band. Beim nächsten Start bittet die Küche einen Menschen, es wegzuräumen.
+
+**Wann darf etwas noch einmal benutzt werden?** Alle Regeln stehen in `Hygiene.cs`, die schlimmste Zutat entscheidet:
+
+| Was war darin? | Noch einmal ohne Spülen? |
+|---|---|
+| nur Wasser | für alles |
+| Körniges ohne Tierisches (Nudeln, Reis, Zucker) | nur, wenn das Nächste dasselbe auch enthält. So kommt kein fremdes Allergen dazu |
+| Milch, Öl, Sauce und alles Unbekannte | nein |
+| Fleisch, Fisch, flüssiges Ei | nein, und auch nie ungespült zurück in einen Schrank |
+
+Immer nur bis **2 Stunden** nach der letzten Zutat. Danach hilft auch Aufkochen nicht: Manche Keime hinterlassen Gifte, die das überstehen.
+
+> Das sind vernünftige Startwerte, keine geprüften Vorschriften. Ob ein Greifer nach rohem Fleisch gespült werden muss, weiß die Küche noch
+> nicht, denn sie hat noch keinen.
+
+**Die Spülmaschine** ist eine kleine Gläserspülmaschine mit einem 40 × 40 cm großen Korb. Sechs Dosen passen hinein, oder ein Topf auf dem
+Platz von dreien. Der Korb kommt zum Band und nicht das Geschirr in die Maschine: Er steht oben, ein Schieber stellt alles kopfüber auf feste
+Plätze, dann fährt der Korb hinunter. So muss kein Greifer in die Maschine hineinreichen.
+
+> In echt etwa 47 × 52 × 75 cm, 230 V, 3 kW, 2 Minuten je Programm. Eine normale Spülmaschine ginge auch, braucht aber zwei Stunden, also mehr
+> Töpfe und Dosen. Auf den Aufzug für den Korb und das Umdrehen muss man sich beim Bauen am meisten einstellen, beides gibt es nicht fertig.
 
 ### Motor und Gewicht
 
@@ -110,17 +143,17 @@ Reibung        = 0,3 × Gewicht × 9,81
 Beschleunigung = (Kraft − Reibung) / Masse, höchstens 0,2 m/s²
 ```
 
-| Motor, am 2,4 m langen Band | Moment an der Rolle | bewegt bis zu |
+| Motor, am 2,9 m langen Band | Moment an der Rolle | bewegt bis zu |
 |---|---|---|
-| Kleiner Schrittmotor (NEMA 17) | 0,4 Nm | 4,4 kg |
-| derselbe mit Riemen 1:2,5 (Standard) | 1 Nm | 12,4 kg |
+| Kleiner Schrittmotor (NEMA 17) | 0,4 Nm | 4,2 kg |
+| derselbe mit Riemen 1:2,5 (Standard) | 1 Nm | 12,2 kg |
 | Großer Schrittmotor (NEMA 23) | 1,9 Nm | etwa 24 kg |
 | Getriebemotor | 5 Nm | etwa 65 kg |
 
 Der **Aufzug** hebt gegen die Schwerkraft, deshalb schafft derselbe Motor dort viel weniger: der Standardmotor (1 Nm) etwa 3,7 kg. Die Kabine
 selbst zählt kaum, ein Gegengewicht gleicht sie aus.
 
-Zum Gewicht zählen Topf (1 kg), Dose (150 g) und Inhalt. Reicht der Motor nicht, sagt die Küche das **vor** dem Start. Fährt
+Zum Gewicht zählen Topf (1 kg), Dose (250 g, Edelstahl) und Inhalt. Reicht der Motor nicht, sagt die Küche das **vor** dem Start. Fährt
 trotzdem etwas zu Schweres los (von Hand Zugegebenes kennt der Planer nicht), bleibt der Motor mit einer Störung stehen.
 
 > Die Reibung ist geschätzt. In echt mit einer Federwaage messen, wie stark man am beladenen Band ziehen muss, und den Wert in
@@ -160,9 +193,9 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 49
-  Leitungen: Zwei reichen also nicht, drei schon. Sie nimmt vier (Band & Aufzug, Vorrat, Kühlen, Kochen), dann bleibt an jeder etwas frei,
-  und stürzt eine ab, steht nur ihre Gruppe.
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 57
+  Leitungen. Drei wären damit bis auf den letzten Pin voll. Sie nimmt vier (Band & Aufzug, Vorrat, Kühlen & Spülen, Kochen), und stürzt eine
+  ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
 - **"Störung auslösen" lässt die Steuerung abstürzen.** Alles an ihr verstummt, der Herd geht aus, und ein laufender Befehl ist
@@ -205,13 +238,17 @@ Befehle je Gerät:
 | Dosierer, Wasseranschluss | `Dose` | `amount` in der Einheit des Produkts |
 | Herd | `Heat` | `targetTemperature` (°C), `seconds` (Haltezeit **ab** Erreichen), `power` (Heizleistung in %, fehlt = voll) |
 | Rührer | `Mix` | `seconds`, `power` (Drehzahl in %, fehlt = voll) |
-| Schrank | `Fetch` | `productId`, `amount`, `unit`, `slot` (Nummer des Fachs), `isFrozen` (Gefrierfach der Kombi). Füllt eine Dose und schiebt sie aufs Band oder zur Luke am Aufzug |
-| Topfschrank | `TakePot` | keine. Schiebt den nächsten Topf hinaus |
+| Schrank | `Fetch` | `productId`, `amount`, `unit`, `slot` (Nummer des Fachs), `isFrozen` (Gefrierfach der Kombi), `boxSlot` (Fach der leeren Dose). Füllt die Dose und schiebt sie aufs Band oder zur Luke am Aufzug |
+| Topfschrank, Spülmaschine | `TakePot` | `slot`. Schiebt den Topf von diesem Platz hinaus |
+| Spülmaschine | `TakeBox` | `slot`. Dasselbe mit einer Dose |
+| Schrank, Topfschrank, Spülmaschine | `Store` | `slot`. Holt herein, was vor der Luke steht, und stellt es auf diesen Platz |
+| Spülmaschine | `Wash` | `seconds`. Korb hinunter, spülen, Korb hinauf, trocknen |
 | Aufzug | `Carry` | `fromStationId`, `targetStationId`. Eins davon ist das Band |
-| Band | `MovePot` | `targetStationId`, dessen Position steht im `layout` |
+| Band | `MovePot` | `targetStationId`, dessen Position steht im `layout`. Mit `isEmpty`: Jemand hat den Topf bei `fromStationId` gerade geleert |
+| Band | `MoveBox` | `targetStationId`. Bringt eine leere Dose dorthin |
 | Band | `TakePot` | keine. Nur in einer Küche ohne Topfschrank |
-| Band | `EmptyBox` | `fromStationId` (Schrank oder Aufzug), `targetStationId` (Topf). Eine Wiederholung macht dort weiter, wo die Dose steht |
-| alle | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
+| Band | `EmptyBox` | `targetStationId` (Topf), `fromStationId` (Schrank, Aufzug oder Spülmaschine: wohin sie danach leer kommt). Eine Wiederholung macht dort weiter, wo die Dose steht |
+| alle (`Refill` nur Dosierer) | `Stop`, `Reset`, `Refill` | keine, und auch kein `result` |
 
 Regeln, die jedes Gerät einhalten muss:
 
@@ -220,8 +257,10 @@ Regeln, die jedes Gerät einhalten muss:
 3. **Erst `result`, dann den neuen `state` schicken.** Ein `state` ohne `commandId` heißt sonst "Befehl vergessen".
 4. **Beim Dosieren immer `dosed` melden**, auch bei einem Fehler.
 
-Wo Topf und Dose sind (`potX`, `potY`, `potZ`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug oder Band. Schränke melden
-außerdem `rail` (welches Fach an der Luke steht), der Aufzug `height`.
+Wo Topf und Dose sind (`potX`, `potY`, `potZ`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Schränke melden
+außerdem `rail` (welches Fach an der Luke steht), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
+
+Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).
 
 `signals` im `state` ist freiwillig und nur zum Anzeigen: `{"signals":{"Heater":100,"TemperatureSensor":87.5}}`.
 
@@ -236,14 +275,16 @@ außerdem `rail` (welches Fach an der Luke steht), der Aufzug `height`.
 1. `Kitchen/Domain/Entities/Station.cs` → ein Gerät oder Möbelstück im Bauplan.
 2. `Kitchen/Application/Cooking/KitchenPlanner.cs` → aus Maschinenrezept und Bauplan wird die Checkliste. **Hier anfangen**, wenn sich ändern
    soll, *was* die Küche tut.
+   Daneben: `DishPlan.cs` (welcher Topf, welche Dose, wann gespült wird) und `Hygiene.cs` (was noch einmal benutzt werden darf).
 3. `Kitchen/Application/Cooking/KitchenRunner.cs` → führt die Schritte aus, Störungen, Not-Aus.
 4. `Api/Stations/MqttStationGateway.cs` → verschickt Befehle, merkt sich Zustände, erkennt verstummte Geräte.
 5. `Simulator/Model/` → Verhalten der virtuellen Geräte, ohne MQTT. `Pot.cs` ist die Physik, `VirtualTransporter.cs` das Band,
-   `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `Rail.cs` die Schiene in den Schränken.
+   `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `Rail.cs` die Schiene in den Schränken,
+   `VirtualDishwasher.cs` die Spülmaschine.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
-   `models.js` (Formen), `carousel.js` (Schienen), `cookPanel.js`, `buildPanel.js`, `contentsEditor.js`,
+   `models.js` (Formen), `carousel.js` (Schienen), `cookPanel.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
    `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
-7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
+7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, `DishPlanTests`, `HygieneTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.
 
 **Neues Möbelstück:** Wert in `StationKind`, Zeile in `twin/js/kinds.js`, Form in `models.js`.
@@ -267,9 +308,10 @@ außerdem `rail` (welches Fach an der Luke steht), der Aufzug `height`.
 - Das Band ist eine gerade Strecke. Eine Küche über Eck bräuchte ein zweites und eine Übergabe dazwischen.
 - Der Simulator spielt das Verhalten eines ESP32 nach, nicht sein Programm. Eigene Firmware testet man damit von außen: Sie muss auf
   dieselben Nachrichten genauso antworten.
-- Volle Töpfe nimmt ein Mensch aus der Ausgabe. Dass jemand spült, simuliert die Küche nicht, nur das Zurückhängen ("Auffüllen").
+- Volle Töpfe leert ein Mensch. Auch Rührer, Band und Ausgabe werden schmutzig, das kennt die Küche noch nicht.
+- Während gespült wird, wartet alles andere. In echt könnte der Herd weiterlaufen.
 - Aufzug und Band warten aufeinander. In echt könnte der Aufzug schon die nächste Dose holen, während das Band noch fährt.
-- Dosen sind immer sauber und immer da, und es gibt keine Größe, ab der eine zu klein wäre.
+- Was in einer Dose noch klebt, wird nicht gewogen. Die Küche glaubt, dass alles im Topf gelandet ist.
 - Der Simulator weiß nicht, was jemand von Hand in den Topf gibt. Fast alles zählt für ihn als Wasser, verdampft wird nichts.
 - Füllstand im Dosierer, Inhalt der Schränke und Bestand im Lager sind verschiedene Zahlen. Auffüllen bucht nichts um.
 - Die Werte (Leistung, Dosiertempo) sind geschätzt, nicht gemessen. Mit echten Geräten in `Simulator/Model` anpassen.

@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Application.Services;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Domain.Entities;
 using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
@@ -30,20 +32,29 @@ internal sealed class KitchenRunner(
     public bool IsActive => _run?.IsActive ?? false;
     public bool IsCooking(Guid jobId) => _run is { IsActive: true, IsTest: false } run && run.JobId == jobId;
 
-    public async Task<RunDto?> StartAsync(Guid jobId, bool isTest = false, CancellationToken ct = default)
+    public Task<RunDto?> StartAsync(Guid jobId, bool isTest = false, CancellationToken ct = default) =>
+        StartAsync(async services =>
+        {
+            if (await services.GetRequiredService<RunPreparation>().PrepareAsync(jobId, isTest, ct) is not { } run)
+                return null;
+
+            // Reserviert die Zutaten. Lehnt ab, wenn etwas fehlt oder der Job schon lief. Dann ist noch nichts passiert.
+            return isTest || await services.GetRequiredService<IJobService>().StartAsync(jobId, ct) is not null ? run : null;
+        }, ct);
+
+    public async Task<RunDto> StartCleaningAsync(CancellationToken ct = default) =>
+        (await StartAsync(async services => await services.GetRequiredService<RunPreparation>().PrepareCleaningAsync(ct), ct))!;
+
+    private async Task<RunDto?> StartAsync(Func<IServiceProvider, Task<KitchenRun?>> prepare, CancellationToken ct)
     {
         await _starting.WaitAsync(ct);
         try
         {
             if (IsActive)
-                throw new ConflictException(T($"Die Küche kocht gerade '{Current!.JobName}'."));
+                throw new ConflictException(Current!.JobId is null ? T("Die Küche räumt gerade auf.") : T($"Die Küche kocht gerade '{Current.JobName}'."));
 
             await using var scope = scopes.CreateAsyncScope();
-            if (await scope.ServiceProvider.GetRequiredService<RunPreparation>().PrepareAsync(jobId, isTest, ct) is not { } run)
-                return null;
-
-            // Reserviert die Zutaten. Lehnt ab, wenn etwas fehlt oder der Job schon lief. Dann ist noch nichts passiert.
-            if (!isTest && await scope.ServiceProvider.GetRequiredService<IJobService>().StartAsync(jobId, ct) is null)
+            if (await prepare(scope.ServiceProvider) is not { } run)
                 return null;
 
             _stop.Dispose();
@@ -83,6 +94,8 @@ internal sealed class KitchenRunner(
             foreach (var step in run.Steps)
             {
                 await CompleteAsync(run, step, ct);
+                if (step.After.Count > 0)
+                    await RememberVesselsAsync(step.After);
                 run.Advance();
             }
         }
@@ -90,17 +103,23 @@ internal sealed class KitchenRunner(
         {
             run.End(RunStatus.Stopped, () => run.IsTest
                 ? T("Probelauf gestoppt.")
+                : run.JobId is null ? T("Aufräumen gestoppt.")
                 : T("Gestoppt. Den Job auf seiner Seite abbrechen und eintragen, was verloren ist."));
             return;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Kochen von Job {JobId} abgebrochen.", run.JobId);
+            logger.LogError(ex, "Kochen von Job {JobId} abgebrochen (leer = Aufräumen).", run.JobId);
             await TryAsync(() => gateway.StopAllAsync(CancellationToken.None));
             run.End(RunStatus.Stopped, () => T("Unerwarteter Fehler, alle Stationen sind aus. Einzelheiten stehen im Log der Api."));
             return;
         }
 
+        if (run.JobId is not { } jobId)
+        {
+            run.End(RunStatus.Finished, () => T("Alles ist sauber und an seinem Platz."));
+            return;
+        }
         if (run.IsTest)
         {
             run.End(RunStatus.Finished, () => T("Probelauf geschafft. Der echte Bestand ist unverändert."));
@@ -112,7 +131,7 @@ internal sealed class KitchenRunner(
         var booked = await TryAsync(async () =>
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IJobService>().CompleteAsync(run.JobId, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<IJobService>().CompleteAsync(jobId, CancellationToken.None);
         });
         if (!booked)
             run.End(RunStatus.Finished, () => T("Fertig gekocht, aber das Abbuchen ging schief. Den Job auf seiner Seite abschließen."));
@@ -156,6 +175,13 @@ internal sealed class KitchenRunner(
     {
         await using var scope = scopes.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IStorageContentService>().TakeAsync(stationId, productId, amount, CancellationToken.None);
+    });
+
+    // Der Schritt ist geschafft, von einer Station oder von Hand. Ab jetzt stehen Töpfe und Dosen dort, wo der Plan es sagt.
+    private Task<bool> RememberVesselsAsync(IReadOnlyList<VesselState> vessels) => TryAsync(async () =>
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<VesselService>().ApplyAsync(vessels, CancellationToken.None);
     });
 
     // Stationen melden Fehler auf Deutsch, übersetzt wird erst hier.

@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Domain.Entities;
@@ -32,6 +33,10 @@ internal sealed class Station
     // Nur Schränke. Reicht zum Ausprobieren, mit dem echten Bestand hat das nichts zu tun.
     private readonly List<StoredItem> _contents = [];
     public IReadOnlyCollection<StoredItem> Contents => _contents;
+
+    // Töpfe und Dosen, die gerade hier sind.
+    private readonly List<Vessel> _vessels = [];
+    public IReadOnlyCollection<Vessel> Vessels => _vessels;
 
     // Leitungen zu einer Steuerung. Entweder alle oder keine: Ein halb angeschlossenes Gerät gibt es nicht.
     private readonly List<Wire> _wires = [];
@@ -121,13 +126,33 @@ internal sealed class Station
     {
         if (Carousel.PlacesIn(Kind, Placement.Width, Placement.Height, isFrozen) is not { } places)
             return null;
-        var isCombination = Kind == StationKind.FridgeFreezer;
-        return _contents.Where(i => !isCombination || i.IsFrozen == isFrozen).Select(i => i.Slot).Append(places).Max();
+        return UsedSlots(Kind == StationKind.FridgeFreezer ? isFrozen : IsAllFrozen).Append(places).Max();
     }
+
+    // Freie Fächer für Dosen oder Töpfe. alsoUsed: was außerdem belegt ist oder bis dahin belegt sein wird (siehe DishPlan).
+    public IEnumerable<int> FreeSlots(IEnumerable<int> alsoUsed) =>
+        Enumerable.Range(1, CountPlaces(IsAllFrozen) ?? 0).Except(_contents.Where(i => i.IsFrozen == IsAllFrozen).Select(i => i.Slot)).Except(alsoUsed);
+
+    // number: welche Nummer auf dem Behälter steht. Muss in der ganzen Küche eindeutig sein, das weiß nur der Aufrufer.
+    public Vessel AddVessel(VesselKind kind, int number)
+    {
+        if (kind == VesselKind.Pot ? Kind != StationKind.PotStorage : !Kind.IsStorage())
+            throw new ConflictException(T($"In '{Name}' gehört so etwas nicht."));
+        var vessel = new Vessel(kind, number, Id, FindFreeSlot(IsAllFrozen));
+        _vessels.Add(vessel);
+        return vessel;
+    }
+
+    private bool IsAllFrozen => Kind == StationKind.Freezer;
+
+    // Dosen stehen bei der Kombi im Kühlteil, im Gefrierfach wäre nur unnötig Platz weg.
+    private IEnumerable<int> UsedSlots(bool isFrozen) =>
+        _contents.Where(i => i.IsFrozen == isFrozen).Select(i => i.Slot)
+            .Concat(isFrozen == IsAllFrozen ? _vessels.Select(v => v.Slot).OfType<int>() : []);
 
     private int FindFreeSlot(bool isFrozen)
     {
-        var used = _contents.Where(i => i.IsFrozen == isFrozen).Select(i => i.Slot).ToHashSet();
+        var used = UsedSlots(isFrozen).ToHashSet();
         var slot = Enumerable.Range(1, CountPlaces(isFrozen)!.Value).FirstOrDefault(s => !used.Contains(s));
         return slot > 0 ? slot : throw new ConflictException(T($"In '{Name}' ist kein Fach mehr frei."));
     }

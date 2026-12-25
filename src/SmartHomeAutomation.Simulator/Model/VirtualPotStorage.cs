@@ -4,48 +4,49 @@ namespace SmartHomeAutomation.Simulator.Model;
 
 // Der Topfschrank: saubere Töpfe an einer Schiene, wie die Fächer im Vorratsschrank.
 //
-//   nächsten Topf zur Luke fahren → hinausschieben, aufs Band oder zum Aufzug
+//   TakePot:  Topf zur Luke fahren → hinausschieben, aufs Band oder zum Aufzug
+//   Store:    freien Platz zur Luke fahren → Topf hereinholen
 //
-// Die Töpfe gehen der Reihe nach weg, von Platz 1 an. "Auffüllen" heißt: Jemand hat gespült und alle zurückgehängt.
+// Auf welchem Platz einer steht, weiß die Steuerung (Station.Vessels).
 internal sealed class VirtualPotStorage(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
     private static readonly TimeSpan PushingTime = TimeSpan.FromSeconds(2);
 
     private readonly Rail _rail = new(Carousel.PotSpacing);
-    private int _taken;
     private TimeSpan _pushed;
 
     protected override bool NeedsPot => false;
 
     private int Places => Carousel.PlacesIn(Layout.Kind, Layout.Placement.Width, Layout.Placement.Height)!.Value;
-    private int Left => Math.Max(0, Places - _taken);   // wer den Schrank verkleinert, hat weniger
 
-    public override StationState GetState() => base.GetState() with { Level = Left, Rail = Math.Round(_rail.Position, 2) };
+    public override StationState GetState() => base.GetState() with { Rail = Math.Round(_rail.Position, 2) };
 
-    protected override bool CanDo(StationCommand command) => command.Action == StationAction.TakePot;
+    protected override bool CanDo(StationCommand command) => command is { Action: StationAction.TakePot or StationAction.Store, Slot: > 0 };
 
     protected override string? Missing(StationCommand command) =>
         Kitchen.FindAccess(Layout) is { IsConnected: false } ? Mark("Von hier führt kein Weg zum Band.")
-        : Left == 0 ? Mark("Es ist kein sauberer Topf mehr da.")
+        : command.Action == StationAction.Store && Kitchen.WaitingFor(Layout) is not Pot ? Mark("Vor der Luke steht nichts.")
         : null;
 
     protected override void Start(StationCommand command) => _pushed = TimeSpan.Zero;
 
     protected override void Work(StationCommand command, TimeSpan time)
     {
-        if (!_rail.MoveTo(_taken + 1, Math.Max(Places, _taken + 1), time))
+        if (!_rail.MoveTo(command.Slot!.Value, Math.Max(Places, command.Slot.Value), time))
             return;
 
         _pushed += time;
         if (_pushed < PushingTime)
             return;
-        _taken++;
-        Kitchen.TakeNewPot();
-        Kitchen.HandOver(Kitchen.Pot, Layout);
+        if (command.Action == StationAction.TakePot)
+        {
+            Kitchen.TakeNewPot();
+            Kitchen.HandOver(Kitchen.Pot, Layout);
+        }
+        else if (Kitchen.WaitingFor(Layout) is { } pot)
+            Kitchen.PutAway(pot);
         Finish();
     }
-
-    protected override void Refill() => _taken = 0;
 
     protected override void Idle(TimeSpan time) => _rail.Stop();
 

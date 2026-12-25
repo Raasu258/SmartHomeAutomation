@@ -22,26 +22,31 @@ function createBeltTexture(length) {
     return texture;
 }
 
-// Schrank mit Glastür. An der Schiene hängt pro Produkt ein Behälter, je nach Menge verschieden voll.
-// find: welcher Inhalt in diesem Fach liegt. rail: welche Schiene im Zustand gemeint ist.
-function createStorage(group, w, h, d, { color, inside, places, exit, find, rail = state => state?.rail }) {
+// Schrank mit Glastür. An der Schiene hängt pro Produkt ein Behälter, je nach Menge verschieden voll, dazwischen Dosen.
+// find: welcher Inhalt in diesem Fach liegt. rail: welche Schiene im Zustand gemeint ist. hasDishes: ob hier Dosen stehen.
+function createStorage(group, w, h, d, { color, inside, places, exit, find, rail = state => state?.rail, hasDishes = true }) {
     createCabinet(group, w, h, d, color, inside);
     const size = { width: 0.12, height: 0.12, depth: d * 0.45 };
     const show = createCarousel(group, w, h, d, { places, exit, side: 0.09, hang: size.height + 0.02 });
     const slots = Array.from({ length: places }, () => {
         const jar = box(size.width, size.height, size.depth, material(0xffffff, { transparent: true, opacity: 0.25, depthWrite: false }));
         const fill = box(size.width * 0.92, 1, size.depth * 0.92, material(0xffffff));   // Höhe 1, wird unten skaliert
-        group.add(jar, fill);
-        return { jar, fill };
+        const dish = createSteelBox();
+        group.add(jar, fill, dish.group);
+        return { jar, fill, dish };
     });
 
-    return ({ station, state }, seconds) => {
+    return ({ station, state, vessels }, seconds) => {
         const items = new Map(station.contents.filter(find).map(item => [item.slot, item]));
+        const dishes = new Map(hasDishes ? vessels.map(vessel => [vessel.slot, vessel]) : []);
         show(rail(state), seconds, (slot, x, y) => {
-            const { jar, fill } = slots[slot - 1];
+            const { jar, fill, dish } = slots[slot - 1];
             const item = items.get(slot);
             fill.visible = Boolean(item);
             jar.position.set(x, y + size.height / 2, d * 0.08);
+            dish.show(dishes.get(slot));
+            dish.group.position.set(x, y, d * 0.08);
+            jar.visible = !dish.group.visible;
             if (!item)
                 return;
             fill.material.color.setHSL(hueOf(item.productId), 0.7, 0.5);
@@ -218,6 +223,62 @@ const SHAPES = {
         };
     },
 
+    // Unten die Maschine, darüber ein offenes Gestell. Der Korb fährt zum Beladen auf Höhe des Bands und zum Spülen hinunter.
+    Dishwasher(group, w, h, d) {
+        const [wall, bodyHeight] = [0.02, h * 0.63];
+        const steel = material(0x9aa3ab, STEEL);
+        group.add(box(w, wall, d, steel), box(w, bodyHeight, wall, steel, 0, 0, -d / 2 + wall / 2));
+        for (const side of [-1, 1]) {
+            group.add(box(wall, bodyHeight, d, steel, side * (w - wall) / 2));
+            group.add(box(0.02, h - bodyHeight, 0.02, steel, side * (w / 2 - 0.01), bodyHeight, -d / 2 + 0.01));
+        }
+        group.add(box(w - 2 * wall, bodyHeight - wall, 0.006, material(0x90caf9, { transparent: true, opacity: 0.18, depthWrite: false }), 0, wall, d / 2));
+        const water = box(w - 0.05, bodyHeight * 0.75, d - 0.05, material(0x4fa3d9, { transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.03);
+        const lid = new THREE.Group();   // Scharnier hinten
+        lid.position.set(0, bodyHeight, -d / 2 + 0.01);
+        lid.add(box(w, 0.015, d, steel, 0, 0, d / 2));
+        group.add(water, lid);
+
+        const rack = new THREE.Group();
+        const wire = material(0x1565c0);
+        rack.add(box(w - 0.06, 0.006, d - 0.08, material(0x1565c0, { transparent: true, opacity: 0.5 })));
+        for (const side of [-1, 1]) {
+            rack.add(box(0.008, 0.06, d - 0.08, wire, side * (w / 2 - 0.034)));
+            rack.add(box(w - 0.06, 0.06, 0.008, wire, 0, 0, side * (d / 2 - 0.044)));
+        }
+        // Alles steht kopfüber, sonst bliebe Wasser darin. Plätze 1 bis 3 links, 4 bis 6 rechts, ein Topf braucht eine ganze Seite.
+        const turned = child => {
+            child.rotation.x = Math.PI;
+            rack.add(child);
+            return child;
+        };
+        const pots = [1, 4].map(slot => ({ slot, pot: turned(createPot()) }));
+        const boxes = Array.from({ length: 6 }, (_, i) => {
+            const dish = createSteelBox();
+            turned(dish.group).position.set((i < 3 ? -1 : 1) * w * 0.22, 0.1, (i % 3 - 1) * d * 0.27);
+            return dish;
+        });
+        for (const { slot, pot } of pots)
+            pot.position.set((slot === 1 ? -1 : 1) * w * 0.22, 0.14, 0);
+        group.add(rack);
+
+        let height = null;
+        let time = 0;
+        return ({ station, state, vessels }, seconds) => {
+            const target = (state?.height ?? station.placement.y + h * 0.79) - station.placement.y;
+            height = height === null ? target : height + (target - height) * Math.min(1, seconds * 4);
+            rack.position.y = height;
+            const isInside = height + 0.16 < bodyHeight;
+            lid.rotation.x = isInside ? 0 : -Math.PI / 2;
+            time += seconds;
+            water.visible = Boolean(state?.commandId) && isInside;
+            water.material.opacity = 0.35 + 0.12 * Math.sin(time * 9);
+            for (const { slot, pot } of pots)
+                pot.visible = vessels.some(v => v.kind === 'Pot' && v.slot === slot);
+            boxes.forEach((dish, i) => dish.show(vessels.find(v => v.kind === 'Box' && v.slot === i + 1)));
+        };
+    },
+
     // Platine im offenen Gehäuse. Blau blinkend = läuft, rot = abgestürzt, dunkel = meldet sich nicht.
     Controller(group, w, h, d) {
         const led = material(0x37474f, { emissive: 0x000000 });
@@ -253,7 +314,6 @@ const SHAPES = {
     Freezer: (group, w, h, d, station, exit) =>
         createStorage(group, w, h, d, { color: 0xb8c9d6, inside: 0xd9ecf7, places: station.places, exit, find: () => true }),
 
-    // Die Töpfe gehen der Reihe nach weg, von Platz 1 an (siehe VirtualPotStorage).
     PotStorage(group, w, h, d, { places }, exit) {
         createCabinet(group, w, h, d, 0xe4e0d8, 0xf5efe2);
         const hang = 0.19;
@@ -264,8 +324,8 @@ const SHAPES = {
             group.add(pot);
             return pot;
         });
-        return ({ state }, seconds) => show(state?.rail, seconds, (place, x, y) => {
-            pots[place - 1].visible = place > places - (state?.level ?? places);
+        return ({ state, vessels }, seconds) => show(state?.rail, seconds, (place, x, y) => {
+            pots[place - 1].visible = vessels.some(v => v.slot === place);
             pots[place - 1].position.set(x, y, 0);
         });
     },
@@ -278,7 +338,7 @@ const SHAPES = {
         group.add(freezer, fridge);
         const updates = [
             createStorage(freezer, w, split, d, {
-                color: 0xb8c9d6, inside: 0xd9ecf7, places: station.freezerPlaces, exit, find: item => item.isFrozen, rail: state => state?.freezerRail,
+                color: 0xb8c9d6, inside: 0xd9ecf7, places: station.freezerPlaces, exit, find: item => item.isFrozen, rail: state => state?.freezerRail, hasDishes: false,
             }),
             createStorage(fridge, w, h - split, d, {
                 color: 0xcfd6db, inside: 0xf2f8fb, places: station.places, exit: { x: exit.x, y: exit.y - split }, find: item => !item.isFrozen,
@@ -320,10 +380,26 @@ export function createPot() {
     return pot;
 }
 
-// Die Dose, in der eine Zutat zum Topf fährt.
+// Eine leere Dose im Schrank oder im Spülkorb. Braun = schon benutzt. Einfacher als createBox, weil es viele davon gibt.
+function createSteelBox() {
+    const group = new THREE.Group();
+    const steel = material(0xb9c2c9, STEEL);
+    group.add(box(0.12, 0.09, 0.12, steel), box(0.105, 0.002, 0.105, material(0x59636b), 0, 0.0895));   // der dunkle Fleck ist die Öffnung
+    group.visible = false;
+    return {
+        group,
+        show(vessel) {
+            group.visible = Boolean(vessel);
+            if (vessel)
+                steel.color.setHex(vessel.soil === 'Clean' ? 0xb9c2c9 : 0xa1784f);
+        },
+    };
+}
+
+// Die Dose aus Edelstahl, in der eine Zutat zum Topf fährt.
 export function createBox() {
     const group = new THREE.Group();
-    const wall = material(0xf5f5f5, { side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+    const wall = material(0xb9c2c9, { ...STEEL, side: THREE.DoubleSide });
     const size = 0.13;
     const height = 0.09;
     group.add(box(size, 0.005, size, wall));

@@ -37,12 +37,16 @@ one is meant to, so every idea can be tried out before anything gets built.
 ### Simulated 3D kitchen
 
 - **Build your own kitchen** in the browser, or start with the default one
-- **Everything has to travel:** compartments on rails, a lift, a conveyor belt, and a cupboard for clean pots
+- **Everything has to travel:** compartments on rails, a lift, a conveyor belt, and a cupboard for pots
+- **Every box and pot is tracked:** where it is, what was in it, and whether it may be reused or has to be washed first
+- **Dishwasher in the loop:** its rack comes up to the belt, washes, dries, and everything goes back to a free compartment
 - **Simulated physics:** heating takes time, frozen food cools the pot, and weak motors stall under heavy loads
 - **Virtual ESP32 controllers** with real pin limits and live signals
 - **Faults on purpose:** cut the water, cause a leak or crash a controller, and see how the kitchen reacts
 - **Test runs** that leave your real stock untouched
 - **People fill the gaps:** if no station can do a step, the kitchen stops and asks you
+
+![Dishwasher: the rack is down and washing the used boxes and the pot](src/docu/images/kitchen-dishwasher.png)
 
 ![Build mode with a selected ESP32 controller and everything that can be added](src/docu/images/kitchen-build.png)
 
@@ -60,12 +64,7 @@ one is meant to, so every idea can be tried out before anything gets built.
 - [ ] Warning when the order makes no sense, such as pasta before water
 - [ ] Gripper on a rail that tips boxes into the pot without splashing, and stirs
 - [ ] Draining pasta
-
-**Cleaning and hygiene**
-
-- [ ] Track every box and pot: where it is, and whether it's clean, filled, in use or dirty
-- [ ] Hygiene rules: what may be reused, for how long, and what has to be washed first
-- [ ] Dishwasher as part of the loop, with clean boxes going back to a free slot
+- [ ] One spice carousel instead of a separate station for salt, pepper and oil
 
 **Real hardware**
 

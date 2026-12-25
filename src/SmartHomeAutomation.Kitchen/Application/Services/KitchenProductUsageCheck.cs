@@ -12,5 +12,6 @@ internal sealed class KitchenProductUsageCheck(KitchenDbContext db) : IProductUs
     public async Task<bool> IsInUseAsync(Guid productId, CancellationToken ct = default) =>
         await db.Ingredients.AnyAsync(i => i.ProductId == productId, ct)
         || await db.Stations.AnyAsync(s => s.ProductId == productId, ct)
+        || await db.Vessels.AnyAsync(v => v.Contents.Contains(productId), ct)
         || await db.StoredItems.AnyAsync(i => i.ProductId == productId, ct);
 }

@@ -215,8 +215,13 @@ public class SimulatedKitchenTests
         var duration = Run(_transporter, EmptyBox()).Duration;
 
         Assert.Equal(300, _kitchen.Pot.Grams, 3);
-        Assert.Null(State(_transporter).Box);
+        Assert.Equal(new BoxState(3, 1.5, 0.3, IsFull: false, IsTipping: false), State(_transporter).Box);
         Assert.InRange(duration.TotalSeconds, 15, 19);   // zweimal 1 m mit Anfahren und Bremsen, dazu 4 s kippen
+
+        Assert.True(Run(_freezer, StationCommand.New(StationAction.Store, slot: 4)).Result.Succeeded);
+        Assert.Null(State(_transporter).Box);
+        Assert.Equal(4, State(_freezer).Rail);
+        Assert.Contains("steht nichts", Run(_freezer, StationCommand.New(StationAction.Store, slot: 4)).Result.Error);
     }
 
     // Die Schiene läuft im Kreis. Vom ersten zum letzten Fach ist es deshalb nur ein Schritt zurück.
@@ -269,8 +274,10 @@ public class SimulatedKitchenTests
         Assert.False(State(_transporter).Box!.IsFull);
         Assert.True(Run(lift, Carry(_transporter, cupboard)).Result.Succeeded);
 
-        Assert.Null(_kitchen.Box);
         Assert.Equal(2.05, State(lift).Height);
+        Assert.Equal(2.05, State(cupboard).Box!.Y);
+        Assert.True(Run(cupboard, StationCommand.New(StationAction.Store, slot: 1)).Result.Succeeded);
+        Assert.Null(_kitchen.Box);
     }
 
     // Not-Aus zwischen den Stockwerken: Die Dose hängt in der Kabine, und die Wiederholung fährt von dort weiter.
@@ -301,31 +308,76 @@ public class SimulatedKitchenTests
         Assert.Contains("Aufzug steht", State(lift).Error);
     }
 
-    // Von unten statt von oben: Die Schiene bringt den nächsten Topf zur Luke, der Aufzug hebt ihn aufs Band.
+    // Von unten statt von oben: Die Schiene bringt den Topf zur Luke, der Aufzug hebt ihn aufs Band.
     [Fact]
-    public void PotStorage_GivesOutOnePotAfterTheOther_UntilItIsEmpty()
+    public void PotStorage_GivesOutThePotFromThatPlace_AndTakesItBack()
     {
         var lift = Device("Aufzug", StationKind.Lift, x: 3.2) with { Placement = new Placement(3.2, 0, 0.3, 0, 0.4, 2.8, 0.4) };
         var pots = Device("Topfschrank", StationKind.PotStorage, x: 3.9) with { Placement = new Placement(3.9, 0, 0.3, 0, 0.8, 0.86, 0.6) };
         _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, lift, pots]));
-        Assert.Equal(6, State(pots).Level);
 
-        Do(pots, StationAction.TakePot);
+        Assert.True(Run(pots, TakePot(slot: 2)).Result.Succeeded);
+        Assert.Equal(2, State(pots).Rail);
         Assert.Equal(0.61, State(pots).PotY);   // wartet an der Luke
         Assert.True(Run(lift, Carry(pots, _transporter)).Result.Succeeded);
         Assert.Equal(1.5, State(_transporter).PotY);
         MovePotTo(_hob);
         _kitchen.Pot.Add(500);
 
-        Do(pots, StationAction.TakePot);
-        Assert.Equal((4, 2), (State(pots).Level, State(pots).Rail));
-        Assert.Equal(0, _kitchen.Pot.Grams);   // ein neuer, sauberer Topf
+        MovePotTo(lift);
+        Assert.Null(_kitchen.PotAt);
+        Assert.True(Run(lift, Carry(_transporter, pots)).Result.Succeeded);
+        Assert.True(Run(pots, StationCommand.New(StationAction.Store, slot: 5)).Result.Succeeded);
+        Assert.Equal((5, null), (State(pots).Rail, State(pots).PotY));
 
-        for (var i = 0; i < 4; i++)
-            Do(pots, StationAction.TakePot);
-        Assert.Contains("kein sauberer Topf", Run(pots, StationCommand.New(StationAction.TakePot)).Result.Error);
-        _kitchen.Receive(pots.Id, StationCommand.New(StationAction.Refill));
-        Assert.Equal(6, State(pots).Level);
+        Assert.True(Run(pots, TakePot(slot: 1)).Result.Succeeded);
+        Assert.Equal(0, _kitchen.Pot.Grams);   // ein anderer, sauberer Topf
+
+        static StationCommand TakePot(int slot) => StationCommand.New(StationAction.TakePot, slot: slot);
+    }
+
+    // Der Korb kommt zum Band, nicht umgekehrt: beladen, hinunter, spülen, hinauf, trocknen, ausräumen.
+    [Fact]
+    public void Dishwasher_TakesTheBoxIn_WashesIt_AndGivesItBack()
+    {
+        var dishwasher = ApplyDishwasher();
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        FetchPeas(300);
+        Assert.True(Run(_transporter, StationCommand.New(StationAction.EmptyBox, targetStationId: _hob.Id, fromStationId: dishwasher.Id)).Result.Succeeded);
+        Assert.True(Run(dishwasher, StationCommand.New(StationAction.Store, slot: 6)).Result.Succeeded);
+        Assert.Null(_kitchen.Box);
+        Assert.Equal(1.5, State(dishwasher).Height);
+
+        _kitchen.Receive(dishwasher.Id, StationCommand.New(StationAction.Wash, seconds: 120));
+        _kitchen.Advance(TimeSpan.FromSeconds(60));
+        Assert.Equal(0.6, State(dishwasher).Height);
+        Assert.Equal((0, 1), (State(dishwasher).Signals![Signal.Door], State(dishwasher).Signals![Signal.ProgramRunning]));
+        _kitchen.Advance(TimeSpan.FromSeconds(100));   // Programm vorbei, der Korb dampft oben ab
+        Assert.Equal(1.5, State(dishwasher).Height);
+        Assert.Empty(_kitchen.TakeResults());
+        _kitchen.Advance(TimeSpan.FromSeconds(120));
+        Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
+
+        Assert.True(Run(dishwasher, StationCommand.New(StationAction.TakeBox, slot: 6)).Result.Succeeded);
+        Assert.True(Run(_transporter, StationCommand.New(StationAction.MoveBox, targetStationId: _freezer.Id)).Result.Succeeded);
+        Assert.True(Run(_freezer, StationCommand.New(StationAction.Store, slot: 2)).Result.Succeeded);
+        Assert.Equal(300, _kitchen.Pot.Grams, 3);   // der Topf auf dem Herd blieb, wo er war
+        Assert.Equal(_hob.Id, _kitchen.PotAt);
+    }
+
+    // Der Simulator wurde neu gestartet und hat den Topf vergessen, in der Küche steht er aber noch.
+    [Fact]
+    public void EmptiedPot_IsPickedUp_EvenAfterARestart()
+    {
+        var dishwasher = ApplyDishwasher();
+        Assert.Contains("kein Topf", Run(_transporter, StationCommand.New(StationAction.MovePot, targetStationId: dishwasher.Id)).Result.Error);
+
+        var command = StationCommand.New(StationAction.MovePot, targetStationId: dishwasher.Id, fromStationId: _hob.Id, isEmpty: true);
+        Assert.True(Run(_transporter, command).Result.Succeeded);
+        Assert.True(Run(dishwasher, StationCommand.New(StationAction.Store, slot: 1)).Result.Succeeded);
+
+        Assert.Null(State(_transporter).PotX);
     }
 
     [Fact]
@@ -353,7 +405,7 @@ public class SimulatedKitchenTests
         Assert.True(Run(_transporter, EmptyBox()).Result.Succeeded);
 
         Assert.Equal(300, _kitchen.Pot.Grams, 3);
-        Assert.Contains("keine Dose", Run(_transporter, EmptyBox()).Result.Error);
+        Assert.Equal(3, State(_transporter).Box!.X);
     }
 
     // Ein abgestürzter ESP32 meldet nichts mehr, also verstummt alles, was an ihm hängt. Der Rest läuft weiter.
@@ -521,6 +573,16 @@ public class SimulatedKitchenTests
         var cupboard = Device("Schrank", StationKind.Cupboard, x: 3.8) with { Placement = new Placement(3.8, 2, 0.3, 0, 0.8, 0.6, 0.4) };
         _kitchen.Apply(new KitchenLayout(1, [_water, _hob, _transporter, lift, cupboard]));
         return (lift, cupboard);
+    }
+
+    private LayoutStation ApplyDishwasher()
+    {
+        var dishwasher = Device("Spülmaschine", StationKind.Dishwasher, x: 0.5) with
+        {
+            Placement = new Placement(0.5, 0.3, 0, 0, 0.5, 1.5, 0.5), Pins = Wiring.SignalsOf(StationKind.Dishwasher).ToDictionary(s => s, _ => 0)
+        };
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, _freezer, dishwasher]));
+        return dishwasher;
     }
 
     private static StationCommand Carry(LayoutStation from, LayoutStation to) =>

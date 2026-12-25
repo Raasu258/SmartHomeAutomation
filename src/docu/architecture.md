@@ -93,6 +93,7 @@ Recipe ── Ingredient (ProductId) , CookingStep ── StepIngredient
    └── MachineRecipe ── MachineStep
 Job ── JobItem (Rezept + Portionen)
 ShoppingItem: Zeile der Einkaufsliste        Station: Gerät oder Möbel im Bauplan der Küche ─1:n─ StoredItem (Inhalt eines Schranks, nur 3D-Küche)
+                                             Vessel: Topf oder Dose mit Nummer, Platz und Verschmutzung ─n:1─ Station
                                              Wire: Leitung von einem Gerät zu einem Pin einer Steuerung (beides Station)
 ```
 
@@ -118,6 +119,7 @@ Drei Dinge, die man beim Lesen wissen sollte:
 | ändern, wann ein Job was darf | `Kitchen/Domain/Entities/Job.cs`, `ChangeStatus` |
 | die Berechnung der Einkaufsliste | `Kitchen/Application/ShoppingPlanner.cs` |
 | was die Küche in welcher Reihenfolge tut | `Kitchen/Application/Cooking/KitchenPlanner.cs` |
+| wann ein Topf oder eine Dose gespült wird | `Kitchen/Application/Cooking/Hygiene.cs` (Regeln), `DishPlan.cs` (Ablauf) |
 | Stichwörter für den Maschinenrezept-Vorschlag | `Kitchen/Application/MachineRecipeDraft.cs` |
 | ein neues Bon-Format, eine neue Ladenkette | `Api/Receipts/` |
 | einen neuen Sensor in Home Assistant | `Api/HomeAssistant/HomeAssistantSensors.cs` |

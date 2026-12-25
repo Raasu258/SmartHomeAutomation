@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
+using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Data;
+using SmartHomeAutomation.Kitchen.Domain.Entities;
 using SmartHomeAutomation.SharedKernel;
 
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
@@ -32,14 +34,11 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
         if (outdated.Count > 0)
             return new Plan(job.Name, [], outdated);
 
-        // Gibt es zwei Herde, nimmt der Planer den ersten. Sortiert, damit es immer derselbe ist.
-        var stations = await db.Stations.AsNoTracking().WithParts().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
+        var stations = await LoadStationsAsync(ct);
         var products = await catalog.GetByIdsAsync(job.Items.SelectMany(i => i.Recipe.Ingredients).Select(i => i.ProductId), ct);
 
-        var steps = KitchenPlanner.Plan(job, stations, products);
-        var problems = !gateway.IsConnected && steps.OfType<UseStation>().Any()
-            ? [T("Keine Verbindung zu den Stationen (MQTT-Broker). Siehe src/docu/simulated-kitchen.md.")]
-            : KitchenPlanner.FindProblems(steps, stations, products, gateway.GetState);
+        var steps = KitchenPlanner.Plan(job, stations, products, DateTime.UtcNow);
+        var problems = FindProblems(steps, stations, products);
         var used = steps.OfType<UseStation>().Select(s => s.StationId).ToHashSet();
         return new Plan(job.Name, steps, problems, stations.FirstOrDefault(s => used.Contains(s.Id) && !s.IsSimulated)?.Name);
     }
@@ -56,4 +55,24 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
             throw new ConflictException(T($"Ein Probelauf geht nur mit simulierten Geräten, '{device}' ist echt."));
         return new KitchenRun(jobId, plan.JobName, plan.Steps, isTest);
     }
+
+    public async Task<KitchenRun> PrepareCleaningAsync(CancellationToken ct)
+    {
+        var stations = await LoadStationsAsync(ct);
+        var steps = KitchenPlanner.PlanCleaning(stations, DateTime.UtcNow);
+        if (steps.Count == 0)
+            throw new ConflictException(T("Es ist schon alles sauber und an seinem Platz."));
+        var problems = FindProblems(steps, stations, new Dictionary<Guid, ProductDto>());
+        return problems.Count == 0 ? new KitchenRun(jobId: null, jobName: "", steps) : throw new ConflictException(string.Join(" ", problems));
+    }
+
+    // Gibt es zwei Herde, nimmt der Planer den ersten. Sortiert, damit es immer derselbe ist.
+    private async Task<IReadOnlyList<Station>> LoadStationsAsync(CancellationToken ct) =>
+        await db.Stations.AsNoTracking().WithParts().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
+
+    private IReadOnlyList<string> FindProblems(
+        IReadOnlyList<PlannedStep> steps, IReadOnlyList<Station> stations, IReadOnlyDictionary<Guid, ProductDto> products) =>
+        !gateway.IsConnected && steps.OfType<UseStation>().Any()
+            ? [T("Keine Verbindung zu den Stationen (MQTT-Broker). Siehe src/docu/simulated-kitchen.md.")]
+            : KitchenPlanner.FindProblems(steps, stations, products, gateway.GetState);
 }

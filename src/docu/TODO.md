@@ -1,6 +1,6 @@
 # TODO — offene Punkte
 
-Stand: 2026-12-24. Reihenfolge = Vorschlag. Legende: 🔴 kaputt · 🟡 wichtig · ⚪ später
+Stand: 2026-12-25. Reihenfolge = Vorschlag. Legende: 🔴 kaputt · 🟡 wichtig · ⚪ später
 
 ## 0. 🔴 Zertifikat einrichten — du selbst
 
@@ -53,6 +53,8 @@ Entscheidung vom 2026-11-19. Die Android-App mit MAUI ist damit gestrichen. Vorb
   zweites Band mit Übergabe.
 - **Vorbereiten:** Was erst geschnitten werden muss, bringt das Band zu einem Platz für den Menschen und danach zum Topf.
 - **Gleichzeitig arbeiten:** Sauce wärmen, während die Nudeln kochen. Braucht mehrere Töpfe im `KitchenPlanner`.
+- **Dosen auskippen und rühren mit einem Greifer** an einer Schiene, statt mit dem Kipper am Band. Er wird dann auch schmutzig (`Hygiene.cs`).
+- **Gewürze und Öl:** ein gemeinsames Gewürzkarussell statt einer Station pro Zutat.
 - **Laufenden Job speichern**, damit er einen Neustart der Api übersteht.
 
 ## 6. ⚪ Ideen
@@ -69,7 +71,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 - ✅ 3D-Küche: Schränke mit eigenem Inhalt, Band mit Dosen, Wasseranschluss mit Ventil und Durchflussmesser, Probelauf, drei einfache
   Rezepte, Standardküche per Knopf, Bandmotor mit Gewicht und Drehmoment, Fächer auf Schienen, Aufzug, Topfschrank,
-  virtuelle ESP32 mit Pins → [`simulated-kitchen.md`](simulated-kitchen.md).
+  virtuelle ESP32 mit Pins, nummerierte Töpfe und Dosen mit Hygiene-Stufen, Spülmaschine und "Aufräumen" → [`simulated-kitchen.md`](simulated-kitchen.md).
 - ✅ HTTPS in nginx mit eigenem Zertifikat → [`https.md`](https.md).
 - ✅ Umstieg auf .NET 11.
 - ✅ Nur noch nginx ist von außen erreichbar, drei getrennte Netze für Oberfläche, Geräte und Datenbank → [`README.md`](README.md), "Sicherheit".

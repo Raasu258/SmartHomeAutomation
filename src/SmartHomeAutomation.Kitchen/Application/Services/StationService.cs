@@ -7,6 +7,7 @@ using SmartHomeAutomation.Kitchen.Application.Cooking;
 using SmartHomeAutomation.Kitchen.Application.Mappings;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 using SmartHomeAutomation.SharedKernel;
@@ -16,12 +17,14 @@ namespace SmartHomeAutomation.Kitchen.Application.Services;
 internal sealed class StationService(
     KitchenDbContext db, IProductCatalog catalog, IStationGateway gateway, IKitchenRunner runner, KitchenClock clock) : IStationService
 {
+    private const int BoxesInNewStorage = 3;
+
     public async Task<KitchenLiveDto> GetLiveAsync(CancellationToken ct = default)
     {
         var stations = (await LoadAsync(ct))
             .Select(s => new LiveStationDto(s, s.Kind.IsDevice(), Translate(gateway.GetState(s.Id))))
             .ToList();
-        return new KitchenLiveDto(gateway.IsConnected, clock.Speed, stations, runner.Current);
+        return new KitchenLiveDto(gateway.IsConnected, clock.Speed, stations, await LoadVesselsAsync(ct), runner.Current);
     }
 
     public async Task<KitchenLayout> GetLayoutAsync(CancellationToken ct = default)
@@ -40,6 +43,7 @@ internal sealed class StationService(
 
         var station = new Station(
             request.Name, request.Kind, request.Placement, request.IsSimulated, request.ProductId, request.Capacity, request.Drive);
+        await FillWithVesselsAsync(station, ct);
         db.Stations.Add(station);
         await SaveAsync(station, ct);
         return await ToDtoAsync(station.Id, ct);
@@ -109,7 +113,7 @@ internal sealed class StationService(
     public async Task CreateDefaultAsync(IReadOnlyDictionary<string, Guid> productIds, bool replace = false, CancellationToken ct = default)
     {
         EnsureNotCooking();
-        var existing = await db.Stations.ToListAsync(ct);
+        var existing = await db.Stations.WithParts().ToListAsync(ct);   // mit Töpfen und Dosen, ihre Nummern werden gleich neu vergeben
         if (existing.Count > 0 && !replace)
             throw new ConflictException(T("In der Küche steht schon etwas."));
 
@@ -127,7 +131,7 @@ internal sealed class StationService(
 
         var allowed = action switch
         {
-            StationAction.Refill => station.Kind is StationKind.Doser or StationKind.PotStorage,
+            StationAction.Refill => station.Kind == StationKind.Doser,
             StationAction.Reset => station.Kind.IsDevice(),
             StationAction.Break => station.IsSimulated,
             StationAction.CutWater or StationAction.Leak => station is { IsSimulated: true, Kind: StationKind.Water },
@@ -166,6 +170,27 @@ internal sealed class StationService(
         await db.SaveChangesAsync(ct);
         if (station.Kind.IsDevice() && !station.IsSimulated)
             clock.Speed = 1;   // siehe ChangeSpeedAsync
+    }
+
+    // Ein neuer Schrank ohne Dosen könnte nichts herausgeben.
+    private async Task FillWithVesselsAsync(Station station, CancellationToken ct)
+    {
+        var isForPots = station.Kind == StationKind.PotStorage;
+        if (!isForPots && !station.Kind.IsStorage())
+            return;
+        var kind = isForPots ? VesselKind.Pot : VesselKind.Box;
+        var count = isForPots ? station.CountPlaces(isFrozen: false)!.Value : Math.Min(BoxesInNewStorage, station.CountPlaces(isFrozen: false)!.Value);
+        var number = await db.NextVesselNumberAsync(kind, ct);
+        for (var i = 0; i < count; i++)
+            station.AddVessel(kind, number + i);
+    }
+
+    private async Task<IReadOnlyList<VesselDto>> LoadVesselsAsync(CancellationToken ct)
+    {
+        var vessels = await db.Vessels.AsNoTracking().OrderBy(v => v.Kind).ThenBy(v => v.Number).ToListAsync(ct);
+        var products = await catalog.GetByIdsAsync(vessels.SelectMany(v => v.Contents), ct);
+        return vessels.Select(v => new VesselDto(v.Id, v.Kind, v.Number, v.StationId, v.Slot, v.Soil,
+            v.Contents.Select(id => RecipeMappings.NameOf(id, products)).ToList(), v.UsedAt)).ToList();
     }
 
     // Wer überhaupt ein Produkt braucht, prüft die Entity. Ob es das gibt, weiß nur der Katalog.

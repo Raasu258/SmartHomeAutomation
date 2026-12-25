@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { KitchenScene } from './scene.js';
 import { CookPanel, isActive } from './cookPanel.js';
+import { DishesPanel } from './dishesPanel.js';
 import { BuildPanel } from './buildPanel.js';
 import { el } from './dom.js';
 import { t, translatePage } from '../../lang/language.js';
@@ -14,6 +15,7 @@ const $ = id => document.getElementById(id);
 translatePage();
 const scene = createScene();
 const cook = new CookPanel($('cook'), act, new URLSearchParams(location.search).get('job'));
+const dishes = new DishesPanel($('dishes'), act, () => openTab('cook'));
 const build = new BuildPanel($('build'), act, scene);
 
 let changes = 0;         // zählt eigene Änderungen, siehe refresh
@@ -39,7 +41,7 @@ function select(id) {
 }
 
 function openTab(name) {
-    for (const tab of ['cook', 'build']) {
+    for (const tab of ['cook', 'dishes', 'build']) {
         $(tab).hidden = tab !== name;
         $(`tab-${tab}`).setAttribute('aria-selected', tab === name);
     }
@@ -76,6 +78,7 @@ async function refresh() {
         // Erst die Bedienfelder: select() braucht dort schon die neue Station.
         build.show(live);
         cook.show(live);
+        dishes.show(live);
         scene?.show(live);
         setConnection(live.isConnected ? t('verbunden') : t('MQTT aus: nur von Hand'), live.isConnected);
 
@@ -110,6 +113,7 @@ function toast(message) {
 }
 
 $('tab-cook').onclick = () => openTab('cook');
+$('tab-dishes').onclick = () => openTab('dishes');
 $('tab-build').onclick = () => openTab('build');
 $('stop').onclick = () => act(api.stop());
 if (scene) {

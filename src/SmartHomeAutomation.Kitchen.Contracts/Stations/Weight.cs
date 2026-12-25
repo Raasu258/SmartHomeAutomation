@@ -6,7 +6,8 @@ namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 public static class Weight
 {
     public const double Pot = 1000;   // leer
-    public const double Box = 150;    // leer
+    public const double Box = 250;    // leer, Edelstahl
+    public const double MaxInBox = 1000;   // 1 l. Mehr kommt in mehreren Dosen
 
     // Ein Milliliter wiegt hier immer ein Gramm. Stück ist grob geschätzt: eine Tomate, ein Ei mit Schale.
     public static double GramsPer(MeasuringUnit? unit) => unit switch

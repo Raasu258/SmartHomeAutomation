@@ -4,6 +4,7 @@ using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Cooking;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Tests.Application;
@@ -197,13 +198,45 @@ public class KitchenPlannerTests
         var plan = Plan();
 
         Assert.Empty(plan.OfType<AskPerson>());
-        var commands = plan.OfType<UseStation>().TakeLast(2).ToList();
+        var commands = plan.OfType<UseStation>().TakeLast(3).ToList();
         Assert.Equal((fridge.Id, StationAction.Fetch), (commands[0].StationId, commands[0].Command.Action));   // der mit mehr
         Assert.Equal((cheese.ProductId, 100m, MeasuringUnit.Gram),
             (commands[0].Command.ProductId, commands[0].Command.Amount, commands[0].Command.Unit));
         Assert.Equal((belt.Id, StationAction.EmptyBox, fridge.Id, hob.Id),
             (commands[1].StationId, commands[1].Command.Action, commands[1].Command.FromStationId, commands[1].Command.TargetStationId));
         Assert.Equal("100 g Käse aus 'Kühlschrank' holen", commands[0].Text);
+        Assert.Equal((1, 2), (commands[0].Command.BoxSlot, commands[0].Command.Slot));   // die Dose stand schon da
+        Assert.Equal((fridge.Id, StationAction.Store, 1), (commands[2].StationId, commands[2].Command.Action, commands[2].Command.Slot));
+    }
+
+    // In eine Dose passt ein Kilo.
+    [Fact]
+    public void LargeAmounts_ComeInSeveralBoxes()
+    {
+        var rice = AddIngredient("Reis", 2.5m, MeasuringUnit.Kilogram, defaultUnit: MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Heat(80, 60), Dose(rice, 2.5m)]);
+        Add("Band", StationKind.Transporter);
+        Add("Herd", StationKind.Hob);
+        Add("Schrank", StationKind.Cupboard).Store(rice.ProductId, 5000);
+
+        var plan = Plan();
+
+        Assert.Equal([1000m, 1000m, 500m], plan.OfType<UseStation>().Where(s => s.Command.Action == StationAction.Fetch).Select(s => s.Command.Amount!.Value));
+        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState()));
+    }
+
+    [Fact]
+    public void StorageWithoutABox_CannotHandOutAnything()
+    {
+        var rice = AddIngredient("Reis", 200, MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Heat(80, 60), Dose(rice, 200)]);
+        Add("Band", StationKind.Transporter);
+        Add("Herd", StationKind.Hob);
+        var cupboard = new Station("Schrank", StationKind.Cupboard, new Placement(0, 0, 0, 0, 1, 1, 1));
+        cupboard.Store(rice.ProductId, 1000);
+        _stations.Add(cupboard);
+
+        Assert.Equal("Von Hand zugeben: 200 g Reis. In 'Schrank' steht keine Dose", Assert.Single(Plan().OfType<AskPerson>()).Text);
     }
 
     // Voll hinunter, leer wieder hinauf.
@@ -228,8 +261,9 @@ public class KitchenPlannerTests
                 (lift.Id, StationAction.Carry, cupboard.Id, belt.Id),
                 (belt.Id, StationAction.EmptyBox, lift.Id, hob.Id),
                 (lift.Id, StationAction.Carry, belt.Id, cupboard.Id),
+                (cupboard.Id, StationAction.Store, null, null),
             ],
-            plan.OfType<UseStation>().TakeLast(4).Select(s => (s.StationId, s.Command.Action, s.Command.FromStationId, s.Command.TargetStationId)));
+            plan.OfType<UseStation>().TakeLast(5).Select(s => (s.StationId, s.Command.Action, s.Command.FromStationId, s.Command.TargetStationId)));
         Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState()));
 
         lift.Change(lift.Name, lift.Placement, true, null, null, new MotorDrive(0.1, 0.2));
@@ -245,6 +279,7 @@ public class KitchenPlannerTests
         Add("Herd", StationKind.Hob);
         var lift = Add("Aufzug", StationKind.Lift, placement: new Placement(-1.17, 0, 0, 0, 0.32, 2.3, 0.4));
         var pots = Add("Topfschrank", StationKind.PotStorage, placement: new Placement(-0.6, 0, 0, 0, 0.8, 0.86, 0.6));
+        pots.AddVessel(VesselKind.Pot, number: 1);
 
         var plan = Plan();
 
@@ -254,11 +289,27 @@ public class KitchenPlannerTests
                 (lift.Id, StationAction.Carry, pots.Id, belt.Id),
             ],
             plan.OfType<UseStation>().Take(2).Select(s => (s.StationId, s.Command.Action, s.Command.FromStationId, s.Command.TargetStationId)));
-        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Level: 1)));
-        Assert.Contains("'Topfschrank' reicht nicht: 0 von 1", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Level: 0))));
+        Assert.Empty(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState()));
 
         lift.Change(lift.Name, lift.Placement, true, null, null, new MotorDrive(0.3, 0.2));   // für eine Dose genug, für einen Topf nicht
-        Assert.Contains("'Aufzug' ist zu schwach", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Level: 1))));
+        Assert.Contains("'Aufzug' ist zu schwach", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState())));
+    }
+
+    // Zwei Rezepte hintereinander: Es wird genau einmal gefragt, mit und ohne Topfschrank.
+    [Theory]
+    [InlineData(false, "'Nudeln' ist fertig. Essen entnehmen.")]
+    [InlineData(true, "Topf 1 bei 'Herd' leeren und leer wieder hinstellen")]
+    public void BetweenTwoRecipes_SomeoneEmptiesThePot(bool hasPotStorage, string expected)
+    {
+        var second = new Recipe("Reis", "test", servings: 2);
+        foreach (var recipe in new[] { _recipe, second })
+            recipe.ChangeMachineRecipe([Heat(80, 60)]);
+        Add("Band", StationKind.Transporter);
+        Add("Herd", StationKind.Hob);
+        if (hasPotStorage)
+            Add("Topfschrank", StationKind.PotStorage).AddVessel(VesselKind.Pot, number: 1);
+
+        Assert.Equal(expected, Assert.Single(Plan(servings: 2, _recipe, second).OfType<AskPerson>()).Text);
     }
 
     [Theory]
@@ -319,13 +370,16 @@ public class KitchenPlannerTests
     private static MachineStepInput Heat(int temperature, int seconds, int? power = null) =>
         new(MachineStepKind.Heat, TargetTemperature: temperature, Seconds: seconds, Power: power);
 
-    private IReadOnlyList<PlannedStep> Plan(int servings = 2)
+    private IReadOnlyList<PlannedStep> Plan(int servings = 2) => Plan(servings, _recipe);
+
+    private IReadOnlyList<PlannedStep> Plan(int servings, params Recipe[] recipes)
     {
         var job = new Job("Abendessen", DateTime.UtcNow);
         // Die Navigation Recipe füllt sonst EF beim Laden.
-        typeof(JobItem).GetProperty(nameof(JobItem.Recipe), BindingFlags.Public | BindingFlags.Instance)!
-            .SetValue(job.AddRecipe(_recipe.Id, servings), _recipe);
-        return KitchenPlanner.Plan(job, _stations, _products);
+        foreach (var recipe in recipes)
+            typeof(JobItem).GetProperty(nameof(JobItem.Recipe), BindingFlags.Public | BindingFlags.Instance)!
+                .SetValue(job.AddRecipe(recipe.Id, servings), recipe);
+        return KitchenPlanner.Plan(job, _stations, _products, DateTime.UtcNow);
     }
 
     private Ingredient AddIngredient(string name, decimal amount, MeasuringUnit unit, MeasuringUnit? defaultUnit = null,
@@ -342,6 +396,8 @@ public class KitchenPlannerTests
     {
         var station = new Station(name, kind, placement ?? new Placement(0, 0, 0, 0, 1, 1, 1), productId: productId,
             capacity: kind == StationKind.Doser ? 5000 : null);
+        if (kind.IsStorage())
+            station.AddVessel(VesselKind.Box, number: _stations.Count);
         _stations.Add(station);
         return station;
     }

@@ -19,6 +19,7 @@ internal sealed class StationConfiguration : IEntityTypeConfiguration<Station>
         builder.ComplexProperty(s => s.Drive);   // ebenso, beide Spalten leer = kein Motor
 
         builder.HasMany(s => s.Contents).WithOne().HasForeignKey(i => i.StationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(s => s.Vessels).WithOne().HasForeignKey(v => v.StationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(s => s.Wires).WithOne().HasForeignKey(w => w.StationId).OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(s => s.ProductId);   // für "Wird das Produkt noch verwendet?"

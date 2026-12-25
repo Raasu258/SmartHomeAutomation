@@ -15,6 +15,9 @@ public interface IKitchenRunner
     // isTest = Probelauf: reserviert und bucht nichts, der Job bleibt geplant. Geht nur, wenn alle Geräte simuliert sind.
     Task<RunDto?> StartAsync(Guid jobId, bool isTest = false, CancellationToken ct = default);
 
+    // Spült alles Schmutzige und räumt es ein. ConflictException, wenn schon alles sauber ist oder gerade gekocht wird.
+    Task<RunDto> StartCleaningAsync(CancellationToken ct = default);
+
     // Antwort des Nutzers, wenn die Küche wartet (WaitingForPerson, Faulted).
     RunDto Decide(RunDecisionRequest request);
 

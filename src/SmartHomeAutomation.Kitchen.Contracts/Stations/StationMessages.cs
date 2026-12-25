@@ -39,11 +39,15 @@ public enum StationAction
     Dose,       // Amount in der Einheit der Station
     Heat,       // auf TargetTemperature bringen, dann Seconds lang halten, dann ausschalten
     Mix,        // Seconds lang rühren
-    TakePot,    // Topfschrank: leeren Topf herausgeben. Ohne Topfschrank steht er am Anfang des Bands bereit
-    MovePot,    // Topf zu TargetStationId bringen
-    Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und aufs Band stellen. Slot: welches Fach, IsFrozen: aus dem Gefrierfach
-    EmptyBox,   // Band: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank oder Aufzug) bringen
+    TakePot,    // Topfschrank, Spülmaschine: Topf vom Platz Slot herausgeben. Band (ohne Topfschrank): er steht am Anfang bereit
+    TakeBox,    // Spülmaschine: Dose vom Platz Slot herausgeben
+    MovePot,    // Band: Topf zu TargetStationId bringen. IsEmpty: Jemand hat ihn gerade geleert, er steht leer bei FromStationId
+    MoveBox,    // Band: leere Dose zu TargetStationId bringen
+    Fetch,      // Schrank: Amount (in Unit) von ProductId in eine Dose füllen und herausgeben. BoxSlot: Fach der Dose, Slot: Fach der Zutat, IsFrozen: aus dem Gefrierfach
+    EmptyBox,   // Band: die Dose in den Topf bei TargetStationId kippen, dann leer zu FromStationId (Schrank, Aufzug oder Spülmaschine) bringen
     Carry,      // Aufzug: was bei FromStationId bereitsteht, zu TargetStationId bringen. Eins davon ist das Band
+    Store,      // Schränke, Spülmaschine: hereinholen, was vor der Luke steht, und auf Platz Slot stellen
+    Wash,       // Spülmaschine: Korb hinunter, Seconds lang spülen, Korb hinauf, trocknen
 
     // Wirkt sofort, ohne StationResult.
     Stop,       // sofort alles aus. Ein laufender Befehl endet mit Succeeded = false.
@@ -70,13 +74,16 @@ public sealed record StationCommand(
     Guid? ProductId = null,
     MeasuringUnit? Unit = null,
     bool? IsFrozen = null,
-    int? Slot = null)
+    int? Slot = null,
+    int? BoxSlot = null,
+    bool? IsEmpty = null)
 {
     public static StationCommand New(
         StationAction action, decimal? amount = null, int? targetTemperature = null, int? seconds = null,
         Guid? targetStationId = null, int? power = null, Guid? fromStationId = null, Guid? productId = null, MeasuringUnit? unit = null,
-        bool? isFrozen = null, int? slot = null) =>
-        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit, isFrozen, slot);
+        bool? isFrozen = null, int? slot = null, int? boxSlot = null, bool? isEmpty = null) =>
+        new(Guid.CreateVersion7(), action, amount, targetTemperature, seconds, targetStationId, power, fromStationId, productId, unit, isFrozen, slot,
+            boxSlot, isEmpty);
 }
 
 // Dosed: Wie viel beim Dosieren wirklich im Topf gelandet ist, auch wenn es schiefging. Nur dann darf man wiederholen.
@@ -84,9 +91,9 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 
 // CommandId: woran die Station gerade arbeitet. Null = frei. Daran merkt die Steuerung, wenn ein Gerät neu gestartet ist
 // und seinen Befehl vergessen hat.
-// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand, Topfschrank: Töpfe), PotX/PotY/PotZ und Box (wo Topf und Dose sind, meldet das Gerät, bei dem sie gerade sind),
+// Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotY/PotZ und Box (wo Topf und Dose sind, meldet das Gerät, bei dem sie gerade sind),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
-// Height (Aufzug): Boden der Kabine über dem Fußboden.
+// Height: Boden der Kabine (Aufzug) oder des Korbs (Spülmaschine) über dem Fußboden.
 // Rail (Schränke): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(

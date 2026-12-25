@@ -5,7 +5,7 @@ namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 
 // Zustand eines laufenden Jobs. Zwei Seiten greifen gleichzeitig darauf zu, deshalb das Lock:
 // der KitchenRunner arbeitet die Schritte ab, und Requests lesen den Stand oder schicken eine Entscheidung.
-internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<PlannedStep> steps, bool isTest = false)
+internal sealed class KitchenRun(Guid? jobId, string jobName, IReadOnlyList<PlannedStep> steps, bool isTest = false)
 {
     private readonly Lock _lock = new();
     private readonly DateTime _startedAt = DateTime.UtcNow;
@@ -16,7 +16,7 @@ internal sealed class KitchenRun(Guid jobId, string jobName, IReadOnlyList<Plann
     private bool _canRetry;
     private TaskCompletionSource<RunDecision>? _decision;   // gesetzt, solange auf den Nutzer gewartet wird
 
-    public Guid JobId => jobId;
+    public Guid? JobId => jobId;   // null = Aufräumen
     public bool IsTest => isTest;
     public IReadOnlyList<PlannedStep> Steps => steps;
 

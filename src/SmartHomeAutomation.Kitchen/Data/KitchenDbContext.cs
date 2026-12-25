@@ -16,6 +16,7 @@ internal sealed class KitchenDbContext(DbContextOptions<KitchenDbContext> option
     public DbSet<ShoppingItem> ShoppingItems => Set<ShoppingItem>();
     public DbSet<Station> Stations => Set<Station>();
     public DbSet<StoredItem> StoredItems => Set<StoredItem>();
+    public DbSet<Vessel> Vessels => Set<Vessel>();
     public DbSet<Wire> Wires => Set<Wire>();
     public DbSet<StoredImage> Images => Set<StoredImage>();
 

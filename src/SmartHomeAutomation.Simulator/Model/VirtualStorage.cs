@@ -4,7 +4,8 @@ namespace SmartHomeAutomation.Simulator.Model;
 
 // Schrank, Kühlschrank, Gefrierschrank oder Kombi:
 //
-//   Fach zur Luke fahren → Menge in eine Dose füllen → Dose hinausschieben, aufs Band oder zum Aufzug
+//   Fetch:  leere Dose greifen → Fach mit der Zutat zur Luke fahren → Menge hineinfüllen → hinausschieben, aufs Band oder zum Aufzug
+//   Store:  freies Fach zur Luke fahren → leere Dose hereinholen
 //
 // Wie viel noch da ist und in welchem Fach, weiß die Steuerung (Station.Contents). Hier zählt, wie kalt es ist und wie
 // lange es dauert.
@@ -17,6 +18,7 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
     private readonly Rail _freezerRail = new();   // nur Kombi: zwei Fächer, zwei Schienen
     private double _filled;                       // Gramm
     private TimeSpan _pushed;
+    private bool _hasBox;
 
     protected override bool NeedsPot => false;
 
@@ -33,19 +35,35 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
     };
 
     protected override bool CanDo(StationCommand command) =>
-        command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null, Slot: > 0 };
+        command is { Action: StationAction.Fetch, ProductId: not null, Amount: > 0, Unit: not null, Slot: > 0 } or { Action: StationAction.Store, Slot: > 0 };
 
     protected override string? Missing(StationCommand command) =>
-        Kitchen.FindAccess(Layout) is { IsConnected: false } ? Mark("Von hier führt kein Weg zum Band.") : null;
+        Kitchen.FindAccess(Layout) is { IsConnected: false } ? Mark("Von hier führt kein Weg zum Band.")
+        : command.Action == StationAction.Store && Kitchen.WaitingFor(Layout) is not Box ? Mark("Vor der Luke steht nichts.")
+        : null;
 
-    protected override void Start(StationCommand command) => (_filled, _pushed) = (0, TimeSpan.Zero);
+    protected override void Start(StationCommand command) => (_filled, _pushed, _hasBox) = (0, TimeSpan.Zero, command.BoxSlot is null);
 
     protected override void Work(StationCommand command, TimeSpan time)
     {
-        var isFrozen = command.IsFrozen == true;
-        var places = Carousel.PlacesIn(Layout.Kind, Layout.Placement.Width, Layout.Placement.Height, isFrozen)!.Value;
-        if (!RailFor(isFrozen).MoveTo(command.Slot!.Value, Math.Max(places, command.Slot.Value), time))
+        if (!_hasBox)
+        {
+            _hasBox = MoveRail(isFrozen: false, command.BoxSlot!.Value, time);   // Dosen stehen bei der Kombi im Kühlteil
             return;
+        }
+        var isFrozen = command.IsFrozen == true;
+        if (!MoveRail(isFrozen, command.Slot!.Value, time))
+            return;
+        if (command.Action == StationAction.Store)
+        {
+            _pushed += time;
+            if (_pushed < PushingTime)
+                return;
+            if (Kitchen.WaitingFor(Layout) is { } box)
+                Kitchen.PutAway(box);
+            Finish();
+            return;
+        }
 
         var grams = (double)command.Amount!.Value * Weight.GramsPer(command.Unit);
         if (_filled < grams)
@@ -85,5 +103,10 @@ internal sealed class VirtualStorage(LayoutStation layout, SimulatedKitchen kitc
 
     private static double StepsPerSecond => StepperMotor.StepsPerSecond(Carousel.Speed);
 
-    private Rail RailFor(bool isFrozen) => IsCombination && isFrozen ? _freezerRail : _rail;
+    // true = das Fach steht an der Luke
+    private bool MoveRail(bool isFrozen, int slot, TimeSpan time)
+    {
+        var places = Carousel.PlacesIn(Layout.Kind, Layout.Placement.Width, Layout.Placement.Height, isFrozen)!.Value;
+        return (IsCombination && isFrozen ? _freezerRail : _rail).MoveTo(slot, Math.Max(places, slot), time);
+    }
 }

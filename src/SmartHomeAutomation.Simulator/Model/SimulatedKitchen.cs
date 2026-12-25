@@ -13,7 +13,7 @@ internal sealed class SimulatedKitchen
     private readonly Queue<(Guid StationId, StationResult Result)> _results = new();
     private IReadOnlyList<LayoutStation> _layout = [];
 
-    public Pot Pot { get; private set; } = new();
+    public Pot Pot { get; private set; } = new();   // der, mit dem gerade gekocht wird
 
     // Wo der Topf steht. null = unterwegs oder noch keiner geholt.
     public Guid? PotAt { get; set; }
@@ -29,6 +29,26 @@ internal sealed class SimulatedKitchen
 
     public BeltAccess? FindAccess(LayoutStation station) => BeltPlacement is not { } belt ? null
         : BeltAccess.Find(station.Kind, station.Placement, belt, _layout.Where(s => s.Kind == StationKind.Lift).Select(s => (s.Id, s.Placement)));
+
+    // Was station hereinholen kann: Es steht schon an ihrer Luke oder auf dem Band genau davor.
+    public Cargo? WaitingFor(LayoutStation station)
+    {
+        if (CargoAt(station.Id) is { } atHatch)
+            return atHatch;
+        if (Belt is not { } belt)
+            return null;
+        var place = HandoverPoint(belt, station);
+        return IsThere(Box) ? Box : IsThere(Pot) && PotAt is null ? Pot : null;
+
+        // Vielleicht ist es schon halb vom Band geschoben. Entscheidend ist, von welcher Stelle.
+        bool IsThere(Cargo? cargo)
+        {
+            if (cargo?.HolderId != belt.Id)
+                return false;
+            var (x, z) = BeltTrack.Of(belt.Placement).ClosestTo(cargo.Position.X, cargo.Position.Z);
+            return new Point(x, place.Y, z).DistanceTo(place) < 0.001;
+        }
+    }
 
     // Ein Schrank ist fertig: Steht er am Band, schiebt er es gleich darauf. Sonst wartet es an der Luke auf den Aufzug.
     public void HandOver(Cargo cargo, LayoutStation from)
@@ -63,6 +83,15 @@ internal sealed class SimulatedKitchen
 
     // Der alte Topf und eine liegen gebliebene Dose sind damit weg, wie wenn jemand die Küche aufgeräumt hätte.
     public void TakeNewPot() => (Pot, PotAt, Box) = (new Pot(), null, null);
+
+    // Im Schrank oder im Korb. Ab da merkt sich nur noch die Steuerung, wo er steht.
+    public void PutAway(Cargo cargo)
+    {
+        if (cargo == Box)
+            Box = null;
+        else
+            (Pot, PotAt) = (new Pot(), null);
+    }
 
     public LayoutStation? FindInLayout(Guid id) => _layout.FirstOrDefault(s => s.Id == id);
 
@@ -143,6 +172,7 @@ internal sealed class SimulatedKitchen
         StationKind.Transporter => new VirtualTransporter(layout, this),
         StationKind.Lift => new VirtualLift(layout, this),
         StationKind.PotStorage => new VirtualPotStorage(layout, this),
+        StationKind.Dishwasher => new VirtualDishwasher(layout, this),
         StationKind.Controller => new VirtualController(layout, this),
         StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer => new VirtualStorage(layout, this),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout.Kind, "Kein Gerät.")

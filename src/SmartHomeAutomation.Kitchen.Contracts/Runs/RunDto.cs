@@ -1,10 +1,11 @@
 namespace SmartHomeAutomation.Kitchen.Contracts.Runs;
 
 // Ein Job, der gerade auf den Stationen gekocht wird (oder der letzte, der es wurde).
+// JobId null: Es wird aufgeräumt (IKitchenRunner.StartCleaningAsync), dann ist JobName leer.
 // CurrentStep: Index in Steps. Am Ende gleich Steps.Count.
 // Message: was gerade zu tun ist oder schiefging. CanRetry: false, wenn niemand weiß, wie viel schon im Topf ist.
 public sealed record RunDto(
-    Guid JobId, string JobName, DateTime StartedAt, RunStatus Status,
+    Guid? JobId, string JobName, DateTime StartedAt, RunStatus Status,
     int CurrentStep, IReadOnlyList<RunStepDto> Steps, string? Message, bool CanRetry, bool IsTest);
 
 // Ein Punkt der Checkliste. StationId: wer ihn ausführt. Null = ein Mensch (IsByHand), oder es vergeht nur Zeit.

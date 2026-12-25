@@ -81,7 +81,7 @@ export class CookPanel {
 
         // Den Namen des Rezepts nur dazuschreiben, wenn der Job mehrere hat.
         const several = run.steps.some(s => s.recipeName !== run.steps[0].recipeName);
-        const heading = step => !step ? null : !step.recipeStep ? step.recipeName
+        const heading = step => !step ? null : !step.recipeStep ? step.recipeName || null
             : several ? `${step.recipeName} · ${step.recipeStep}` : step.recipeStep;
         const steps = el('ol', { className: 'steps' }, ...run.steps.flatMap((step, i) => [
             heading(step) === heading(run.steps[i - 1]) ? null : el('li', { className: 'heading', textContent: heading(step) }),
@@ -90,7 +90,7 @@ export class CookPanel {
                 textContent: step.text,
             }),
         ]));
-        this.#run.replaceChildren(el('h2', {}, run.isTest ? t`${run.jobName} (Probelauf)` : run.jobName), this.#createNotice(run) ?? '', steps);
+        this.#run.replaceChildren(el('h2', {}, !run.jobId ? t('Aufräumen') : run.isTest ? t`${run.jobName} (Probelauf)` : run.jobName), this.#createNotice(run) ?? '', steps);
         steps.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
     }
 
@@ -109,7 +109,7 @@ export class CookPanel {
             case 'Finished':
                 return notice('good', t('Fertig'), run.message ?? t('Die Zutaten sind abgebucht.'));
             case 'Stopped':
-                return notice('bad', t('Gestoppt'), run.message, run.isTest ? null :
+                return notice('bad', t('Gestoppt'), run.message, run.isTest || !run.jobId ? null :
                     el('button', { textContent: t('Zum Job'), onclick: () => { location.href = `../jobs/${run.jobId}`; } }));
             default:
                 return null;
@@ -131,7 +131,7 @@ export class CookPanel {
             name.textContent = live.station.name;
             state.textContent = text;
             state.className = `state muted ${tone}`;
-            refill.hidden = !(live.state?.level < (live.station.capacity ?? live.station.places));
+            refill.hidden = !(live.state?.level < live.station.capacity);
             reset.hidden = !live.state?.error && live.state?.pressure !== 0;
         }
     }

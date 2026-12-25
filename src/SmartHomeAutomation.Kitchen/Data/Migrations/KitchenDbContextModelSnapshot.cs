@@ -17,7 +17,7 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224232019_StorageSlots";
+    public override string LastMigrationId => "20261225012042_Vessels";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -317,7 +317,7 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("ProductId")
                     .HasColumnType("uuid");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "Drive", "SmartHomeAutomation.Kitchen.Domain.Entities.Station.Drive#BeltDrive", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Drive", "SmartHomeAutomation.Kitchen.Domain.Entities.Station.Drive#MotorDrive", b1 =>
                     {
                         b1.Property<double>("MaxSpeed")
                             .HasColumnType("double precision");
@@ -401,6 +401,47 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ProductId");
 
                 b.ToTable("StoredItems", "kitchen");
+            });
+
+        modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Vessel", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<List<Guid>>("Contents")
+                    .IsRequired()
+                    .HasColumnType("uuid[]");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("Slot")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Soil")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<Guid>("StationId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StationId");
+
+                b.HasIndex("Kind", "Number")
+                    .IsUnique();
+
+                b.ToTable("Vessels", "kitchen");
             });
 
         modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Wire", b =>
@@ -543,6 +584,15 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Vessel", b =>
+            {
+                b.HasOne("SmartHomeAutomation.Kitchen.Domain.Entities.Station", null)
+                    .WithMany("Vessels")
+                    .HasForeignKey("StationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Wire", b =>
             {
                 b.HasOne("SmartHomeAutomation.Kitchen.Domain.Entities.Station", null)
@@ -585,6 +635,8 @@ partial class KitchenDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SmartHomeAutomation.Kitchen.Domain.Entities.Station", b =>
             {
                 b.Navigation("Contents");
+
+                b.Navigation("Vessels");
 
                 b.Navigation("Wires");
             });

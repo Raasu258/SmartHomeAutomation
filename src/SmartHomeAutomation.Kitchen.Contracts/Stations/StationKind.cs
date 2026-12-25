@@ -17,7 +17,8 @@ public enum StationKind
     Freezer,
     FridgeFreezer, // beides in einem Gerät, zwei Fächer (StoredItem.IsFrozen)
 
-    PotStorage,    // Topfschrank: saubere leere Töpfe, gibt einen nach dem anderen heraus
+    PotStorage,    // Topfschrank: leere Töpfe an einer Schiene
+    Dishwasher,    // Spülmaschine: Der Korb steht oben neben dem Band und fährt zum Spülen hinunter
 
     Controller,    // Steuerung (ESP32): an ihren Pins hängen andere Geräte (Wiring)
 
@@ -40,8 +41,8 @@ public static class StationKinds
     public static bool IsStorage(this StationKind kind) => 
         kind is StationKind.Cupboard or StationKind.Fridge or StationKind.Freezer or StationKind.FridgeFreezer;
 
-    // Stellt etwas aufs Band und muss dafür auf seiner Höhe sein oder einen Aufzug neben sich haben (BeltAccess).
-    public static bool HandsOver(this StationKind kind) => kind.IsStorage() || kind == StationKind.PotStorage;
+    // Stellt etwas aufs Band oder nimmt es herunter und muss dafür auf seiner Höhe sein oder einen Aufzug neben sich haben (BeltAccess).
+    public static bool HandsOver(this StationKind kind) => kind.IsStorage() || kind is StationKind.PotStorage or StationKind.Dishwasher;
 
     // Bewegt den Topf oder Dosen. Sein Motor lässt sich einstellen (MotorDrive).
     public static bool HasDrive(this StationKind kind) => kind is StationKind.Transporter or StationKind.Lift;

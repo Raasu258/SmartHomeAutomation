@@ -16,6 +16,7 @@ export const KINDS = {
     Freezer:     { label: t('Gefrierschrank'), device: true, y: 0,       size: [0.6, COUNTER, 0.65] },
     FridgeFreezer: { label: t('Kühl-Gefrier-Kombi'), device: true, y: 0,  size: [0.6, 1.9, 0.65] },
     PotStorage:  { label: t('Topfschrank'),   device: true,  y: 0,       size: [0.8, 0.86, 0.6] },
+    Dishwasher:  { label: t('Spülmaschine'),  device: true,  y: 0,       size: [0.48, 1.2, 0.52] },
     Controller:  { label: t('Steuerung (ESP32)'), device: true, y: 1.75,  size: [0.16, 0.22, 0.05] },
     Serving:     { label: t('Ausgabe'),       device: false, y: COUNTER, size: [0.32, 0.03, 0.4] },
     Counter:     { label: t('Arbeitsplatte'), device: false, y: 0,       size: [1.2, COUNTER, 0.65] },
@@ -26,7 +27,7 @@ export const KINDS = {
 const metric = new Intl.NumberFormat(culture, { maximumFractionDigits: 2 });
 
 // Stellt etwas aufs Band, direkt oder über einen Aufzug.
-export const handsOver = kind => isStorage(kind) || kind === 'PotStorage';
+export const handsOver = kind => isStorage(kind) || ['PotStorage', 'Dishwasher'].includes(kind);
 
 export const isStorage = kind => ['Cupboard', 'Fridge', 'Freezer', 'FridgeFreezer'].includes(kind);
 
@@ -48,7 +49,7 @@ export function describeState({ station, state }) {
     const parts = [];
     const isMoving = state.motor?.speed > 0;
     if (state.commandId && !isMoving) parts.push(t('arbeitet'));
-    if (state.level != null) parts.push(station.kind === 'PotStorage' ? t`${state.level} Töpfe` : formatAmount(state.level, station.unit));
+    if (state.level != null) parts.push(formatAmount(state.level, station.unit));
     if (state.temperature != null) parts.push(`${Math.round(state.temperature)} °C`);
     if (state.freezerTemperature != null) parts.push(`${Math.round(state.freezerTemperature)} °C`);
     if (isMoving) parts.push(`${metric.format(state.motor.speed)} m/s`, `${metric.format(state.motor.loadKg)} kg`, `${state.motor.effort} %`);

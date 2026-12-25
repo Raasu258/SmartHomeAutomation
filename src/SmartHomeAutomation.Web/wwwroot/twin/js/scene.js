@@ -90,7 +90,8 @@ export class KitchenScene {
                 this.#add(entry, key, exit);
             }
             const item = this.#items.get(station.id);
-            item.live = entry;
+            // Was darin auf einem Platz steht. Was herumfährt, zeichnen #pot und #box.
+            item.live = { ...entry, vessels: live.vessels.filter(v => v.stationId === station.id && v.slot != null) };
             if (this.#drag?.id !== station.id)
                 place(item.group, station.placement);
             this.#updateLabel(item);

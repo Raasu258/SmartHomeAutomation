@@ -3,6 +3,7 @@ using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 
 namespace SmartHomeAutomation.Api.Endpoints;
 
@@ -28,6 +29,10 @@ internal static class StationEndpoints
 
         stations.MapPut("/{id:guid}/contents/{productId:guid}", ChangeContent);
         stations.MapPost("/{id:guid}/contents/copy", CopyStock);
+
+        stations.MapPost("/{id:guid}/vessels", AddVessel);
+        kitchen.MapDelete("/vessels/{id:guid}", DeleteVessel);
+        kitchen.MapPost("/vessels/{id:guid}/washed", WashVessel);
 
         stations.MapPost("/{id:guid}/refill", Refill);
         stations.MapPost("/{id:guid}/reset", Reset);
@@ -72,6 +77,16 @@ internal static class StationEndpoints
     private static async Task<Results<NoContent, NotFound>> CopyStock(
         Guid id, CopyStockRequest request, IStorageContentService service, CancellationToken ct) =>
         await service.CopyStockAsync(id, request.StorageLocationId, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> AddVessel(
+        Guid id, AddVesselRequest request, IVesselService service, CancellationToken ct) =>
+        await service.AddAsync(id, request.Kind, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> DeleteVessel(Guid id, IVesselService service, CancellationToken ct) =>
+        await service.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<NoContent, NotFound>> WashVessel(Guid id, IVesselService service, CancellationToken ct) =>
+        await service.WashAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     // Legt auch die Beispielprodukte an, falls sie fehlen: Ohne Nudeln kein Nudel-Dosierer.
     private static async Task<NoContent> CreateDefault(IProductSeeder products, IStationService service, CancellationToken ct, bool replace = false)

@@ -1,5 +1,6 @@
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Domain.Entities;
 
 namespace SmartHomeAutomation.Kitchen.Application.Cooking;
 
@@ -14,6 +15,8 @@ internal abstract record PlannedStep(PlanSection Section, Func<string> GetText)
 {
     public string Text => GetText();
 
+    // Stand der Töpfe und Dosen, die dieser Schritt verändert hat. Gilt, sobald er geschafft ist (siehe DishPlan).
+    public IReadOnlyList<VesselState> After { get; init; } = [];
 
     public RunStepDto ToDto() => new(Section.Recipe, Text, (this as UseStation)?.StationId, Section.Step, this is AskPerson);
 }

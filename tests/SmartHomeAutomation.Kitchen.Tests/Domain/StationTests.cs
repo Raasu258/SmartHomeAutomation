@@ -1,4 +1,5 @@
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
+using SmartHomeAutomation.Kitchen.Contracts.Vessels;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 using SmartHomeAutomation.SharedKernel;
 
@@ -108,6 +109,27 @@ public class StationTests
         var newcomer = Guid.NewGuid();
         cupboard.Store(newcomer, 100);
         Assert.Equal((3, 2), (cupboard.SlotOf(products[2]), cupboard.SlotOf(newcomer)));
+    }
+
+    // Dosen und Zutaten teilen sich die Schiene. Bei der Kombi stehen Dosen nur im Kühlteil.
+    [Fact]
+    public void Boxes_TakeCompartments_LikeIngredients()
+    {
+        var combi = new Station("Kombi", StationKind.FridgeFreezer, Somewhere with { Width = 0.6, Height = 1.9 });
+
+        Assert.Equal((1, 2), (combi.AddVessel(VesselKind.Box, 1).Slot, combi.AddVessel(VesselKind.Box, 2).Slot));
+        var (milk, peas) = (Guid.NewGuid(), Guid.NewGuid());
+        combi.Store(milk, 500);
+        combi.Store(peas, 500, isFrozen: true);
+
+        Assert.Equal((3, 1), (combi.SlotOf(milk), combi.SlotOf(peas)));
+        Assert.Equal(5, combi.FreeSlots(alsoUsed: [1, 2, 4]).First());
+        Assert.Throws<ConflictException>(() => combi.AddVessel(VesselKind.Pot, 1));
+
+        var freezer = new Station("Truhe", StationKind.Freezer, Somewhere);
+        freezer.AddVessel(VesselKind.Box, 1);
+        freezer.Store(peas, 500);
+        Assert.Equal((2, 3), (freezer.SlotOf(peas), freezer.FreeSlots([1]).First()));
     }
 
     [Fact]

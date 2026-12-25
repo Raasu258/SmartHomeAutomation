@@ -81,6 +81,11 @@ ol.steps li.now::before { content: "▸"; position: absolute; left: 8px; }
 .station .state.bad { color: var(--red); }
 .station .state.busy { color: var(--amber); }
 
+/* Geschirr: Nummer, Ort und Zustand | Knöpfe */
+.dish { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.dish > div { flex: 1; min-width: 0; }
+.dish .clean { color: var(--green); }
+
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, 92vw); padding: 12px 18px; border-radius: 8px; background: var(--red); color: var(--on-color); box-shadow: 0 4px 16px #0006; }
 
 /* Inhalt eines Schranks: Name | Menge | Einheit | Knopf */
