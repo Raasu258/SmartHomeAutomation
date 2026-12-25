@@ -16,7 +16,7 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //
 // Der Strich zwischen Herd und Karussell ist der Abgießer: nur 8 cm breit, sein Arm reicht über beide Herde.
 //
-// Acht Steuerungen (ESP32) an der Wand. Zusammen sind es 108 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
+// Acht Steuerungen (ESP32) an der Wand. Zusammen sind es 111 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
 // steht nur ihre Gruppe.
 //
 // Zwei Herde: Es kochen zwei Töpfe gleichzeitig. Karussell und Auslauf stehen dazwischen und erreichen beide (SwingArm),
@@ -73,9 +73,9 @@ internal static class DefaultKitchen
         stations.Add(Controller(Mark("ESP32 Kühlen"), 0.2, s => s.Kind is StationKind.FridgeFreezer));
         stations.Add(Controller(Mark("ESP32 Töpfe"), 0.4, s => s.Kind is StationKind.PotStorage));
         stations.Add(Controller(Mark("ESP32 Spülen"), 0.6, s => s.Kind is StationKind.Dishwasher));
-        stations.Add(Controller(Mark("ESP32 Kochen"), 0.8, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
+        stations.Add(Controller(Mark("ESP32 Kochen"), 0.8, s => s.Kind.HasArm() || s.Kind is StationKind.Hob));
         stations.Add(Controller(Mark("ESP32 Greifer"), 1.0, s => s.Kind is StationKind.Gripper));
-        stations.Add(Controller(Mark("ESP32 Abgießen"), 1.2, s => s.Kind is StationKind.Drain));
+        stations.Add(Controller(Mark("ESP32 Abgießen & Rühren"), 1.2, s => s.Kind is StationKind.Drain or StationKind.Mixer));
 
         foreach (var (kind, count) in new[] { (VesselKind.Pot, Pots), (VesselKind.Box, Boxes) })
         {

@@ -111,6 +111,7 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // Rollers (Aufzug, Schränke): Die Rollen in der Kabine oder an der Luke laufen und bewegen, was darauf steht. 1 = hinaus, -1 = herein.
 // Rail (Gewürzkarussell): welcher Platz gerade vorne steht, siehe Carousel.
 // Arm (Gewürzkarussell, Auslauf, Abgießer): wohin der Arm zeigt, in Grad (SwingArm).
+// Spoon (Gewürzkarussell): was der Löffel gerade macht (Carousel).
 // Strainer (Abgießer): wo das Sieb ist (DrainArm).
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(
@@ -133,7 +134,8 @@ public sealed record StationState(
     double? Hatch = null,
     double? Height = null,
     double? Arm = null,
-    StrainerState? Strainer = null);
+    StrainerState? Strainer = null,
+    SpoonState? Spoon = null);
 
 // Along, Height, Reach: siehe ShelfGrid.
 // Container: Der Behälter aus diesem Fach (IsFrozen: im Gefrierteil) ist gerade auf der Gabel.
@@ -142,6 +144,9 @@ public sealed record StationState(
 public sealed record ShuttleState(double Along, double Height, double Reach, int? Container, bool IsFrozen, int? Taken, bool TakenIsFrozen, bool IsPouring);
 
 public sealed record GripperState(double Along, double Side, double Height, bool IsClosed, bool IsPouring);
+
+// Tilt: 0 = aufrecht, 180 = umgedreht, in Grad.
+public sealed record SpoonState(double Tilt, double Grams, bool IsFilling, bool IsPouring);
 
 // Reach: wie weit der Arm ausgefahren ist, Height: Unterkante des Siebs über dem Fuß der Station.
 public sealed record StrainerState(double Reach, double Height, bool IsPumping, bool IsRinsing);
@@ -154,9 +159,10 @@ public sealed record PotState(double X, double Y, double Z, Guid? At, double Til
 // Along: wo er am Band steht, Reach: wie weit sein Arm ausgefahren ist, Side: auf welcher Seite er fährt (1 = vorne).
 public sealed record SliderState(double Along, double Reach, int Side, bool IsHolding);
 
+// IsLiquid: nur fürs Bild, ob es fließt oder rieselt.
 // ProductId: Es ist keine Dose, sondern der Behälter mit dieser Zutat. Tilt: so schräg hält ihn der Greifer, in Grad. IsTipping: Das
 // Band kippt die Dose aus, weil es keinen Greifer gibt.
-public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool IsTipping, double Tilt = 0, Guid? ProductId = null);
+public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool IsTipping, double Tilt = 0, Guid? ProductId = null, bool IsLiquid = false);
 
 // Antrieb von Band oder Aufzug. Speed in m/s, Effort: wie viel Prozent seiner Kraft der Motor gerade braucht.
 public sealed record MotorState(double Speed, double LoadKg, double Effort);

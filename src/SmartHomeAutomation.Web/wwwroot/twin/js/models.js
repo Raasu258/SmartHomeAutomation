@@ -147,10 +147,10 @@ function hueOf(id) {
 // Der kürzere Weg herum, im Bogenmaß.
 const shortestTurn = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-// Schwenkarm in der Höhe y, an dessen Ende etwas herausrieselt oder -fließt. Auf dem Server: SwingArm.cs.
+// Schwenkarm in der Höhe y, an dessen Ende etwas herausfließt. Auf dem Server: SwingArm.cs.
 // Er ist ein Teleskoprohr mit einem Schlauch darin: Hinten geparkt ist er kurz, sonst steckte er in der Wand. Erst kurz vor dem Topf schiebt ihn eine
 // Kurvenführung heraus, einen eigenen Motor braucht das nicht.
-// Zurück kommt move(state, seconds, isFlowing). Ohne isFlowing rieselt es, solange der Arm über dem Topf steht.
+// Zurück kommt move(state, seconds, isFlowing). Ohne isFlowing fließt es, solange der Arm über dem Topf steht.
 function createArm(group, y, content, thickness) {
     const [parked, full] = [0.08, 0.4];   // voll ausgefahren reicht er bis zur Mitte des Topfs
     const bar = new THREE.Group();
@@ -177,6 +177,41 @@ function createArm(group, y, content, thickness) {
     };
 }
 
+// Was rieselt, statt zu fließen: einzelne Körner, die um drop Meter fallen und etwas auseinanderfliegen. Ursprung ist oben.
+// Zurück kommt { group, move(isFalling, seconds) }. Was schon fällt, fällt zu Ende.
+function createGrains(mat, { drop, spread = 0.012, size = 0.003, count = 28 }) {
+    const group = new THREE.Group();
+    const grains = Array.from({ length: count }, (_, i) => {
+        const grain = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat);
+        const [angle, radius] = [Math.random() * 2 * Math.PI, Math.sqrt(Math.random()) * spread];
+        grain.userData = { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, time: -i / count };   // fangen nacheinander an
+        grain.visible = false;
+        group.add(grain);
+        return grain;
+    });
+    const duration = Math.sqrt(2 * drop / 9.81) * 1.6;   // etwas langsamer als in echt, sonst sieht man nichts
+    return {
+        group,
+        move(isFalling, seconds) {
+            for (const grain of grains) {
+                const { x, z } = grain.userData;
+                if (!isFalling && !grain.visible)
+                    continue;
+                grain.userData.time += seconds / duration;
+                const part = grain.userData.time;
+                grain.visible = part >= 0 && part < 1;
+                if (part >= 1)
+                    grain.userData.time = part % 1;
+                if (part >= 1 && isFalling)
+                    grain.visible = true;
+                const fallen = grain.userData.time;
+                grain.position.set(x * (0.4 + 0.6 * fallen), -drop * fallen * fallen, z * (0.4 + 0.6 * fallen));
+                grain.rotation.set(fallen * 9 + x * 300, fallen * 7, 0);
+            }
+        },
+    };
+}
+
 // Angetriebene Rollen, quer zur Fahrtrichtung (Länge length, entlang x). Zurück kommt spin(richtung, seconds).
 export function createRollers(group, length, width, y) {
     const steel = new THREE.MeshStandardMaterial({ color: 0xaab4bc, ...STEEL, flatShading: true });   // Kanten, damit man sieht, dass sie sich drehen
@@ -196,6 +231,28 @@ export function createRollers(group, length, width, y) {
     };
 }
 
+// Dosierlöffel: eine kleine glatte Schale, die sich um den Arm (z) umdreht. set(tilt in Grad, gramm)
+function createSpoon(powder) {
+    const [width, depth, length] = [0.04, 0.02, 0.05];
+    const group = new THREE.Group();
+    const steel = material(0xdfe6ea, { ...STEEL, side: THREE.DoubleSide });
+    group.add(box(width, 0.002, length, steel, 0, -depth / 2), box(0.012, 0.012, 0.02, material(0xff8f00), 0, -0.006, -length / 2 - 0.008));   // orange: der Servo
+    for (const side of [-1, 1])
+        group.add(box(0.002, depth, length, steel, side * width / 2, -depth / 2), box(width, depth, 0.002, steel, 0, -depth / 2, side * length / 2));
+    const heap = new THREE.Mesh(new THREE.ConeGeometry(0.019, 1, 20), powder);   // Höhe 1, wird unten skaliert
+    group.add(heap);
+    return {
+        group,
+        set(tilt, grams) {
+            group.rotation.z = THREE.MathUtils.degToRad(tilt);
+            const height = Math.min(1, Math.sqrt(grams / 20)) * depth;
+            heap.visible = grams > 0.05;
+            heap.scale.y = Math.max(0.002, height);
+            heap.position.y = -depth / 2 + 0.002 + heap.scale.y / 2;
+        },
+    };
+}
+
 // Jede Funktion bekommt die leere Gruppe und die Maße, und gibt optional update(live, seconds) zurück.
 const SHAPES = {
     Doser(group, w, h, d, station) {
@@ -212,14 +269,17 @@ const SHAPES = {
 
         const fill = cylinder(radius * 0.94, radius * 0.94, 1, content);   // Höhe 1, wird unten skaliert
         const stream = cylinder(0.008, 0.008, h * 0.4, content, 0, hopperY - h * 0.48);
-        group.add(fill, stream);
+        const grains = createGrains(content, { drop: h * 0.4, size: 0.005 });
+        grains.group.position.y = hopperY - h * 0.08;
+        group.add(fill, stream, grains.group);
 
-        return ({ state }) => {
+        return ({ state }, seconds) => {
             const level = state?.level == null ? 0 : Math.min(1, state.level / station.capacity);
             fill.visible = level > 0.001;
             fill.scale.y = Math.max(0.001, level * hopperHeight * 0.96);
             fill.position.y = hopperY + fill.scale.y / 2;
-            stream.visible = Boolean(state?.commandId);
+            stream.visible = liquid && Boolean(state?.commandId);
+            grains.move(!liquid && Boolean(state?.commandId), seconds);
         };
     },
 
@@ -227,7 +287,7 @@ const SHAPES = {
     SpiceRack(group, w, h, d, station) {
         const steel = material(0x9aa3ab, STEEL);
         const radius = Math.min(w, d) * 0.36;
-        const jar = { radius: Math.PI * radius / station.places * 0.8, height: h * 0.32, y: h * 0.62 };
+        const jar = { radius: Math.PI * radius / station.places * 0.8, height: h * 0.28, y: h * 0.68 };
         group.add(cylinder(radius * 1.1, radius * 1.2, 0.03, steel), cylinder(0.015, 0.015, h * 0.9, steel));
         const plate = new THREE.Group();
         plate.add(cylinder(radius * 1.25, radius * 1.25, 0.012, steel, 0, jar.y - 0.012));
@@ -243,8 +303,24 @@ const SHAPES = {
             return fill;
         });
 
+        // Auslass unter dem vorderen Behälter, darunter wartet der Löffel. Zum Topf fährt ihn der Arm aus, auf dem letzten Stück des Wegs.
         const powder = material(0xffffff);
-        const arm = createArm(group, h * 0.57, powder, 0.004);
+        const [low, parked, full] = [jar.y - 0.06, radius, 0.4];
+        group.add(cylinder(0.012, 0.007, 0.022, material(0x37474f), 0, jar.y - 0.034, radius));
+        const filling = createGrains(powder, { drop: 0.018, spread: 0.005, size: 0.002, count: 12 });
+        filling.group.position.set(0, jar.y - 0.034, radius);
+        const arm = new THREE.Group();
+        arm.position.y = low;
+        const tube = createTelescope(parked - 0.02, full - 0.02, 0.009);
+        const spoon = createSpoon(powder);
+        const falling = createGrains(powder, { drop: 0.13, spread: 0.022 });
+        falling.group.position.y = -0.01;
+        const tip = new THREE.Group();
+        tip.add(spoon.group, falling.group);
+        arm.add(tube.group, tip);
+        group.add(filling.group, arm);
+        const glide = new Glide();
+        let swung = 0;
         let turned = null;
         return ({ station, state }, seconds) => {
             fills.forEach((fill, i) => {
@@ -263,7 +339,18 @@ const SHAPES = {
             const target = ((state?.rail ?? 1) - 1) / station.places * 2 * Math.PI;
             turned = turned === null ? target : turned + shortestTurn(target - turned) * Math.min(1, seconds * 4);
             plate.rotation.y = turned;
-            arm(state, seconds);
+
+            swung += shortestTurn(THREE.MathUtils.degToRad(state?.arm ?? 0) - swung) * Math.min(1, seconds * 5);
+            arm.rotation.y = swung;
+            const out = THREE.MathUtils.clamp((Math.abs(THREE.MathUtils.radToDeg(swung)) - 45) / 35, 0, 1);
+            const length = parked + (full - parked) * out;
+            tube.set(length - 0.02);
+            tip.position.z = length;
+            const { tilt, grams, isFilling, isPouring } = state?.spoon ?? { tilt: 0, grams: 0 };
+            const [angle, amount] = glide.to(tilt, grams).step(seconds);
+            spoon.set(angle, amount);
+            filling.move(isFilling, seconds);
+            falling.move(isPouring || amount > 0.05 && angle > 90, seconds);
         };
     },
 
@@ -465,8 +552,10 @@ const SHAPES = {
             claw.add(finger);
             return finger;
         });
-        const stream = cylinder(0.012, 0.006, 0.09, material(0xd9b26a), 0, -0.15);
-        claw.add(stream);
+        const stream = cylinder(0.012, 0.006, 0.09, material(0xe8e0d0), 0, -0.15);
+        const grains = createGrains(material(0xd9b26a), { drop: 0.12, spread: 0.03, size: 0.006 });
+        grains.group.position.y = -0.05;
+        claw.add(stream, grains.group);
         wagon.add(mast.group, claw);
         bridge.add(wagon);
         group.add(bridge);
@@ -484,7 +573,9 @@ const SHAPES = {
             gap += ((isClosed ? 0.072 : 0.09) - gap) * Math.min(1, seconds * 8);
             for (const finger of fingers)
                 finger.position.x = finger.userData.side * gap;
-            stream.visible = Boolean(isPouring);
+            const isLiquid = Boolean(state?.box?.isLiquid);
+            stream.visible = Boolean(isPouring) && isLiquid;
+            grains.move(Boolean(isPouring) && !isLiquid, seconds);
         };
     },
 

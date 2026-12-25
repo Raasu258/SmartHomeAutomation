@@ -91,7 +91,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             CommandId: Current?.Id, Error: _error,
             Pots: pots.Count == 0 ? null : pots,
             Box: box is null ? null : new BoxState(
-                Round(box.Position.X), Round(box.Position.Y), Round(box.Position.Z), box.Grams > 0, box.IsTipping, Math.Round(box.Tilt), box.ProductId),
+                Round(box.Position.X), Round(box.Position.Y), Round(box.Position.Z), box.Grams > 0, box.IsTipping, Math.Round(box.Tilt), box.ProductId, box.Filling == Filling.Liquid),
             Signals: Layout.Pins?.Keys.ToDictionary(s => s, s => Math.Round(Read(s), 1)));
 
         static double Round(double meters) => Math.Round(meters, 3);

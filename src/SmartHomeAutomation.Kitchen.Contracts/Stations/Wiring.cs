@@ -23,7 +23,7 @@ public enum Signal
     DepthDirection,
     DepthHomeSwitch,
     Claw,              // Greifer oder Wendearm: Klaue zu
-    Tilt,              // Servo, der die Dose kippt, oder alles in der Spülmaschine auf den Kopf stellt
+    Tilt,              // Servo, der Dose oder Löffel kippt, oder alles in der Spülmaschine auf den Kopf stellt
     Fork,              // Gabel des Shuttles: zieht ein Fach heraus und schiebt es zurück
     EndStop,           // Schalter: Topf steht an der Station
     OutletDrive,       // öffnet an der Luke den Auslass eines Behälters, damit die Zutat in die Dose läuft
@@ -82,7 +82,8 @@ public static class Wiring
         StationKind.Doser => [Signal.MotorSpeed, Signal.ScaleClock, Signal.ScaleData],
         StationKind.Water => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor],
         StationKind.SpiceRack =>
-            [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.MotorSpeed, Signal.Arm],
+            [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.MotorSpeed,
+             Signal.Arm, Signal.Tilt, Signal.ScaleClock, Signal.ScaleData],
         StationKind.Spout => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor, Signal.Pump, Signal.SecondPump, Signal.Arm],
         // Vier Antriebe: schwenken (Servo), ausfahren, senken, pumpen. Der Drucksensor sitzt zwischen Sieb und Pumpe.
         StationKind.Drain =>
@@ -107,7 +108,7 @@ public static class Wiring
         StationKind.Gripper => [Signal.MotorStep, Signal.DepthStep, Signal.HeightStep, Signal.Claw],
         StationKind.Lift => [Signal.MotorStep, Signal.Pusher],
         StationKind.Dishwasher => [Signal.MotorStep],
-        StationKind.SpiceRack => [Signal.MotorStep, Signal.Arm],
+        StationKind.SpiceRack => [Signal.MotorStep, Signal.Arm, Signal.Tilt],
         StationKind.Spout => [Signal.Arm],
         StationKind.Drain => [Signal.Arm, Signal.DepthStep, Signal.HeightStep, Signal.MotorStep, Signal.Valve],
         StationKind.Mixer => [Signal.MotorSpeed],

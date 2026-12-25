@@ -16,7 +16,7 @@ const PARTS = {
     Gripper: { MotorStep: t('Zur Seite fahren'), DepthStep: t('Über das Band fahren'), HeightStep: t('Senken'), Claw: t('Klaue schließen') },
     Lift: { MotorStep: t('Kabine hochfahren'), Pusher: t('Rollen drehen') },
     Dishwasher: { MotorStep: t('Korb senken') },
-    SpiceRack: { MotorStep: t('Karussell drehen'), Arm: t('Arm schwenken') },
+    SpiceRack: { MotorStep: t('Karussell drehen'), Arm: t('Arm schwenken'), Tilt: t('Löffel umdrehen') },
     Spout: { Arm: t('Arm schwenken') },
     Drain: { Arm: t('Arm schwenken'), DepthStep: t('Arm ausfahren'), HeightStep: t('Sieb anheben'), MotorStep: t('Pumpen'), Valve: t('Sieb spülen') },
     Mixer: { MotorSpeed: t('Rühren') },

@@ -29,7 +29,8 @@ der simulierten Schränke. Deshalb geht sie beliebig oft. Zur Auswahl stehen all
 wird schmutzig, der Knopf "Aufräumen" bringt es zurück.
 
 **Mit einem richtigen Job:** Rezept und Job anlegen, dann taucht er im Reiter "Kochen" auf. Beispielrezepte gibt es mit
-`POST /api/dev/seed`, siehe [`README.md`](README.md).
+`POST /api/dev/seed`, siehe [`README.md`](README.md). Kocht eine neue Version sie besser, bringt die App sie beim Start selbst auf den neuesten Stand.
+Hast du eins geändert, gehört es dir und bleibt, wie es ist (`Recipe.IsSample`).
 
 **Probelauf** ist an, solange alle Geräte simuliert sind: Der echte Bestand ändert sich nicht, und der Job bleibt geplant. Ohne
 Probelauf reserviert und verbraucht der Job die echten Zutaten.
@@ -66,7 +67,7 @@ Spüle   f  Ausgabe 1  Herd links | Karussell  Herd rechts  Rührer  Ausgabe 2  
 
 | Woher | Wofür | Was simuliert wird |
 |---|---|---|
-| **Gewürzkarussell** | Salz, Pfeffer, Zucker … bis zu acht | Teller dreht sich, Arm schwenkt über den Topf und zurück |
+| **Gewürzkarussell** | Salz, Pfeffer, Zucker … bis zu acht | Löffel wird unter den Behältern gefüllt und gewogen, über dem Topf umgedreht |
 | **Auslauf am Herd** | Wasser, Öl, Essig | Schwenkrohr. Wasser aus der Leitung mit Druck, Ventil, Durchflussmesser und Leck, dazu zwei Flaschen mit Pumpe |
 | **Abgießer** (der Strich neben Herd links) | Wasser wieder hinaus | siehe "Abgießen" |
 | **Dosierer** | eine Zutat in großer Menge, z. B. Reis | eigener Behälter, wird leer. Der Topf fährt zu ihm |
@@ -115,16 +116,24 @@ Nichts gleitet von selbst. Jeder Handgriff hat ein Bauteil, das ihn ausführt:
 Eine Station pro Gewürz würde schnell die ganze Arbeitsplatte füllen, und der Topf müsste für jede Prise Salz vom Herd. Deshalb kommen
 Gewürze und Flüssiges zum Topf:
 
-- **Gewürzkarussell:** ein Motor dreht den Teller, ein zweiter die Dosierschnecke des Behälters, der gerade vorne ist. Mehr Gewürze brauchen
-  keine weiteren Motoren.
+- **Gewürzkarussell:** Pulver rutscht nicht durch ein Rohr, und eine Rutsche verklebt im Dampf. Deshalb fährt es in einem **Löffel** zum Topf:
+  1. Der richtige Behälter dreht sich über den Löffel. Seine eigene Dosierschnecke füllt ihn, bis die Waage stimmt.
+  2. Der Arm schwenkt über den Topf, der Löffel dreht sich um und klopft zweimal.
+  3. Sofort zurück unter die Behälter, weg vom Dampf.
+- **Fast nichts zu putzen:** Nur der Löffel berührt das Gewürz, und trockenes Pulver fällt von glattem Stahl fast ganz ab. Die Behälter bleiben
+  trocken, und jeder hat seine eigene Schnecke. So mischt sich nichts.
+- **In den Löffel passen 20 g** (`Carousel.MaxInSpoon`). Mehr kommt in mehreren Fahrten. Nach einem Not-Aus merkt er sich, was noch darin liegt, und
+  nimmt kein anderes Gewürz dazu.
+- Ein Motor dreht den Teller, ein zweiter die Schnecke des Behälters, der gerade vorne ist. Mehr Gewürze brauchen keine weiteren Motoren.
 - **Auslauf:** Jede Flasche hat ihre eigene Schlauchpumpe. Sie misst durch ihre Umdrehungen, und das Öl berührt nur den Schlauch.
 - **Dampf ist der Feind.** Über einem kochenden Topf verklumpt Salz. Beide stehen daneben und schwenken nur zum Dosieren einen Arm darüber.
-- Der Arm ist ein Teleskoprohr mit einem Schlauch darin: Geparkt ist er 8 cm kurz, sonst stieße er an die Wand. Eine Kurvenführung schiebt ihn beim
+- Der Arm des Auslaufs ist ein Teleskoprohr mit einem Schlauch darin: Geparkt ist er 8 cm kurz, sonst stieße er an die Wand. Eine Kurvenführung schiebt ihn beim
   Schwenken heraus.
 - Er reicht 0,5 m weit (`SwingArm.cs`), von Mitte zu Mitte. Stehen sie zwischen zwei Herden, erreichen sie beide.
 - Was darin ist, steht unter **Bauen** → Inhalt, wie bei den Schränken. Dort füllt man auch nach.
 
-> In echt: Rohr und Schnecken lassen sich zum Spülen abnehmen. Für den Auslauf gehören Schläuche, die für Lebensmittel zugelassen sind.
+> In echt: Der Löffel ist nur aufgesteckt und kommt ab und zu in die Spülmaschine. Unter ihm sitzt eine kleine Wägezelle (100 g, auf etwa 0,1 g
+> genau), gedreht wird er von einem kleinen Servo. Rohr und Schnecken lassen sich zum Spülen abnehmen. Für den Auslauf gehören Schläuche, die für Lebensmittel zugelassen sind.
 
 ### Abgießen
 
@@ -146,9 +155,9 @@ Sieb → Schlauch → Drucksensor → Schlauchpumpe → Abflussrohr → offen ü
 - **Der Herd ist dabei immer aus**, weil Heizen und Abgießen denselben Herd brauchen (`PlannedStep.Needs`). Auch der Greifer wartet: Der Arm
   liegt quer unter seiner Schiene (`UseStation.Blocks`).
 - **Der Arm reicht 0,65 m weit** (`DrainArm.cs`) und hat zum Ausfahren einen eigenen Motor, weil die beiden Herde verschieden weit weg sind.
-- **Wie viel Wasser übrig ist**, schätzt `PotEstimate.cs`: Trockenes saugt etwa das 1,3-fache seines Gewichts auf. Genau muss es nicht sein,
+- **Wie viel Wasser übrig ist**, schätzt `PotEstimate.cs`: Trockenes saugt etwa das 1,75-fache seines Gewichts auf. Genau muss es nicht sein,
   denn gepumpt wird, bis Luft kommt.
-- **Ohne Abgießer** oder zu weit weg gießt ein Mensch ab.
+- **Ohne Abgießer** oder zu weit weg gießt ein Mensch ab, und die Küche sagt, dass er fehlt.
 - **"Sieb verstopfen"** unter Bauen löst die Störung zum Üben aus.
 
 > In echt: ein Sieb aus Edelstahl mit etwa 1 mm großen Löchern, damit auch Reis drinbleibt. Dazu ein dickwandiger Silikonschlauch für Lebensmittel,
@@ -366,8 +375,8 @@ schließt mehrere Geräte daran an (unter "Bauen", beim Gerät oder bei der Steu
 
 - **Jede Leitung bekommt einen passenden Pin**, umstecken geht von Hand. Welche Leitungen ein Gerät braucht, steht in `Wiring.cs`,
   welche Pins wofür taugen, in `Esp32.cs`.
-- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 108
-  Leitungen. Sie nimmt acht (Band & Aufzug, Vorrat, Kühlen, Töpfe, Spülen, Kochen, Greifer, Abgießen), und stürzt eine
+- **Reichen die Pins nicht, wird das Anschließen abgelehnt.** Ein ESP32 hat 19 brauchbare Pins, die Standardküche 111
+  Leitungen. Sie nimmt acht (Band & Aufzug, Vorrat, Kühlen, Töpfe, Spülen, Kochen, Greifer, Abgießen & Rühren), und stürzt eine
   ab, steht nur ihre Gruppe.
 - **Daneben steht live, was auf der Leitung liegt.** So sucht man auch in echt Fehler: Bei einem Leck ist das Magnetventil aus, und der
   Durchflussmesser zählt trotzdem.
@@ -528,7 +537,7 @@ Regeln, die jedes Gerät einhalten muss:
 4. **Beim Dosieren immer `dosed` melden**, auch bei einem Fehler.
 
 Wo Töpfe und Dose sind (`pots`, `box`), meldet das Gerät, bei dem sie gerade sind, also Schrank, Aufzug, Spülmaschine oder Band. Das Band meldet
-auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell, Auslauf und Abgießer melden `arm` (wohin er zeigt), der Abgießer auch `strainer` (wo das Sieb ist), Schränke
+auch die Töpfe, die es auf eine Station geschoben hat (`at`). Karussell, Auslauf und Abgießer melden `arm` (wohin er zeigt), der Abgießer auch `strainer` (wo das Sieb ist), das Karussell `spoon` (was der Löffel macht), Schränke
 `shuttle` (wo es ist und was es trägt), der Greifer `gripper`, das Band `slider` (sein Schieber), Schränke `hatch` (wie weit die Klappe offen ist), Aufzug und Schränke `rollers` (1 = hinaus, -1 = herein), Aufzug und Spülmaschine `height` (wie hoch Kabine oder Korb steht).
 
 Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band davor ab. Hereinholen müssen sie es selbst (`Store`, `Carry`).

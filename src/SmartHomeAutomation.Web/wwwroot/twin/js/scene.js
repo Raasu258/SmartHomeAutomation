@@ -28,7 +28,7 @@ export class KitchenScene {
     #containers = [];        // und für Behälter, die selbst zum Topf fahren
     #links = new Links(this.#scene);
     #selectedId = null;
-    #workplace = null;         // wo Greifer oder Abgießer gerade arbeiten
+    #workplace = null;         // wo Greifer, Abgießer oder Löffel gerade arbeiten
     #drag = null;            // { id, plane, offset, moved, startX, startY }
     #lastFrame = performance.now();
     #framed = false;
@@ -174,7 +174,7 @@ export class KitchenScene {
     #updateLabel({ live, label }) {
         const { station } = live;
         const { text, tone } = live.isDevice ? describeState(live) : { text: '', tone: '' };
-        // Unter Greifer und Abgießer ist das Schild genau dort im Weg, wo man hinsehen will.
+        // Unter Greifer, Abgießer und Löffel ist das Schild genau dort im Weg, wo man hinsehen will.
         const isCovering = this.#workplace && Math.hypot(this.#workplace.x - station.placement.x, this.#workplace.z - station.placement.z) < 0.5;
         label.sprite.visible = station.id === this.#selectedId || tone === 'bad'
             || !isCovering && (station.kind === 'Serving' || live.isDevice && !isQuiet(station.kind));
@@ -363,13 +363,14 @@ function findExit(station, stations) {
 }
 
 function findWorkingArm(live) {
-    const working = live.stations.find(s => (s.state?.gripper || s.state?.strainer) && s.state.commandId);
+    const working = live.stations.find(s => (s.state?.gripper || s.state?.strainer || s.state?.spoon) && s.state.commandId);
     if (!working)
         return null;
     const { station: { placement }, state: { gripper, strainer, arm } } = working;
+    const reach = strainer?.reach ?? 0.4;   // der Löffel steht am Topf immer gleich weit draußen
     const angle = THREE.MathUtils.degToRad(placement.rotation);
     const turned = THREE.MathUtils.degToRad(arm ?? 0);
-    const { along, side } = gripper ?? { along: Math.sin(turned) * strainer.reach, side: Math.cos(turned) * strainer.reach };
+    const { along, side } = gripper ?? { along: Math.sin(turned) * reach, side: Math.cos(turned) * reach };
     return {
         x: placement.x + along * Math.cos(angle) + side * Math.sin(angle),
         z: placement.z - along * Math.sin(angle) + side * Math.cos(angle),

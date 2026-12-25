@@ -9,6 +9,9 @@ public static class Carousel
     public const int SpicePlaces = 8;           // Behälter im Gewürzkarussell
     public const int Bottles = 2;               // Flaschen am Auslauf. Jede braucht ihre eigene Pumpe (Wiring)
 
+    public const double MaxInSpoon = 20;        // Gramm, die auf einmal zum Topf fahren. Mehr dauert mehrere Fahrten
+    public const double SpoonParked = 0;        // Grad: Der Löffel wartet vorne, genau unter dem Auslass der Behälter
+
     public const double Speed = 0.2;            // m/s am Rand des Tellers
     public const double SpiceSpacing = 0.08;    // Abstand von Behälter zu Behälter, m
 

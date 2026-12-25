@@ -225,9 +225,9 @@ public class SimulatedKitchenTests
         Assert.Contains("steht nichts", Run(_freezer, StationCommand.New(StationAction.Store, slot: 4)).Result.Error);
     }
 
-    // Der Topf bleibt stehen, der Arm kommt zu ihm und zieht sich danach aus dem Dampf zurück.
+    // Der Topf bleibt stehen, der Löffel kommt zu ihm und zieht sich danach aus dem Dampf zurück.
     [Fact]
-    public void SpiceRack_SwingsItsArmOverThePot_AndBack()
+    public void SpiceRack_FillsItsSpoon_TipsItOverThePot_AndGoesBack()
     {
         var rack = Device("Karussell", StationKind.SpiceRack, x: 2.4);
         _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, rack]));
@@ -236,18 +236,56 @@ public class SimulatedKitchenTests
         MovePotTo(_hob);
 
         _kitchen.Receive(rack.Id, Salt());
-        _kitchen.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal(0, Pot.Grams);   // noch unterwegs
-        _kitchen.Advance(TimeSpan.FromSeconds(2));
-        Assert.Equal((-90, 5), (State(rack).Arm, State(rack).Rail));   // der Herd ist links
+        AdvanceUntil(() => State(rack).Spoon!.Grams >= 5);
+        Assert.Equal((0, 5, 0), (State(rack).Arm, State(rack).Rail, Pot.Grams));   // gefüllt wird unter den Behältern, nicht im Dampf
+        AdvanceUntil(() => State(rack).Spoon!.IsPouring);
+        Assert.Equal(-90, State(rack).Arm);   // der Herd ist links
 
-        _kitchen.Advance(TimeSpan.FromSeconds(3));
+        AdvanceUntil(() => !State(rack).Spoon!.IsPouring && State(rack).CommandId is null);
         Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
         Assert.Equal(5, Pot.Grams, 3);
-        _kitchen.Advance(TimeSpan.FromSeconds(3));
-        Assert.Equal(180, State(rack).Arm);
+        AdvanceUntil(() => State(rack).Arm == Carousel.SpoonParked);
+        Assert.Equal(new SpoonState(0, 0, false, false), State(rack).Spoon);
 
-        StationCommand Salt() => StationCommand.New(StationAction.Dose, amount: 5, unit: MeasuringUnit.Gram, slot: 5, targetStationId: _hob.Id);
+        StationCommand Salt() => SpiceFor(5, slot: 5);
+    }
+
+    // Was im Löffel liegt, ist noch nicht im Topf. Sonst fehlte es nach einem Not-Aus.
+    [Fact]
+    public void StoppedSpoon_KeepsItsSpice_AndTakesNoOther()
+    {
+        var rack = Device("Karussell", StationKind.SpiceRack, x: 2.4);
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, rack]));
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        _kitchen.Receive(rack.Id, SpiceFor(10, slot: 1));
+        AdvanceUntil(() => State(rack).Spoon!.Grams >= 4);
+        _kitchen.Receive(rack.Id, StationCommand.New(StationAction.Stop));
+
+        Assert.Equal(0, Assert.Single(_kitchen.TakeResults()).Result.Dosed);
+        Assert.Contains("anderes Gewürz", Run(rack, SpiceFor(1, slot: 2)).Result.Error);
+        Assert.Equal(10, Run(rack, SpiceFor(10, slot: 1)).Result.Dosed);
+        Assert.Equal(10, Pot.Grams, 3);
+    }
+
+    // Mehr, als in den Löffel passt, kommt in mehreren Fahrten.
+    [Fact]
+    public void MuchSugar_NeedsSeveralSpoons()
+    {
+        var rack = Device("Karussell", StationKind.SpiceRack, x: 2.4);
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, rack]));
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+        _kitchen.Receive(rack.Id, SpiceFor(50, slot: 1));
+
+        var trips = 0;
+        for (var wasPouring = false; State(rack).CommandId is not null; wasPouring = State(rack).Spoon!.IsPouring)
+        {
+            _kitchen.Advance(TimeSpan.FromSeconds(0.25));
+            Assert.InRange(State(rack).Spoon!.Grams, 0, Carousel.MaxInSpoon);
+            trips += State(rack).Spoon!.IsPouring && !wasPouring ? 1 : 0;
+        }
+        Assert.Equal((3, 50), (trips, Math.Round(Pot.Grams, 3)));
     }
 
     [Fact]
@@ -339,7 +377,7 @@ public class SimulatedKitchenTests
         Pot.Add(1400, temperature: 80, filling: Filling.Water);
         Pot.Add(200, temperature: 80);
         _kitchen.Advance(TimeSpan.FromMinutes(5));
-        Assert.InRange(Pot.Liquid, 1200, 1280);   // 260 g könnten sie aufsaugen, zwei Drittel davon haben sie schon
+        Assert.InRange(Pot.Liquid, 1100, 1150);   // 350 g könnten sie aufsaugen, drei Viertel davon haben sie schon
 
         _kitchen.Receive(drain.Id, DrainPot());
         _kitchen.Advance(TimeSpan.FromSeconds(12));
@@ -347,15 +385,31 @@ public class SimulatedKitchenTests
         Assert.Equal((0.61, true), (State(drain).Strainer!.Height, State(drain).Strainer!.IsPumping));       // auf dem Boden des Topfs
         Assert.Equal(-0.1, State(drain).Signals![Signal.PressureSensor]);
 
-        _kitchen.Advance(TimeSpan.FromSeconds(60));
+        _kitchen.Advance(TimeSpan.FromSeconds(55));
         Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
         Assert.InRange(Pot.Liquid, DrainArm.LeftInPot - 10, DrainArm.LeftInPot);   // die Nudeln saugen noch etwas weiter
-        Assert.InRange(Pot.Grams, 400, 450);
+        Assert.InRange(Pot.Grams, 500, 570);
         Assert.Equal((180, DrainArm.Parked, DrainArm.InBasin), (State(drain).Arm, State(drain).Strainer!.Reach, State(drain).Strainer!.Height));
         Assert.Equal((true, 1), (State(drain).Strainer!.IsRinsing, State(drain).Signals![Signal.Valve]));
 
         _kitchen.Advance(TimeSpan.FromSeconds(12));
         Assert.Equal((false, 0, 0), (State(drain).Strainer!.IsRinsing, State(drain).Signals![Signal.Valve], State(drain).Flow));
+    }
+
+    // Couscous kocht man ohne Abgießen. Dann darf auch nichts übrig bleiben.
+    [Fact]
+    public void Couscous_SoaksUpAllItsWater()
+    {
+        var pot = new Pot();
+        pot.Add(350, filling: Filling.Water);
+        while (pot.Temperature < 100)
+            pot.Advance(1600, 1);
+        pot.Add(200);
+        for (var i = 0; i < 480; i++)
+            pot.Advance(watt: 0, seconds: 1);
+
+        Assert.InRange(pot.Liquid, 0, 50);
+        Assert.Equal(550, pot.Grams, 3);
     }
 
     // Fast kochendes Wasser verdampft im Schlauch, die Pumpe saugt dann nur noch Dampf.
@@ -992,6 +1046,16 @@ public class SimulatedKitchenTests
         Do(_transporter, StationAction.TakePot);
         MovePotTo(_hob);
         return drain;
+    }
+
+    private StationCommand SpiceFor(decimal grams, int slot) =>
+        StationCommand.New(StationAction.Dose, amount: grams, unit: MeasuringUnit.Gram, slot: slot, targetStationId: _hob.Id);
+
+    private void AdvanceUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 1000 && !condition(); i++)
+            _kitchen.Advance(TimeSpan.FromSeconds(0.1));
+        Assert.True(condition());
     }
 
     private StationCommand DrainPot() => StationCommand.New(StationAction.Drain, targetStationId: _hob.Id);

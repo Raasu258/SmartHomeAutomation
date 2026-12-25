@@ -36,9 +36,10 @@ In der Demo einzeln auswählbar: Küche → Kochen → "Was soll gekocht werden?
 | Nudeln mit Sahnesauce und Käse | 25 min |
 | Nudeln mit Tomatensauce und Käse | 25 min |
 | Rote-Linsen-Suppe | 25 min |
-| Reis mit Tomatensauce | 26 min |
+| Reis mit Tomatensauce | 28 min |
 
-Diese drei Nudelgerichte kochen in viel Wasser und gießen es ab. Die Nudeln unten brauchen das nicht: Sie saugen alles auf, das spart Wasser und
+Die drei Nudelgerichte und der Reis kochen in viel Wasser und gießen es ab. Die anderen brauchen das nicht: Couscous, Grieß und Haferflocken saugen alles
+auf, und die Suppe soll flüssig bleiben. Die Nudeln unten brauchen das nicht: Sie saugen alles auf, das spart Wasser und
 Zeit, klebt aber leichter.
 
 ### Nudeln

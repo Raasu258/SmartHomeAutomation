@@ -22,7 +22,7 @@ internal sealed class Pot : Cargo
     private const double PotHeat = 500;          // J pro Grad: etwa 1 kg Edelstahl
     private const double HeatLoss = 1.5;         // W pro Grad über Raumtemperatur
     private const double SoakingFrom = 60;       // °C. Darunter quillt fast nichts
-    private const double SoakingTime = 300;      // Sekunden, nach denen etwa zwei Drittel aufgesogen sind
+    private const double SoakingTime = 200;      // Sekunden, nach denen etwa zwei Drittel aufgesogen sind
     private const double FloorArea = 0.038;      // m², innen 22 cm breit
 
     // Wärme im Topf, ausgedrückt in Grad. Unter 0 heißt: So viel fehlt noch, bis alles aufgetaut ist.

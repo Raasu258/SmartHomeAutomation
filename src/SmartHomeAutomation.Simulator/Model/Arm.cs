@@ -3,9 +3,10 @@ using SmartHomeAutomation.Kitchen.Contracts.Stations;
 namespace SmartHomeAutomation.Simulator.Model;
 
 // Der Schwenkarm von Gewürzkarussell, Auslauf und Abgießer (siehe SwingArm).
-internal sealed class Arm
+// parked: wohin er zeigt, wenn er nichts zu tun hat.
+internal sealed class Arm(double parked = SwingArm.Parked)
 {
-    public double Angle { get; private set; } = SwingArm.Parked;
+    public double Angle { get; private set; } = parked;
 
     // Schwenkt ein Stück, immer kürzer herum. true = ist da.
     public bool MoveTo(double angle, TimeSpan time)

@@ -76,6 +76,8 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ 3D-Küche: Gewürze kommen in einem Löffel mit Waage statt durch ein Rohr, Trockenes rieselt als Körner.
+- ✅ Beispielrezepte bleiben von selbst aktuell, solange sie niemand ändert. Auch der Reis wird jetzt abgegossen.
 - ✅ Eigener Broker mit Passwort im Heimnetz, für echte Geräte → [`simulated-kitchen.md`](simulated-kitchen.md), "Eine echte Station bauen".
 - ✅ 3D-Küche: Einzelne Teile testen (Bauen → Gerät → Testen), mit den MQTT-Nachrichten dazu.
 - ✅ 3D-Küche: Abgießer mit Sieb, Pumpe und eigener Steuerung. Im Topf sieht man, wie viel darin ist.
