@@ -1,13 +1,16 @@
 namespace SmartHomeAutomation.Kitchen.Contracts.Runs;
 
 // Ein Job, der gerade auf den Stationen gekocht wird (oder der letzte, der es wurde).
-// JobId null: Es wird aufgeräumt (IKitchenRunner.StartCleaningAsync), dann ist JobName leer.
+// JobId null: Demo (IsTest) oder es wird aufgeräumt (IsCleaning, dann ist JobName leer).
 // Steps: Mit mehreren Töpfen können mehrere gleichzeitig laufen, siehe RunStepDto.State.
 // Questions: worauf die Küche wartet. Mehrere, wenn an zwei Töpfen gleichzeitig etwas zu tun ist.
 // Message: wie es ausgegangen ist. Null, solange gekocht wird.
 public sealed record RunDto(
     Guid? JobId, string JobName, DateTime StartedAt, RunStatus Status,
-    IReadOnlyList<RunStepDto> Steps, IReadOnlyList<RunQuestionDto> Questions, string? Message, bool IsTest);
+    IReadOnlyList<RunStepDto> Steps, IReadOnlyList<RunQuestionDto> Questions, string? Message, bool IsTest)
+{
+    public bool IsCleaning => JobId is null && !IsTest;
+}
 
 // Ein Punkt der Checkliste. StationId: wer ihn ausführt. Null = ein Mensch (IsByHand), oder es vergeht nur Zeit.
 // RecipeStep: Name des Rezeptschritts, zu dem er gehört. Null = gehört zu keinem ("Topf holen").

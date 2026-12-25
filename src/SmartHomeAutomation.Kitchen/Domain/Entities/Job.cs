@@ -125,6 +125,14 @@ internal sealed class Job
         return item;
     }
 
+    // Ein Job nur zum Planen, ohne Datenbank: für die Demo der Küche und für Tests.
+    public static Job ForPlanning(string name, IEnumerable<(Recipe Recipe, int Servings)> items)
+    {
+        var job = new Job(name, DateTime.UtcNow);
+        job._items.AddRange(items.Select(i => new JobItem(i.Recipe, i.Servings)));
+        return job;
+    }
+
     public bool RemoveRecipe(Guid recipeId)
     {
         EnsurePending();

@@ -45,6 +45,18 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
         return created;
     }
 
+    // Beispielrezepte nur zum Anschauen (Demo der Küche). Kommen nicht in die Datenbank.
+    internal static async Task<IReadOnlyList<Recipe>> BuildAsync(
+        IReadOnlyCollection<string> names, IReadOnlyDictionary<string, Guid> productIds, CancellationToken ct)
+    {
+        var entries = await EmbeddedJson.ReadAsync<List<RecipeSeedEntry>>(typeof(RecipeSeeder).Assembly, ResourceName, ct);
+        var translations = await ReadTranslationsAsync(ct);
+        var recipes = entries.Where(e => names.Contains(e.Name)).Select(e => BuildRecipe(e, productIds)).ToList();
+        foreach (var recipe in recipes)
+            AddMissingTranslations(recipe, translations);
+        return recipes;
+    }
+
     // Neue Sprache: recipes-<code>.json daneben legen. Ohne Datei bleiben die Rezepte in dieser Sprache deutsch.
     private static async Task<Dictionary<string, Dictionary<string, string>>> ReadTranslationsAsync(CancellationToken ct)
     {

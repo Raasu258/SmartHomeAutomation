@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Runs;
 
@@ -12,6 +13,7 @@ internal static class RunEndpoints
         var group = app.MapGroup("/api/kitchen/run").WithTags("Kitchen: Kochen");
 
         group.MapPost("/", Start);
+        group.MapPost("/demo", StartDemo);
         group.MapPost("/clean", Clean);
         group.MapPost("/decision", Decide);
         group.MapPost("/stop", Stop);
@@ -21,6 +23,14 @@ internal static class RunEndpoints
 
     private static async Task<Results<Ok<RunDto>, NotFound>> Start(StartRunRequest request, IKitchenRunner runner, CancellationToken ct) =>
         await runner.StartAsync(request.JobId, request.IsTest, ct) is { } run ? TypedResults.Ok(run) : TypedResults.NotFound();
+
+    // Die Beispielrezepte brauchen die Beispielprodukte. Fehlen sie, werden sie angelegt, wie bei der Standardküche.
+    private static async Task<Results<Ok<RunDto>, NotFound>> StartDemo(
+        StartDemoRequest request, IKitchenRunner runner, IProductSeeder products, CancellationToken ct)
+    {
+        var samples = request.RecipeId is null ? await products.SeedAsync(ct) : new Dictionary<string, Guid>();
+        return await runner.StartDemoAsync(request.RecipeId, samples, ct) is { } run ? TypedResults.Ok(run) : TypedResults.NotFound();
+    }
 
     private static async Task<Ok<RunDto>> Clean(IKitchenRunner runner, CancellationToken ct) => TypedResults.Ok(await runner.StartCleaningAsync(ct));
 

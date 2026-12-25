@@ -18,8 +18,9 @@ internal sealed class KitchenRun(Guid? jobId, string jobName, IReadOnlyList<Plan
     private RunStatus? _end;            // null = läuft noch
     private Func<string>? _endMessage;
 
-    public Guid? JobId => jobId;   // null = Aufräumen
+    public Guid? JobId => jobId;   // null = Demo oder Aufräumen
     public bool IsTest => isTest;
+    public bool IsDemo => isTest && jobId is null;
     public IReadOnlyList<PlannedStep> Steps => steps;
 
     public bool IsActive

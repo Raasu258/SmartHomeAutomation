@@ -44,7 +44,7 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
         // Projektion: holt nur die benötigten Spalten statt kompletter Entities.
         var rows = await db.Recipes
             .AsNoTracking()
-            .Select(r => new { r.Id, r.Name, r.Translations, r.Servings, r.ImageId, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
+            .Select(r => new { r.Id, r.Name, r.Translations, r.Servings, r.ImageId, HasMachineRecipe = r.MachineRecipe != null, Durations = r.CookingSteps.Select(s => s.Duration).ToList() })
             .ToListAsync(ct);
 
         return rows
@@ -54,7 +54,8 @@ internal sealed class RecipeService(KitchenDbContext db, IProductCatalog catalog
                 r.Servings,
                 r.Durations.Aggregate(TimeSpan.Zero, (a, b) => a + b),
                 r.ImageId,
-                Languages.All.Select(l => r.Translations?.Find(l.Code, r.Name)).OfType<string>().Prepend(r.Name).Distinct().ToList()))
+                Languages.All.Select(l => r.Translations?.Find(l.Code, r.Name)).OfType<string>().Prepend(r.Name).Distinct().ToList(),
+                r.HasMachineRecipe))
             // Hier sortieren statt in der Datenbank: Nach welchem Namen, hängt von der Sprache des Nutzers ab.
             .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

@@ -1,23 +1,27 @@
-// Reiter "Kochen": Job starten, Schritte verfolgen, antworten, wenn die Küche wartet, und Geräte auffüllen.
+// Reiter "Kochen": Job oder Demo starten, Schritte verfolgen, antworten, wenn die Küche wartet, und Geräte auffüllen.
 import { api } from './api.js';
 import { el } from './dom.js';
 import { describeState } from './kinds.js';
 import { t } from '../../lang/language.js';
 
 const SPEEDS = [1, 10, 60, 300];
+const DEMO = 'demo:';   // so fangen die Werte der Auswahl an, die keine Jobs sind
 
 export class CookPanel {
     #act;
     #test = el('input', { type: 'checkbox', checked: true });   // Probelauf
     #jobs = [];
+    #choices = null;         // was zuletzt zur Auswahl stand, als Text zum Vergleichen
     #runKey = null;
-    #speed; #jobSelect; #start; #run; #stations; #rows = new Map();
+    #speed; #jobSelect; #testLabel; #demoHint; #start; #run; #stations; #rows = new Map();
 
     // act(promise): führt eine Aktion aus, zeigt Fehler an und lädt danach neu.
     constructor(container, act, preselectedJobId) {
         this.#act = act;
-        this.#jobSelect = el('select');
-        this.#start = el('button', { className: 'primary', textContent: t('Kochen'), onclick: () => act(api.startRun(this.#jobSelect.value, this.#test.checked)) });
+        this.#jobSelect = el('select', { onchange: () => this.#showChoice() });
+        this.#start = el('button', { className: 'primary', textContent: t('Kochen'), onclick: () => act(this.#startSelected()) });
+        this.#testLabel = el('label', {}, this.#test, t('Probelauf: echter Bestand bleibt unverändert'));
+        this.#demoHint = el('p', { className: 'muted' }, t('Nur zum Zuschauen: ohne Job, ohne echten Bestand, beliebig oft. In Echtzeit dauert es so lange wie echtes Kochen, mit 10× sieht man alles gut.'));
         this.#speed = el('select', { onchange: e => act(api.changeSpeed(Number(e.target.value))) },
             ...SPEEDS.map(s => el('option', { value: s, textContent: s === 1 ? t('Echtzeit') : t`${s}× schneller` })));
         this.#run = el('div');
@@ -25,9 +29,10 @@ export class CookPanel {
         this.#preselected = preselectedJobId;
 
         container.append(
-            el('h2', {}, t('Job')),
-            el('label', {}, t('Geplanter Job'), this.#jobSelect),
-            el('label', {}, this.#test, t('Probelauf: echter Bestand bleibt unverändert')),
+            el('h2', {}, t('Kochen')),
+            el('label', {}, t('Was?'), this.#jobSelect),
+            this.#testLabel,
+            this.#demoHint,
             el('div', { className: 'buttons' }, this.#start),
             el('label', {}, t('Zeitraffer'), this.#speed),
             this.#run,
@@ -37,21 +42,41 @@ export class CookPanel {
 
     #preselected;
 
-    setJobs(jobs) {
-        const pending = jobs.filter(j => j.status === 'Pending');
-        if (JSON.stringify(pending) === JSON.stringify(this.#jobs) && this.#jobSelect.options.length > 0)
+    // Geplante Jobs, darunter die Demo: zwei Beispiele oder eins der eigenen Rezepte.
+    setChoices(jobs, recipes) {
+        this.#jobs = jobs.filter(j => j.status === 'Pending');
+        const demos = recipes.filter(r => r.hasMachineRecipe);   // ohne wäre jeder Schritt Handarbeit, da gibt es nichts zu sehen
+        const choices = JSON.stringify([this.#jobs.map(j => [j.id, j.name]), demos.map(r => [r.id, r.name])]);
+        if (choices === this.#choices)
             return;   // sonst klappt die Auswahl zu, während man sie benutzt
-        this.#jobs = pending;
+        this.#choices = choices;
         const selected = this.#preselected ?? this.#jobSelect.value;
         this.#preselected = null;
-        this.#jobSelect.replaceChildren(...pending.length > 0
-            ? pending.map(j => el('option', { value: j.id, textContent: j.name, selected: j.id === selected }))
-            : [el('option', { value: '', textContent: t('Kein Job geplant') })]);
+        const option = (value, textContent) => el('option', { value, textContent, selected: value === selected });
+        this.#jobSelect.replaceChildren(
+            ...this.#jobs.length > 0 ? [el('optgroup', { label: t('Geplante Jobs') }, ...this.#jobs.map(j => option(j.id, j.name)))] : [],
+            el('optgroup', { label: t('Demo') }, option(DEMO, t('Zwei Beispielrezepte gleichzeitig')), ...demos.map(r => option(DEMO + r.id, r.name))));
+        this.#showChoice();
+    }
+
+    get #isDemo() {
+        return this.#jobSelect.value.startsWith(DEMO);
+    }
+
+    #showChoice() {
+        this.#testLabel.hidden = this.#isDemo;
+        this.#demoHint.hidden = !this.#isDemo;
+        this.#start.textContent = this.#isDemo ? t('Demo starten') : t('Kochen');
+    }
+
+    #startSelected() {
+        const { value } = this.#jobSelect;
+        return this.#isDemo ? api.startDemo(value.slice(DEMO.length) || null) : api.startRun(value, this.#test.checked);
     }
 
     show(live) {
         const active = isActive(live.run);
-        this.#start.disabled = active || this.#jobs.length === 0;
+        this.#start.disabled = active || !this.#jobSelect.value;
         this.#jobSelect.disabled = active;
 
         // Mit einem echten Gerät wird wirklich gekocht, dann gibt es keinen Probelauf.
@@ -90,7 +115,7 @@ export class CookPanel {
             heading(step) === heading(sorted[i - 1]) ? null : el('li', { className: 'heading', textContent: heading(step) }),
             el('li', { className: classOf[step.state] ?? '', textContent: step.text }),
         ]));
-        this.#run.replaceChildren(el('h2', {}, !run.jobId ? t('Aufräumen') : run.isTest ? t`${run.jobName} (Probelauf)` : run.jobName),
+        this.#run.replaceChildren(el('h2', {}, run.isCleaning ? t('Aufräumen') : run.isTest && run.jobId ? t`${run.jobName} (Probelauf)` : run.jobName),
             ...run.questions.map(q => this.#createQuestion(q, several ? run.steps[q.step].recipeName : null)), this.#createEnd(run) ?? '', steps);
         // Wird jemand gebraucht, ist die Frage wichtiger als der laufende Schritt.
         (this.#run.querySelector('.notice') ?? steps.querySelector('.now'))?.scrollIntoView({ block: 'nearest' });

@@ -22,6 +22,9 @@ internal sealed class JobItem
         ChangeServings(servings);
     }
 
+    // Für Jobs, die nie in die Datenbank kommen. Sonst füllt EF die Navigation beim Laden.
+    internal JobItem(Recipe recipe, int servings) : this(recipe.Id, servings) => Recipe = recipe;
+
     internal void ChangeServings(int servings)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(servings);

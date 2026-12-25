@@ -50,13 +50,16 @@ internal sealed class KitchenRunner(
     public async Task<RunDto> StartCleaningAsync(CancellationToken ct = default) =>
         (await StartAsync(async services => await services.GetRequiredService<RunPreparation>().PrepareCleaningAsync(ct), ct))!;
 
+    public Task<RunDto?> StartDemoAsync(Guid? recipeId, IReadOnlyDictionary<string, Guid> sampleProducts, CancellationToken ct = default) =>
+        StartAsync(services => services.GetRequiredService<RunPreparation>().PrepareDemoAsync(recipeId, sampleProducts, ct), ct);
+
     private async Task<RunDto?> StartAsync(Func<IServiceProvider, Task<KitchenRun?>> prepare, CancellationToken ct)
     {
         await _starting.WaitAsync(ct);
         try
         {
             if (IsActive)
-                throw new ConflictException(Current!.JobId is null ? T("Die Küche räumt gerade auf.") : T($"Die Küche kocht gerade '{Current.JobName}'."));
+                throw new ConflictException(Current!.IsCleaning ? T("Die Küche räumt gerade auf.") : T($"Die Küche kocht gerade '{Current.JobName}'."));
 
             await using var scope = scopes.CreateAsyncScope();
             if (await prepare(scope.ServiceProvider) is not { } run)
@@ -108,20 +111,20 @@ internal sealed class KitchenRunner(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Kochen von Job {JobId} abgebrochen (leer = Aufräumen).", run.JobId);
+            logger.LogError(ex, "Kochen von Job {JobId} abgebrochen (leer = Demo oder Aufräumen).", run.JobId);
             await TryAsync(() => gateway.StopAllAsync(CancellationToken.None));
             run.End(RunStatus.Stopped, () => T("Unerwarteter Fehler, alle Stationen sind aus. Einzelheiten stehen im Log der Api."));
             return;
         }
 
-        if (run.JobId is not { } jobId)
-        {
-            run.End(RunStatus.Finished, () => T("Alles ist sauber und an seinem Platz."));
-            return;
-        }
         if (run.IsTest)
         {
             run.End(RunStatus.Finished, () => T("Probelauf geschafft. Der echte Bestand ist unverändert."));
+            return;
+        }
+        if (run.JobId is not { } jobId)
+        {
+            run.End(RunStatus.Finished, () => T("Alles ist sauber und an seinem Platz."));
             return;
         }
 
@@ -186,7 +189,7 @@ internal sealed class KitchenRunner(
                 case UseStation work:
                     var result = await ExecuteAsync(work, ct);
                     var taken = result.Succeeded ? work.Command.Amount : result.Dosed;   // auch nach einer Störung fehlt, was schon im Topf ist
-                    if (work.TakesFromContents && taken > 0)
+                    if (work.TakesFromContents && taken > 0 && !run.IsDemo)   // die Demo soll man beliebig oft ansehen können
                         await TakeFromStorageAsync(work.StationId, work.Command.ProductId!.Value, taken.Value);
                     if (result.Succeeded)
                         return;

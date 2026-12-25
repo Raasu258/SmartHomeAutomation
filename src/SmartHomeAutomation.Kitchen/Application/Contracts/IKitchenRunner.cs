@@ -2,7 +2,7 @@ using SmartHomeAutomation.Kitchen.Contracts.Runs;
 
 namespace SmartHomeAutomation.Kitchen.Application.Contracts;
 
-// Kocht Jobs auf den Stationen. Es gibt eine Küche und einen Topf, also immer nur einen Job gleichzeitig.
+// Kocht Jobs auf den Stationen. Es gibt eine Küche, also immer nur einen Job gleichzeitig.
 public interface IKitchenRunner
 {
     // Der laufende Job, sonst der letzte. null = seit dem Start der Api noch keiner.
@@ -14,6 +14,10 @@ public interface IKitchenRunner
     // ConflictException, wenn schon gekocht wird, Zutaten fehlen oder eine Station nicht bereit ist.
     // isTest = Probelauf: reserviert und bucht nichts, der Job bleibt geplant. Geht nur, wenn alle Geräte simuliert sind.
     Task<RunDto?> StartAsync(Guid jobId, bool isTest = false, CancellationToken ct = default);
+
+    // Zum Zuschauen, ohne Job: ein Rezept, oder null für zwei Beispielrezepte gleichzeitig. Verbraucht nichts, auch nicht den
+    // Inhalt der simulierten Schränke. sampleProducts: key → Product.Id, von IProductSeeder. null = Rezept unbekannt.
+    Task<RunDto?> StartDemoAsync(Guid? recipeId, IReadOnlyDictionary<string, Guid> sampleProducts, CancellationToken ct = default);
 
     // Spült alles Schmutzige und räumt es ein. ConflictException, wenn schon alles sauber ist oder gerade gekocht wird.
     Task<RunDto> StartCleaningAsync(CancellationToken ct = default);

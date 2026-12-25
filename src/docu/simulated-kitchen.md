@@ -22,9 +22,14 @@ Browser (3D-Ansicht) ── HTTP ──► Api ── MQTT ──► Broker ─�
    Läuft schon ein Broker in Home Assistant: nur `simulation`, und `MQTT_HOST` bleibt dessen Adresse.
 2. `podman compose up -d --build`, dann `http://localhost:8081` → Jobs → **Küche**.
 3. Reiter **Bauen** → "Standardküche aufstellen". Der Knopf ersetzt nach Rückfrage auch eine vorhandene Küche.
-4. Beispieldaten einspielen (`POST /api/dev/seed`, siehe [`README.md`](README.md)). Zum Anfangen eignen sich **Grießbrei**, dann
-   **Couscous mit Erbsen**.
-5. Einen Job anlegen, Reiter **Kochen** → Zeitraffer wählen → "Kochen".
+4. Reiter **Kochen** → Demo "Zwei Beispielrezepte gleichzeitig" → Zeitraffer 10× → "Demo starten".
+
+**Demo** ist nur zum Zuschauen: Sie braucht keinen Job, legt nichts an außer den Beispielprodukten und verbraucht nichts, auch nicht den Inhalt
+der simulierten Schränke. Deshalb geht sie beliebig oft. Auch jedes eigene Rezept mit Maschinenrezept steht dort zur Auswahl. Nur das Geschirr
+wird schmutzig, der Knopf "Aufräumen" bringt es zurück.
+
+**Mit einem richtigen Job:** Rezept und Job anlegen, dann taucht er im Reiter "Kochen" auf. Beispielrezepte gibt es mit
+`POST /api/dev/seed`, siehe [`README.md`](README.md).
 
 **Probelauf** ist an, solange alle Geräte simuliert sind: Der echte Bestand ändert sich nicht, und der Job bleibt geplant. Ohne
 Probelauf reserviert und verbraucht der Job die echten Zutaten.

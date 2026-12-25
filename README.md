@@ -93,7 +93,7 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - **Simulated physics:** heating takes time, frozen food cools the pot, and weak motors stall under heavy loads
 - **Virtual ESP32 controllers** with real pin limits and live signals
 - **Faults on purpose:** cut the water, cause a leak or crash a controller, and see how the kitchen reacts
-- **Test runs** that leave your real stock untouched
+- **Demo mode** to watch it cook without planning anything, and test runs for planned meals that leave your real stock untouched
 - **People fill the gaps:** if no station can do a step, the kitchen stops and asks you
 
 ![Two pots heating at the same time, with the spice carousel and the spout between them](src/docu/images/kitchen-two-pots.png)

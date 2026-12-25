@@ -95,7 +95,7 @@ async function refresh() {
 
 async function refreshJobs() {
     try {
-        cook.setJobs(await api.jobs());
+        cook.setChoices(...await Promise.all([api.jobs(), api.recipes()]));
     } catch {
         // Meldet schon refresh()
     }

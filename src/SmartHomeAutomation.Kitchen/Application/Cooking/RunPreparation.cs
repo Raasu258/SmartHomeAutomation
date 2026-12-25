@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
+using SmartHomeAutomation.Kitchen.Application.Services;
+using SmartHomeAutomation.Kitchen.Contracts.Stations;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
 using SmartHomeAutomation.SharedKernel;
@@ -23,9 +25,12 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
             .Include(j => j.Items).ThenInclude(i => i.Recipe).ThenInclude(r => r.MachineRecipe).ThenInclude(m => m!.Steps)
             .AsSplitQuery()
             .FirstOrDefaultAsync(j => j.Id == jobId, ct);
-        if (job is null)
-            return null;
+        return job is null ? null : await PlanAsync(job, ct);
+    }
 
+    // job: mit allen Rezepten geladen.
+    private async Task<Plan> PlanAsync(Job job, CancellationToken ct)
+    {
         // Veraltet heißt: Mengen oder Zeiten passen vielleicht nicht mehr. Dann lieber gar nicht erst planen.
         var outdated = job.Items.Select(i => i.Recipe)
             .Where(r => r.MachineRecipe?.IsOutdated(r) == true)
@@ -47,6 +52,27 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
     {
         if (await PlanAsync(jobId, ct) is not { } plan)
             return null;
+        return ToRun(jobId, plan, isTest);
+    }
+
+    // Ohne Job, nur zum Zuschauen. Zwei Beispiele, die zusammen fast alles zeigen: Schränke, Aufzug, beide Herde, Würzen, Rühren.
+    // sampleProducts: key → Product.Id, nur für die Beispiele nötig. null = Rezept unbekannt.
+    public async Task<KitchenRun?> PrepareDemoAsync(Guid? recipeId, IReadOnlyDictionary<string, Guid> sampleProducts, CancellationToken ct)
+    {
+        if (!await db.Stations.AnyAsync(s => s.Kind == StationKind.Hob, ct))
+            throw new ConflictException(T("Für die Demo braucht die Küche einen Herd. Unter „Bauen“ die Standardküche aufstellen."));
+
+        var recipes = recipeId is { } id
+            ? await db.Recipes.AsNoTracking().WithDetails().Where(r => r.Id == id).ToListAsync(ct)
+            : await RecipeSeeder.BuildAsync(["Grießbrei", "Couscous mit Erbsen"], sampleProducts, ct);
+        if (recipes.Count == 0)
+            return null;
+        var name = recipeId is null ? "Demo" : recipes[0].DisplayName;
+        return ToRun(jobId: null, await PlanAsync(Job.ForPlanning(name, recipes.Select(r => (r, r.Servings))), ct), isTest: true);
+    }
+
+    private static KitchenRun ToRun(Guid? jobId, Plan plan, bool isTest)
+    {
         if (plan.Problems.Count > 0)
             throw new ConflictException(string.Join(" ", plan.Problems));
 

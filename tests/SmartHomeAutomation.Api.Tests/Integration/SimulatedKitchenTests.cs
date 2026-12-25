@@ -164,6 +164,47 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         int OthersDone(RunDto run) => run.Steps.Count(s => s.RecipeName != recipe && s.State == RunStepState.Done);
     }
 
+    // Zum Zuschauen: kein Job, kein Rezept, kein Bestand nötig, und danach ist alles wie vorher. Auch der simulierte Vorrat.
+    [Fact]
+    public async Task Demo_CooksWithoutAJob_AndUsesNothingUp()
+    {
+        await AssertStatusAsync(await _http.PostAsJsonAsync($"{Run}/demo", new StartDemoRequest(), Json), HttpStatusCode.Conflict);   // noch keine Küche
+        await SendAsync(HttpMethod.Post, $"{Stations}/default", null);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.All(s => !s.IsDevice || s.State is not null));
+        var recipes = (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).Count;
+        var jobs = (await GetAsync<List<JobDto>>($"{Kitchen}/jobs")).Count;
+        var before = await ContentsAsync();
+
+        await SendAsync(HttpMethod.Post, $"{Run}/demo", new StartDemoRequest());
+        Assert.Equal("Semolina pudding", (await GetLiveAsync(language: "en")).Run!.Steps.Last(s => s.RecipeName.StartsWith('S')).RecipeName);
+        var run = await WaitForRunAsync(r => r.Status != RunStatus.Cooking);
+
+        Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
+        Assert.Equal((null, "Demo", true, false), (run.JobId, run.JobName, run.IsTest, run.IsCleaning));
+        Assert.Equal(before, await ContentsAsync());
+        Assert.Equal((recipes, jobs), ((await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).Count, (await GetAsync<List<JobDto>>($"{Kitchen}/jobs")).Count));
+        await AssertStatusAsync(await _http.PostAsJsonAsync($"{Run}/demo", new StartDemoRequest(Guid.NewGuid()), Json), HttpStatusCode.NotFound);
+
+        async Task<List<(string, decimal)>> ContentsAsync() =>
+            (await GetLiveAsync()).Stations.SelectMany(s => s.Station.Contents).Select(i => (i.ProductName, i.Amount)).Order().ToList();
+    }
+
+    // Auch ein eigenes Rezept lässt sich ansehen, bevor man einen Job daraus macht.
+    [Fact]
+    public async Task Demo_CanShowOneOfTheOwnRecipes()
+    {
+        await AssertStatusAsync(await Http.PostAsync("/api/dev/seed", null), HttpStatusCode.OK);
+        await SendAsync(HttpMethod.Post, $"{Stations}/default", null);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.All(s => !s.IsDevice || s.State is not null));
+        var porridge = (await GetAsync<List<RecipeSummaryDto>>($"{Kitchen}/recipes")).First(r => r is { Name: "Grießbrei", HasMachineRecipe: true });
+
+        await SendAsync(HttpMethod.Post, $"{Run}/demo", new StartDemoRequest(porridge.Id));
+
+        var run = (await GetLiveAsync()).Run!;
+        Assert.Equal("Grießbrei", run.JobName);
+        Assert.All(run.Steps, s => Assert.Equal("Grießbrei", s.RecipeName));
+    }
+
     // Kochen macht Geschirr schmutzig, Aufräumen bringt alles sauber zurück. Dazwischen weiß die Küche, wo jedes Stück steht.
     [Fact]
     public async Task DefaultKitchen_TidiesUpAfterCooking()

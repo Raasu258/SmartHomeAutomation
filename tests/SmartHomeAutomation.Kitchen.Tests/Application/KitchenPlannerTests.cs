@@ -1,4 +1,3 @@
-using System.Reflection;
 using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Cooking;
@@ -504,15 +503,8 @@ public class KitchenPlannerTests
 
     private IReadOnlyList<PlannedStep> Plan(int servings = 2) => Plan(servings, _recipe);
 
-    private IReadOnlyList<PlannedStep> Plan(int servings, params Recipe[] recipes)
-    {
-        var job = new Job("Abendessen", DateTime.UtcNow);
-        // Die Navigation Recipe füllt sonst EF beim Laden.
-        foreach (var recipe in recipes)
-            typeof(JobItem).GetProperty(nameof(JobItem.Recipe), BindingFlags.Public | BindingFlags.Instance)!
-                .SetValue(job.AddRecipe(recipe.Id, servings), recipe);
-        return KitchenPlanner.Plan(job, _stations, _products, DateTime.UtcNow);
-    }
+    private IReadOnlyList<PlannedStep> Plan(int servings, params Recipe[] recipes) =>
+        KitchenPlanner.Plan(Job.ForPlanning("Abendessen", recipes.Select(r => (r, servings))), _stations, _products, DateTime.UtcNow);
 
     private Ingredient AddIngredient(string name, decimal amount, MeasuringUnit unit, MeasuringUnit? defaultUnit = null,
         DosingKind dosing = DosingKind.Granular)

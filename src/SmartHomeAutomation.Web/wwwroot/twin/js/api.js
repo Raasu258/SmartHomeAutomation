@@ -47,11 +47,13 @@ export const api = {
     vesselWashed: id => send('POST', `kitchen/vessels/${id}/washed`),
 
     startRun: (jobId, isTest) => send('POST', 'kitchen/run', { jobId, isTest }),
+    startDemo: recipeId => send('POST', 'kitchen/run/demo', { recipeId }),   // null = zwei Beispielrezepte
     clean: () => send('POST', 'kitchen/run/clean'),
     decide: (step, decision) => send('POST', 'kitchen/run/decision', { step, decision }),   // Done, Retry
     stop: () => send('POST', 'kitchen/run/stop'),
 
     jobs: () => send('GET', 'kitchen/jobs'),
+    recipes: () => send('GET', 'kitchen/recipes'),
     locations: () => send('GET', 'inventory/locations'),
     foods: () => send('GET', 'inventory/products?foodOnly=true'),
 };
