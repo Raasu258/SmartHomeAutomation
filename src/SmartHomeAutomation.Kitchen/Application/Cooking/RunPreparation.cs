@@ -3,6 +3,7 @@ using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Application.Services;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
@@ -57,17 +58,17 @@ internal sealed class RunPreparation(KitchenDbContext db, IProductCatalog catalo
 
     // Ohne Job, nur zum Zuschauen. Zwei Beispiele, die zusammen fast alles zeigen: Schränke, Aufzug, beide Herde, Würzen, Rühren.
     // sampleProducts: key → Product.Id, nur für die Beispiele nötig. null = Rezept unbekannt.
-    public async Task<KitchenRun?> PrepareDemoAsync(Guid? recipeId, IReadOnlyDictionary<string, Guid> sampleProducts, CancellationToken ct)
+    public async Task<KitchenRun?> PrepareDemoAsync(StartDemoRequest request, IReadOnlyDictionary<string, Guid> sampleProducts, CancellationToken ct)
     {
         if (!await db.Stations.AnyAsync(s => s.Kind == StationKind.Hob, ct))
             throw new ConflictException(T("Für die Demo braucht die Küche einen Herd. Unter „Bauen“ die Standardküche aufstellen."));
 
-        var recipes = recipeId is { } id
+        var recipes = request.RecipeId is { } id
             ? await db.Recipes.AsNoTracking().WithDetails().Where(r => r.Id == id).ToListAsync(ct)
-            : await RecipeSeeder.BuildAsync(["Grießbrei", "Couscous mit Erbsen"], sampleProducts, ct);
+            : await RecipeSeeder.BuildAsync(request.Sample is { } sample ? [sample] : ["Grießbrei", "Couscous mit Erbsen"], sampleProducts, ct);
         if (recipes.Count == 0)
             return null;
-        var name = recipeId is null ? "Demo" : recipes[0].DisplayName;
+        var name = recipes.Count > 1 ? "Demo" : recipes[0].DisplayName;
         return ToRun(jobId: null, await PlanAsync(Job.ForPlanning(name, recipes.Select(r => (r, r.Servings))), ct), isTest: true);
     }
 

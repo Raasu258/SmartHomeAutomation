@@ -189,6 +189,24 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
             (await GetLiveAsync()).Stations.SelectMany(s => s.Station.Contents).Select(i => (i.ProductName, i.Amount)).Order().ToList();
     }
 
+    // Jedes Beispiel, das zur Auswahl steht, lässt sich auch starten, ohne dass es in den eigenen Rezepten steht.
+    [Fact]
+    public async Task Demo_OffersEverySampleRecipe()
+    {
+        await SendAsync(HttpMethod.Post, $"{Stations}/default", null);
+        await WaitUntilAsync(async () => (await GetLiveAsync()).Stations.All(s => !s.IsDevice || s.State is not null));
+        var samples = (await _http.GetFromJsonAsync<List<DemoSampleDto>>($"{Run}/demo", Json))!;
+        Assert.True(samples.Count > 5);
+
+        foreach (var sample in samples)
+        {
+            await SendAsync(HttpMethod.Post, $"{Run}/demo", new StartDemoRequest(Sample: sample.Sample));
+            Assert.Equal(sample.Name, (await GetLiveAsync()).Run!.JobName);
+            await SendAsync(HttpMethod.Post, $"{Run}/stop", null);
+        }
+        await AssertStatusAsync(await _http.PostAsJsonAsync($"{Run}/demo", new StartDemoRequest(Sample: "Gibt es nicht"), Json), HttpStatusCode.NotFound);
+    }
+
     // Auch ein eigenes Rezept lässt sich ansehen, bevor man einen Job daraus macht.
     [Fact]
     public async Task Demo_CanShowOneOfTheOwnRecipes()

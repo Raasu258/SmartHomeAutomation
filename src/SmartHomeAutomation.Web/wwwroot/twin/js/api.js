@@ -47,7 +47,8 @@ export const api = {
     vesselWashed: id => send('POST', `kitchen/vessels/${id}/washed`),
 
     startRun: (jobId, isTest) => send('POST', 'kitchen/run', { jobId, isTest }),
-    startDemo: recipeId => send('POST', 'kitchen/run/demo', { recipeId }),   // null = zwei Beispielrezepte
+    startDemo: choice => send('POST', 'kitchen/run/demo', choice),   // { recipeId } oder { sample }, {} = zwei Beispiele
+    demoSamples: () => send('GET', 'kitchen/run/demo'),
     clean: () => send('POST', 'kitchen/run/clean'),
     decide: (step, decision) => send('POST', 'kitchen/run/decision', { step, decision }),   // Done, Retry
     stop: () => send('POST', 'kitchen/run/stop'),

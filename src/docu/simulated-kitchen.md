@@ -25,7 +25,7 @@ Browser (3D-Ansicht) ── HTTP ──► Api ── MQTT ──► Broker ─�
 4. Reiter **Kochen** → Demo "Zwei Beispielrezepte gleichzeitig" → Zeitraffer 10× → "Demo starten".
 
 **Demo** ist nur zum Zuschauen: Sie braucht keinen Job, legt nichts an außer den Beispielprodukten und verbraucht nichts, auch nicht den Inhalt
-der simulierten Schränke. Deshalb geht sie beliebig oft. Auch jedes eigene Rezept mit Maschinenrezept steht dort zur Auswahl. Nur das Geschirr
+der simulierten Schränke. Deshalb geht sie beliebig oft. Zur Auswahl stehen alle Beispielrezepte einzeln und jedes eigene Rezept mit Maschinenrezept. Nur das Geschirr
 wird schmutzig, der Knopf "Aufräumen" bringt es zurück.
 
 **Mit einem richtigen Job:** Rezept und Job anlegen, dann taucht er im Reiter "Kochen" auf. Beispielrezepte gibt es mit
@@ -372,7 +372,7 @@ Was vor einen Schrank, den Aufzug oder die Spülmaschine soll, stellt das Band d
    `VirtualLift.cs` der Aufzug, `Motor.cs` der Antrieb von beiden, `VirtualShelf.cs` und `Shuttle.cs` die Schränke,
    `VirtualDishwasher.cs` die Spülmaschine.
 6. `Web/wwwroot/twin/js/` → 3D-Ansicht in einfachem JavaScript: `main.js` (Ablauf), `scene.js` (Kamera, Auswählen),
-   `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
+   `models.js` (Formen), `shelf.js` (Fächer und Shuttle), `glide.js` (gleichmäßige Bewegung), `cookPanel.js`, `picker.js`, `dishesPanel.js`, `buildPanel.js`, `contentsEditor.js`,
    `wiringEditor.js` (Bedienung), `links.js` (Rohre, kleine Bänder, Kabel).
 7. Tests: `Simulator.Tests` (Physik), `KitchenPlannerTests`, `DishPlanTests`, `HygieneTests`, und `Api.Tests/Integration/SimulatedKitchenTests.cs`, wo Api, Broker und
    Simulator zusammen ein Rezept kochen.

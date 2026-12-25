@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Recipes;
+using SmartHomeAutomation.Kitchen.Contracts.Runs;
 using SmartHomeAutomation.Kitchen.Data;
 using SmartHomeAutomation.Kitchen.Data.Seed;
 using SmartHomeAutomation.Kitchen.Domain.Entities;
@@ -43,6 +44,15 @@ internal sealed class RecipeSeeder(KitchenDbContext db) : IRecipeSeeder
 
         await db.SaveChangesAsync(ct);
         return created;
+    }
+
+    public async Task<IReadOnlyList<DemoSampleDto>> GetSamplesAsync(CancellationToken ct = default)
+    {
+        var entries = await EmbeddedJson.ReadAsync<List<RecipeSeedEntry>>(typeof(RecipeSeeder).Assembly, ResourceName, ct);
+        var texts = (await ReadTranslationsAsync(ct)).GetValueOrDefault(Languages.Current);
+        return entries.Where(e => e.MachineSteps is not null)
+            .Select(e => new DemoSampleDto(e.Name, texts?.GetValueOrDefault(e.Name) ?? e.Name))
+            .OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     // Beispielrezepte nur zum Anschauen (Demo der Küche). Kommen nicht in die Datenbank.

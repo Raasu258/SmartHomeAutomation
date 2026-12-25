@@ -2,23 +2,24 @@
 import { api } from './api.js';
 import { el } from './dom.js';
 import { describeState } from './kinds.js';
+import { Picker } from './picker.js';
 import { t } from '../../lang/language.js';
 
 const SPEEDS = [1, 10, 60, 300];
-const DEMO = 'demo:';   // so fangen die Werte der Auswahl an, die keine Jobs sind
+const DEMO = 'demo:';             // so fangen die Werte der Auswahl an, die keine Jobs sind
+const SAMPLE = `${DEMO}sample:`;  // davon die Beispiele, die nicht in den eigenen Rezepten stehen
 
 export class CookPanel {
     #act;
     #test = el('input', { type: 'checkbox', checked: true });   // Probelauf
-    #jobs = [];
     #choices = null;         // was zuletzt zur Auswahl stand, als Text zum Vergleichen
     #runKey = null;
-    #speed; #jobSelect; #testLabel; #demoHint; #start; #run; #stations; #rows = new Map();
+    #speed; #picker; #testLabel; #demoHint; #start; #run; #stations; #rows = new Map();
 
     // act(promise): führt eine Aktion aus, zeigt Fehler an und lädt danach neu.
     constructor(container, act, preselectedJobId) {
         this.#act = act;
-        this.#jobSelect = el('select', { onchange: () => this.#showChoice() });
+        this.#picker = new Picker(() => this.#showChoice());
         this.#start = el('button', { className: 'primary', textContent: t('Kochen'), onclick: () => act(this.#startSelected()) });
         this.#testLabel = el('label', {}, this.#test, t('Probelauf: echter Bestand bleibt unverändert'));
         this.#demoHint = el('p', { className: 'muted' }, t('Nur zum Zuschauen: ohne Job, ohne echten Bestand, beliebig oft. In Echtzeit dauert es so lange wie echtes Kochen, mit 10× sieht man alles gut.'));
@@ -30,7 +31,8 @@ export class CookPanel {
 
         container.append(
             el('h2', {}, t('Kochen')),
-            el('label', {}, t('Was?'), this.#jobSelect),
+            el('p', { className: 'muted picker-label' }, t('Was soll gekocht werden?')),
+            this.#picker.element,
             this.#testLabel,
             this.#demoHint,
             el('div', { className: 'buttons' }, this.#start),
@@ -42,25 +44,31 @@ export class CookPanel {
 
     #preselected;
 
-    // Geplante Jobs, darunter die Demo: zwei Beispiele oder eins der eigenen Rezepte.
-    setChoices(jobs, recipes) {
-        this.#jobs = jobs.filter(j => j.status === 'Pending');
-        const demos = recipes.filter(r => r.hasMachineRecipe);   // ohne wäre jeder Schritt Handarbeit, da gibt es nichts zu sehen
-        const choices = JSON.stringify([this.#jobs.map(j => [j.id, j.name]), demos.map(r => [r.id, r.name])]);
+    // Geplante Jobs, darunter alles, was sich als Demo ansehen lässt.
+    setChoices(jobs, recipes, samples) {
+        const pending = jobs.filter(j => j.status === 'Pending');
+        const own = recipes.filter(r => r.hasMachineRecipe);   // ohne wäre jeder Schritt Handarbeit, da gibt es nichts zu sehen
+        const missing = samples.filter(s => !own.some(r => r.name === s.name));   // schon eingespielte stehen bei den eigenen
+        const groups = [
+            { label: t('Geplante Jobs'), options: pending.map(j => ({ value: j.id, text: j.name })) },
+            {
+                label: t('Demo: Beispiele'), options: [
+                    { value: DEMO, text: t('Zwei Beispielrezepte gleichzeitig') },
+                    ...missing.map(s => ({ value: SAMPLE + s.sample, text: s.name })),
+                ],
+            },
+            { label: t('Demo: deine Rezepte'), options: own.map(r => ({ value: DEMO + r.id, text: r.name })) },
+        ];
+        const choices = JSON.stringify(groups);
         if (choices === this.#choices)
-            return;   // sonst klappt die Auswahl zu, während man sie benutzt
+            return;   // sonst baut sich die Liste neu auf, während man sie benutzt
         this.#choices = choices;
-        const selected = this.#preselected ?? this.#jobSelect.value;
+        this.#picker.setGroups(groups, this.#preselected ?? undefined);
         this.#preselected = null;
-        const option = (value, textContent) => el('option', { value, textContent, selected: value === selected });
-        this.#jobSelect.replaceChildren(
-            ...this.#jobs.length > 0 ? [el('optgroup', { label: t('Geplante Jobs') }, ...this.#jobs.map(j => option(j.id, j.name)))] : [],
-            el('optgroup', { label: t('Demo') }, option(DEMO, t('Zwei Beispielrezepte gleichzeitig')), ...demos.map(r => option(DEMO + r.id, r.name))));
-        this.#showChoice();
     }
 
     get #isDemo() {
-        return this.#jobSelect.value.startsWith(DEMO);
+        return this.#picker.value?.startsWith(DEMO);
     }
 
     #showChoice() {
@@ -70,14 +78,18 @@ export class CookPanel {
     }
 
     #startSelected() {
-        const { value } = this.#jobSelect;
-        return this.#isDemo ? api.startDemo(value.slice(DEMO.length) || null) : api.startRun(value, this.#test.checked);
+        const { value } = this.#picker;
+        if (!this.#isDemo)
+            return api.startRun(value, this.#test.checked);
+        if (value.startsWith(SAMPLE))
+            return api.startDemo({ sample: value.slice(SAMPLE.length) });
+        return api.startDemo(value === DEMO ? {} : { recipeId: value.slice(DEMO.length) });
     }
 
     show(live) {
         const active = isActive(live.run);
-        this.#start.disabled = active || !this.#jobSelect.value;
-        this.#jobSelect.disabled = active;
+        this.#start.disabled = active || !this.#picker.value;
+        this.#picker.disabled = active;
 
         // Mit einem echten Gerät wird wirklich gekocht, dann gibt es keinen Probelauf.
         const real = live.stations.some(s => s.isDevice && !s.station.isSimulated);

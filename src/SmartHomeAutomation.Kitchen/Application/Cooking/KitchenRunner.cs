@@ -50,8 +50,8 @@ internal sealed class KitchenRunner(
     public async Task<RunDto> StartCleaningAsync(CancellationToken ct = default) =>
         (await StartAsync(async services => await services.GetRequiredService<RunPreparation>().PrepareCleaningAsync(ct), ct))!;
 
-    public Task<RunDto?> StartDemoAsync(Guid? recipeId, IReadOnlyDictionary<string, Guid> sampleProducts, CancellationToken ct = default) =>
-        StartAsync(services => services.GetRequiredService<RunPreparation>().PrepareDemoAsync(recipeId, sampleProducts, ct), ct);
+    public Task<RunDto?> StartDemoAsync(StartDemoRequest request, IReadOnlyDictionary<string, Guid> sampleProducts, CancellationToken ct = default) =>
+        StartAsync(services => services.GetRequiredService<RunPreparation>().PrepareDemoAsync(request, sampleProducts, ct), ct);
 
     private async Task<RunDto?> StartAsync(Func<IServiceProvider, Task<KitchenRun?>> prepare, CancellationToken ct)
     {

@@ -13,6 +13,7 @@ internal static class RunEndpoints
         var group = app.MapGroup("/api/kitchen/run").WithTags("Kitchen: Kochen");
 
         group.MapPost("/", Start);
+        group.MapGet("/demo", GetDemoSamples);
         group.MapPost("/demo", StartDemo);
         group.MapPost("/clean", Clean);
         group.MapPost("/decision", Decide);
@@ -24,12 +25,15 @@ internal static class RunEndpoints
     private static async Task<Results<Ok<RunDto>, NotFound>> Start(StartRunRequest request, IKitchenRunner runner, CancellationToken ct) =>
         await runner.StartAsync(request.JobId, request.IsTest, ct) is { } run ? TypedResults.Ok(run) : TypedResults.NotFound();
 
+    private static async Task<Ok<IReadOnlyList<DemoSampleDto>>> GetDemoSamples(IRecipeSeeder recipes, CancellationToken ct) =>
+        TypedResults.Ok(await recipes.GetSamplesAsync(ct));
+
     // Die Beispielrezepte brauchen die Beispielprodukte. Fehlen sie, werden sie angelegt, wie bei der Standardküche.
     private static async Task<Results<Ok<RunDto>, NotFound>> StartDemo(
         StartDemoRequest request, IKitchenRunner runner, IProductSeeder products, CancellationToken ct)
     {
         var samples = request.RecipeId is null ? await products.SeedAsync(ct) : new Dictionary<string, Guid>();
-        return await runner.StartDemoAsync(request.RecipeId, samples, ct) is { } run ? TypedResults.Ok(run) : TypedResults.NotFound();
+        return await runner.StartDemoAsync(request, samples, ct) is { } run ? TypedResults.Ok(run) : TypedResults.NotFound();
     }
 
     private static async Task<Ok<RunDto>> Clean(IKitchenRunner runner, CancellationToken ct) => TypedResults.Ok(await runner.StartCleaningAsync(ct));
