@@ -100,7 +100,7 @@ und erreicht keinen der anderen.
 | `AUTH_PASSWORD` | Ein Passwort für den Haushalt | jeder im Netz darf alles |
 | `AUTH_API_KEY` | Schlüssel für Programme, Header `X-Api-Key`. Geht nur zusammen mit `AUTH_PASSWORD` | kein Zugang für Programme |
 | `APP_LANGUAGE` | Sprache der Texte für Home Assistant, `de` oder `en` | `de` |
-| `COMPOSE_FILE` | Schaltet `docker-compose.dev.yml` dazu, siehe [`development.md`](development.md) | Datenbank und Scalar sind nicht erreichbar |
+| `COMPOSE_FILE` | Schaltet `docker-compose.dev.yml` dazu, siehe [`development.md`](development.md), oder `docker-compose.devices.yml` für echte Küchengeräte, siehe [`simulated-kitchen.md`](simulated-kitchen.md) | Datenbank, Scalar und Broker sind von außen nicht erreichbar |
 | `COMPOSE_PROFILES` | `simulation`, `broker` oder beides mit Komma | nur die vier festen Container |
 | `MQTT_HOST` | Adresse des Brokers, `mqtt` für den eigenen | Home Assistant und Küchengeräte aus |
 | `MQTT_USERNAME`, `MQTT_PASSWORD` | Anmeldung am Broker | ohne Anmeldung |
@@ -129,6 +129,7 @@ man schon etwas angeklickt hat. Wie das geht, steht in `Web/wwwroot/update.js`.
   Ohne `AUTH_PASSWORD` lässt sie jeden durch.
 - **Die Datenbank hat keinen offenen Port**, und nur `api` und `backup` sind mit ihr in einem Netz. Auch mit der
   Entwicklungsdatei ist sie nur vom selben Rechner erreichbar.
+- **Der Broker ist nur auf Wunsch im Heimnetz**, mit `docker-compose.devices.yml` und dann immer mit Passwort. Unverschlüsselt, also nie ins Internet.
 - **HTTPS** braucht ein eigenes Zertifikat, siehe [`https.md`](https.md). Port 8081 bleibt unverschlüsselt.
 - **Die Api läuft im Container als `Development`.** Deshalb gibt es dort `/api/dev`, und die Datenbank wird beim
   Start angepasst. Bequem für ein Projekt zu Hause, nichts für das offene Internet.

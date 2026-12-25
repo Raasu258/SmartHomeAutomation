@@ -76,6 +76,7 @@ Stehen im Parkplatz am Ende von [`plan/inventory_stock_guide.md`](plan/inventory
 
 ## Erledigt (Dezember 2026)
 
+- ✅ Eigener Broker mit Passwort im Heimnetz, für echte Geräte → [`simulated-kitchen.md`](simulated-kitchen.md), "Eine echte Station bauen".
 - ✅ 3D-Küche: Einzelne Teile testen (Bauen → Gerät → Testen), mit den MQTT-Nachrichten dazu.
 - ✅ 3D-Küche: Abgießer mit Sieb, Pumpe und eigener Steuerung. Im Topf sieht man, wie viel darin ist.
 - ✅ Liste der Gerichte, die die Küche kochen kann → [`dishes.md`](dishes.md).

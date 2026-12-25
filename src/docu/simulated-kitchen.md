@@ -410,13 +410,14 @@ richtige Richtung?
 Einen Befehl von Hand schicken, hier die Spülmaschine. Die `id` im Befehl muss jedes Mal neu sein:
 
 ```bash
-docker compose exec mqtt mosquitto_sub -C 1 -t smarthome/kitchen/layout      # der Bauplan, darin die Id jedes Geräts
-docker compose exec mqtt mosquitto_sub -v -t 'smarthome/kitchen/<Id>/#'      # mitlesen, in einem zweiten Terminal
-docker compose exec mqtt mosquitto_pub -t 'smarthome/kitchen/<Id>/command' \
+podman compose exec mqtt mosquitto_sub -C 1 -t smarthome/kitchen/layout      # der Bauplan, darin die Id jedes Geräts
+podman compose exec mqtt mosquitto_sub -v -t 'smarthome/kitchen/<Id>/#'      # mitlesen, in einem zweiten Terminal
+podman compose exec mqtt mosquitto_pub -t 'smarthome/kitchen/<Id>/command' \
   -m "{\"id\":\"$(uuidgen)\",\"action\":\"Wash\",\"seconds\":20}"
 ```
 
-Nur, wenn gerade nichts kocht: Die Küche weiß von solchen Befehlen nichts.
+Nur, wenn gerade nichts kocht: Die Küche weiß von solchen Befehlen nichts. Hat der Broker ein Passwort (siehe "Eine echte Station bauen"), gehört hinter
+`mosquitto_sub` und `mosquitto_pub` noch `-u <Name> -P <Passwort>`.
 
 ### Welche Steuerung für was?
 
@@ -427,7 +428,7 @@ Der normale ESP32 reicht für alles hier. Am einfachsten bekommt jedes große Ge
 | **ESP32 (WROOM)** | Standard. Einer pro Gerät oder kleiner Gruppe, verbunden über WLAN und MQTT |
 | **ESP32-S3** | wenn 19 Pins nicht reichen, er hat deutlich mehr. Pins vorher im Datenblatt prüfen, `Esp32.cs` kennt nur den WROOM |
 | **MCP23017** (Pin-Erweiterung) | mehr Ein- und Ausgänge für Langsames wie Endschalter und Klappen. Nicht für die Schritte der Motoren |
-| **Motortreiber**, z. B. TMC2209 | einer pro Schrittmotor. Der ESP32 schickt nur Schritt und Richtung |
+| **Motortreiber**, z. B. DRV8825 oder TMC2209 | einer pro Schrittmotor. Der ESP32 schickt nur Schritt und Richtung |
 
 **MQTT oder direkte Leitung?** Beides, für verschiedene Dinge:
 
@@ -436,6 +437,46 @@ Der normale ESP32 reicht für alles hier. Am einfachsten bekommt jedes große Ge
   wie der Motor, den sie anhalten. Der Not-Aus trennt zusätzlich den Strom.
 
 ## Eine echte Station bauen
+
+### Den Broker ins Heimnetz lassen
+
+Normalerweise ist der eigene Broker nur für die anderen Container erreichbar und hat kein Passwort. Ein ESP32 im WLAN kommt nicht heran. Zum
+Freischalten in `.env`:
+
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.devices.yml
+COMPOSE_PROFILES=broker,simulation
+MQTT_HOST=mqtt
+MQTT_USERNAME=kueche
+MQTT_PASSWORD=<Ausgabe von: openssl rand -hex 16>
+```
+
+Danach `podman compose up -d`. Der ESP32 verbindet sich mit der IP-Adresse dieses Rechners, Port 1883, und denselben Angaben. Klappt das nicht,
+sperrt meist die Firewall des Rechners den Port.
+
+- Wer das Passwort kennt, kann jedes Gerät steuern, auch den Herd. Es steht im Programm des ESP32, gehört also nicht in ein öffentliches Repository.
+- Die Verbindung ist nicht verschlüsselt. Im eigenen WLAN ist das vertretbar, nach außen nie: Port 1883 nicht im Router freigeben.
+- Mit dem Broker von Home Assistant braucht es das alles nicht, der ist schon im Heimnetz und hat Benutzer.
+
+### Motor und Treiber anschließen
+
+Ein Schrittmotor (NEMA 17 oder 23) hängt nie direkt am ESP32. Dazwischen gehört ein Treiber, hier am Beispiel **DRV8825**:
+
+| DRV8825 | wohin |
+|---|---|
+| STEP | Pin von `MotorStep` |
+| DIR | Pin von `MotorDirection` |
+| EN | Pin von `MotorEnable`. **Umgekehrt:** Der Treiber ist an, wenn der Pin auf 0 liegt |
+| RESET, SLEEP | beide an 3,3 V, sonst bleibt der Motor stehen |
+| GND | an GND vom ESP32 **und** vom Netzteil |
+| VMOT | Netzteil 12 oder 24 V. Direkt daneben ein Kondensator mit mindestens 100 µF, sonst kann er beim Einschalten kaputtgehen |
+
+- **Vor dem ersten Lauf den Strom einstellen**, sonst wird der Motor zu heiß. Übliche Platinen: Strom = 2 × Spannung am kleinen Drehregler (Vref). Für 1 A
+  also 0,5 V. Mehr als etwa 1,5 A nur mit Kühlkörper und Lüfter.
+- **Den Motor nie abziehen, solange Strom da ist.** Das zerstört den Treiber.
+- Ein Impuls an STEP muss mindestens 2 µs dauern, die Pause danach auch.
+
+### Das Gerät anmelden
 
 In der 3D-Ansicht die Station (oder ihre Steuerung) auswählen und "Simuliert" ausschalten. Ab dann hält sich der Simulator heraus.
 

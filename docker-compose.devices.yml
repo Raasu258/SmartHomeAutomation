@@ -1,0 +1,28 @@
+# Für echte Küchengeräte (ESP32): macht den eigenen Broker im Heimnetz erreichbar, mit Passwort. Ergänzt docker-compose.yml und wird
+# in .env eingeschaltet:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.devices.yml
+#   COMPOSE_PROFILES=broker,simulation
+#   MQTT_HOST=mqtt
+#   MQTT_USERNAME=kueche
+#   MQTT_PASSWORD=<openssl rand -hex 16>
+#
+# Api und Simulator melden sich mit denselben Angaben an, der ESP32 auch. Wer sie kennt, kann jedes Gerät steuern, auch den Herd.
+# Den Port 1883 deshalb nie im Router nach außen freigeben: Die Verbindung ist nicht verschlüsselt.
+#
+# Nicht nötig, wenn schon der Broker von Home Assistant benutzt wird.
+services:
+  mqtt:
+    user: "1883:1883"   # nicht als root, und so darf mosquitto seine Passwortdatei lesen
+    environment:
+      MQTT_USERNAME: "${MQTT_USERNAME:?In .env fehlt MQTT_USERNAME}"
+      MQTT_PASSWORD: "${MQTT_PASSWORD:?In .env fehlt MQTT_PASSWORD}"
+    # Die Passwortdatei entsteht bei jedem Start neu aus .env. So steht das Passwort nur an einer Stelle.
+    # $$ = ein $, das erst im Container ausgewertet wird.
+    command:
+      - sh
+      - -c
+      - umask 077 && mosquitto_passwd -b -c /tmp/passwords "$$MQTT_USERNAME" "$$MQTT_PASSWORD" && exec mosquitto -c /mosquitto/config/devices.conf
+    volumes:
+      - ./docker/mosquitto-devices.conf:/mosquitto/config/devices.conf:ro
+    ports:
+      - "1883:1883"
