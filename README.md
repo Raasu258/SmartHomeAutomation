@@ -1,15 +1,22 @@
 # SmartHome Automation
 
-**One system for everything around food at home:** what's in the cupboard, what to cook, what to buy, and one day the cooking itself.
+**The goal: a home that takes care of its own food.** That's more than a kitchen that cooks. It also means everything the kitchen needs
+around it: storing food, using it up before it spoils, planning meals, ordering what's missing, cooking, and cleaning up afterwards.
 
-The parts work together. Plan a meal, and whatever is missing lands on the shopping list. Scan the receipt, and the pantry is up to date. Cook, and the ingredients are taken out of stock. In the end, a kitchen line should do the
-cooking and the cleaning too, with Home Assistant connecting it all to the rest of the house.
+- **Everything in one loop.** Plan a meal, and whatever is missing lands on the shopping list. Scan the receipt, and the pantry is up to
+  date. Cook, and the ingredients are taken out of stock.
+- **Local first.** It runs on your own hardware, and your data stays there. No account and no cloud needed. The app asks only one outside
+  service: Open Food Facts, when you scan a barcode it doesn't know yet.
+- **Free and open source.** That's the plan for the whole project, and it's already built on open-source software. The license still has to
+  be added.
 
 | | What it's for | Status |
 |---|---|---|
-| **Pantry** | Know what's there, where it is, and what expires soon | works |
+| **Storage** | Know what's there, how much, and where it is | works |
+| **Less spoilage** | See what expires soon, use it first, and get recipes for it | works |
+| **Recipes and week plan** | Decide what to cook and check whether everything is there | works |
 | **Shopping list** | Fills itself from planned meals and minimum stock | works |
-| **Recipes and week plan** | Decide what to cook, using up what expires first | works |
+| **Ordering** | Order the missing food and ingredients from the list | planned |
 | **Home Assistant** | Notifications, dashboards and voice, using the data from here | built, not yet tried with a real installation |
 | **Automatic kitchen** | Fetches ingredients, cooks, washes up and puts everything away | works as a 3D simulation, no real hardware yet |
 
@@ -84,6 +91,10 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 
 ## What's planned
 
+**Ordering**
+
+- [ ] Order missing food and ingredients straight from the shopping list, once you've confirmed it
+
 **Home Assistant**
 
 - [ ] Run it with a real installation, with notifications on the phone and a kitchen dashboard
@@ -110,16 +121,20 @@ A virtual version of the kitchen line. It behaves the way the real one is meant 
 - [ ] First real station: a dispenser with a scale
 - [ ] Replace the virtual devices with real ones, one at a time
 
+**The project itself**
+
+- [ ] Add an open-source license
+
 ## The end goal
 
 A home that takes care of the whole round, with a real kitchen line doing the work:
 
 ```
-plan → shop → store → fetch → cook → serve → wash → store again
+plan → order → store → fetch → cook → serve → wash → store again
 ```
 
-You choose what you'd like to eat. The app checks the stock and puts what's missing on the shopping list. Home Assistant tells you when
-it's time to shop, or when dinner is ready. The kitchen brings the ingredients out of the cupboards, cooks, and puts clean
+You choose what you'd like to eat. The app checks the stock, starts with what expires first, and orders what's missing. Home
+Assistant tells you when something needs you, or when dinner is ready. The kitchen brings the ingredients out of the cupboards, cooks, and puts clean
 boxes and pots back in their place. Whatever it can't do, it asks a person to do, so it's useful from the first real station on.
 
 ## Try it
