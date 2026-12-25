@@ -209,6 +209,47 @@ public class KitchenPlannerTests
         Assert.Equal((fridge.Id, StationAction.Store, 1), (commands[2].StationId, commands[2].Command.Action, commands[2].Command.Slot));
     }
 
+    // Linsensuppe bekommt ihr Salz zum Schluss. Der Topf bleibt dafür auf dem Herd, auch wenn es noch einen Dosierer gibt.
+    [Fact]
+    public void Seasoning_AndLiquids_ComeToThePotOnTheHob()
+    {
+        var (salt, water, oil) = (AddIngredient("Salz", 5, MeasuringUnit.Gram), AddIngredient("Wasser", 500, MeasuringUnit.Milliliter), AddIngredient("Öl", 10, MeasuringUnit.Milliliter));
+        _recipe.ChangeMachineRecipe([Dose(water, 500), Heat(80, 60), Dose(oil, 10), Dose(salt, 5)]);
+        Add("Band", StationKind.Transporter);
+        AddDoser(salt);
+        var hob = Add("Herd", StationKind.Hob);
+        var rack = Add("Karussell", StationKind.SpiceRack);
+        rack.Store(Guid.NewGuid(), 10);
+        rack.Store(salt.ProductId, 100);
+        var spout = Add("Auslauf", StationKind.Spout, water.ProductId);
+        spout.Store(oil.ProductId, 5);
+
+        var plan = Plan();
+
+        Assert.Equal(hob.Id, Assert.Single(plan.OfType<UseStation>(), s => s.Command.Action == StationAction.MovePot).Command.TargetStationId);
+        Assert.Equal(
+            [
+                (spout.Id, null, null, 500m),   // ohne Platz: aus der Leitung
+                (spout.Id, oil.ProductId, 1, 10m),
+                (rack.Id, salt.ProductId, 2, 5m),
+            ],
+            plan.OfType<UseStation>().Where(s => s.Command.Action == StationAction.Dose)
+                .Select(s => (s.StationId, s.Command.ProductId, s.Command.Slot, s.Command.Amount!.Value)));
+        Assert.All(plan.OfType<UseStation>().Where(s => s.Command.Action == StationAction.Dose), s => Assert.Equal(hob.Id, s.Command.TargetStationId));
+        Assert.Equal("In 'Auslauf' fehlt Öl: 5 von 10 da.", Assert.Single(KitchenPlanner.FindProblems(plan, _stations, _products, _ => new StationState(Pressure: 3))));
+    }
+
+    [Fact]
+    public void SpiceRack_TooFarFromTheHob_IsNotUsed()
+    {
+        var salt = AddIngredient("Salz", 5, MeasuringUnit.Gram);
+        _recipe.ChangeMachineRecipe([Heat(80, 60), Dose(salt, 5)]);
+        Add("Herd", StationKind.Hob);
+        Add("Karussell", StationKind.SpiceRack, placement: new Placement(0.6, 0, 0, 0, 0.3, 0.4, 0.3)).Store(salt.ProductId, 100);
+
+        Assert.Equal("Von Hand zugeben: 5 g Salz", Plan()[^1].Text);
+    }
+
     // In eine Dose passt ein Kilo.
     [Fact]
     public void LargeAmounts_ComeInSeveralBoxes()

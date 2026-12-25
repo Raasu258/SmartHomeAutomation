@@ -26,7 +26,11 @@ internal abstract record PlannedStep(PlanSection Section, Func<string> GetText)
     public RunStepDto ToDto() => new(Section.RecipeName, Text, (this as UseStation)?.StationId, Section.Step, this is AskPerson);
 }
 
-internal sealed record UseStation(PlanSection Section, Func<string> GetText, Guid StationId, StationCommand Command) : PlannedStep(Section, GetText);
+internal sealed record UseStation(PlanSection Section, Func<string> GetText, Guid StationId, StationCommand Command) : PlannedStep(Section, GetText)
+{
+    // Nimmt etwas aus einem Schrank, dem Gewürzkarussell oder einer Flasche. Danach ist dort weniger (Station.Contents).
+    public bool TakesFromContents => Command is { Action: StationAction.Fetch or StationAction.Dose, ProductId: not null };
+}
 
 internal sealed record WaitTime(PlanSection Section, Func<string> GetText, TimeSpan Duration) : PlannedStep(Section, GetText);
 

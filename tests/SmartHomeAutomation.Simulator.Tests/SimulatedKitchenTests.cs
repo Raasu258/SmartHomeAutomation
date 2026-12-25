@@ -224,6 +224,58 @@ public class SimulatedKitchenTests
         Assert.Contains("steht nichts", Run(_freezer, StationCommand.New(StationAction.Store, slot: 4)).Result.Error);
     }
 
+    // Der Topf bleibt stehen, der Arm kommt zu ihm und zieht sich danach aus dem Dampf zurück.
+    [Fact]
+    public void SpiceRack_SwingsItsArmOverThePot_AndBack()
+    {
+        var rack = Device("Karussell", StationKind.SpiceRack, x: 2.4);
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, rack]));
+        Assert.Contains("kein Topf", Run(rack, Salt()).Result.Error);
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+
+        _kitchen.Receive(rack.Id, Salt());
+        _kitchen.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(0, _kitchen.Pot.Grams);   // noch unterwegs
+        _kitchen.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal((-90, 5), (State(rack).Arm, State(rack).Rail));   // der Herd ist links
+
+        _kitchen.Advance(TimeSpan.FromSeconds(3));
+        Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
+        Assert.Equal(5, _kitchen.Pot.Grams, 3);
+        _kitchen.Advance(TimeSpan.FromSeconds(3));
+        Assert.Equal(180, State(rack).Arm);
+
+        StationCommand Salt() => StationCommand.New(StationAction.Dose, amount: 5, unit: MeasuringUnit.Gram, slot: 5, targetStationId: _hob.Id);
+    }
+
+    [Fact]
+    public void Spout_PoursWaterFromTheMains_AndOilFromABottle()
+    {
+        var spout = Device("Auslauf", StationKind.Spout, x: 1.6, MeasuringUnit.Milliliter) with { Pins = Wiring.SignalsOf(StationKind.Spout).ToDictionary(s => s, _ => 0) };
+        _kitchen.Apply(new KitchenLayout(1, [_hob, _transporter, spout]));
+        Do(_transporter, StationAction.TakePot);
+        MovePotTo(_hob);
+
+        var water = StationCommand.New(StationAction.Dose, amount: 1000, targetStationId: _hob.Id);
+        _kitchen.Receive(spout.Id, water);
+        _kitchen.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal((1, 0, 6), (State(spout).Signals![Signal.Valve], State(spout).Signals![Signal.SecondPump], State(spout).Flow));
+        _kitchen.Receive(spout.Id, StationCommand.New(StationAction.CutWater));
+        _kitchen.Advance(TimeSpan.FromSeconds(5));
+        Assert.InRange(Assert.Single(_kitchen.TakeResults()).Result.Dosed!.Value, 300, 500);
+        _kitchen.Receive(spout.Id, StationCommand.New(StationAction.Reset));
+
+        var before = _kitchen.Pot.Grams;
+        _kitchen.Receive(spout.Id, StationCommand.New(StationAction.Dose, amount: 50, unit: MeasuringUnit.Milliliter, slot: 2, targetStationId: _hob.Id));
+        _kitchen.Advance(TimeSpan.FromSeconds(4));
+        Assert.Equal((0, 100, 0), (State(spout).Signals![Signal.Valve], State(spout).Signals![Signal.SecondPump], State(spout).Flow));
+        _kitchen.Advance(TimeSpan.FromSeconds(6));
+        Assert.True(Assert.Single(_kitchen.TakeResults()).Result.Succeeded);
+        Assert.Equal(before + 50, _kitchen.Pot.Grams, 3);
+        Assert.Contains("kennt die Station nicht", Run(spout, StationCommand.New(StationAction.Dose, amount: 50)).Result.Error);
+    }
+
     // Die Schiene läuft im Kreis. Vom ersten zum letzten Fach ist es deshalb nur ein Schritt zurück.
     [Fact]
     public void Rail_BringsTheCompartment_TheShortWayRound()

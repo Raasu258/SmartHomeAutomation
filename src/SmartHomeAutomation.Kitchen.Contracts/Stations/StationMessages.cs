@@ -36,7 +36,8 @@ public static class StationTopics
 public enum StationAction
 {
     // Arbeit. Dauert, endet mit genau einem StationResult.
-    Dose,       // Amount in der Einheit der Station
+    Dose,       // Amount in der Einheit der Station. Mit Arm (Gewürzkarussell, Auslauf): in den Topf bei TargetStationId, und zwar
+                // Amount (in Unit) von ProductId auf Platz Slot. Ohne Slot gibt der Auslauf Wasser
     Heat,       // auf TargetTemperature bringen, dann Seconds lang halten, dann ausschalten
     Mix,        // Seconds lang rühren
     TakePot,    // Topfschrank, Spülmaschine: Topf vom Platz Slot herausgeben. Band (ohne Topfschrank): er steht am Anfang bereit
@@ -94,7 +95,8 @@ public sealed record StationResult(Guid CommandId, bool Succeeded, string? Error
 // Temperature (Herd, Kühlschrank), Level (Dosierer: Füllstand), PotX/PotY/PotZ und Box (wo Topf und Dose sind, meldet das Gerät, bei dem sie gerade sind),
 // Pressure (Wasser: bar vor dem Ventil), Flow (Wasser: Liter pro Minute).
 // Height: Boden der Kabine (Aufzug) oder des Korbs (Spülmaschine) über dem Fußboden.
-// Rail (Schränke): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.
+// Rail (Schränke, Gewürzkarussell): welches Fach gerade an der Luke steht, siehe Carousel. FreezerRail: dasselbe im Gefrierfach der Kombi.
+// Arm (Gewürzkarussell, Auslauf): wohin der Arm zeigt, in Grad (SwingArm).
 // Signals: was gerade auf den Leitungen zur Steuerung liegt. Nur zum Nachsehen, die Steuerung (Api) rechnet nicht damit.
 public sealed record StationState(
     Guid? CommandId = null,
@@ -112,7 +114,8 @@ public sealed record StationState(
     double? Rail = null,
     double? FreezerRail = null,
     double? PotY = null,
-    double? Height = null);
+    double? Height = null,
+    double? Arm = null);
 
 public sealed record BoxState(double X, double Y, double Z, bool IsFull, bool IsTipping);
 

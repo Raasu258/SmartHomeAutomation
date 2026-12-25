@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartHomeAutomation.Inventory.Application.Contracts;
 using SmartHomeAutomation.Inventory.Contracts;
+using SmartHomeAutomation.Inventory.Contracts.Products;
 using SmartHomeAutomation.Kitchen.Application.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
 using SmartHomeAutomation.Kitchen.Data;
@@ -18,8 +19,11 @@ internal sealed class StorageContentService(
         if (await FindForChangeAsync(stationId, ct) is not { } storage)
             return false;
         // Herausnehmen geht immer, auch wenn es das Produkt nicht mehr gibt.
-        if (amount != 0 && await catalog.GetByIdAsync(productId, ct) is null)
-            throw new ArgumentException(T($"Unbekanntes Produkt {productId}."));
+        if (amount != 0)
+        {
+            var product = await catalog.GetByIdAsync(productId, ct) ?? throw new ArgumentException(T($"Unbekanntes Produkt {productId}."));
+            EnsureFits(storage, product);
+        }
 
         storage.Store(productId, amount, isFrozen);
         await db.SaveChangesAsync(ct);
@@ -30,6 +34,8 @@ internal sealed class StorageContentService(
     {
         if (await FindForChangeAsync(stationId, ct) is not { } storage)
             return false;
+        if (storage.Kind.HasArm())
+            throw new ConflictException(T($"'{storage.Name}' wird von Hand gefüllt."));   // sonst landete der ganze Vorrat darin
         if (await locations.GetByIdAsync(storageLocationId, ct) is not { } location)
             throw new ArgumentException(T("Diesen Lagerort gibt es nicht."));
 
@@ -50,12 +56,27 @@ internal sealed class StorageContentService(
         await db.SaveChangesAsync(ct);
     }
 
+    // Durch eine Dosierschnecke läuft kein Öl, und durch eine Pumpe kein Salz.
+    private static void EnsureFits(Station station, ProductDto product)
+    {
+        var needed = station.Kind switch
+        {
+            StationKind.SpiceRack => DosingKind.Granular,
+            StationKind.Spout => DosingKind.Liquid,
+            _ => (DosingKind?)null
+        };
+        if (needed is not null && product.Food?.Dosing != needed)
+            throw new ConflictException(needed == DosingKind.Liquid
+                ? T($"In '{station.Name}' passen nur Flüssigkeiten.")
+                : T($"In '{station.Name}' passt nur, was trocken ist und rieselt."));
+    }
+
     private async Task<Station?> FindForChangeAsync(Guid id, CancellationToken ct)
     {
         if (runner.IsActive)
             throw new ConflictException(T("Während gekocht wird, lässt sich die Küche nicht umbauen."));
         var station = await FindAsync(id, ct);
-        if (station is not null && !station.Kind.IsStorage())
+        if (station is not null && !station.Kind.HasContents())
             throw new ConflictException(T($"In '{station.Name}' lässt sich nichts lagern."));
         return station;
     }

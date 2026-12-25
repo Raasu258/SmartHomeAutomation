@@ -12,6 +12,11 @@ public static class Carousel
     // Abstand von Fach zu Fach, m
     public const double Spacing = 0.16;
     public const double PotSpacing = 0.33;
+    public const double SpiceSpacing = 0.08;
+
+    // Am Herd ist die Zahl der Plätze fest, dort hängt sie nicht von der Größe ab.
+    public const int SpicePlaces = 8;   // Behälter im Gewürzkarussell
+    public const int Bottles = 2;       // Flaschen am Auslauf. Jede braucht ihre eigene Pumpe (Wiring)
 
     // Platz zwischen Schiene und Wänden, m, beide Seiten zusammen
     private const double Border = 0.2;
@@ -22,6 +27,8 @@ public static class Carousel
     {
         StationKind.FridgeFreezer => Count(width, height * (isFrozen ? FreezerShare : 1 - FreezerShare)),
         StationKind.PotStorage => Count(width, height, PotSpacing, PotBorder),
+        StationKind.SpiceRack => SpicePlaces,
+        StationKind.Spout => Bottles,
         _ when kind.IsStorage() => Count(width, height),
         _ => null
     };

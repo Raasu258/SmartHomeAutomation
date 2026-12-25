@@ -14,6 +14,12 @@
   { "key": "salt", "name": "Salz", "translations": { "en": "Salt" }, "defaultUnit": "Gram",
     "food": { "category": "Spice", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
 
+  { "key": "pepper", "name": "Pfeffer, gemahlen", "translations": { "en": "Ground pepper" }, "defaultUnit": "Gram",
+    "food": { "category": "Spice", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
+
+  { "key": "paprika", "name": "Paprikapulver", "translations": { "en": "Paprika powder" }, "defaultUnit": "Gram",
+    "food": { "category": "Spice", "diet": "Vegan", "allergens": [], "dosing": "Granular" } },
+
   { "key": "tomato_sauce", "name": "Passierte Tomaten", "translations": { "en": "Tomato passata" }, "defaultUnit": "Milliliter",
     "food": { "category": "Vegetable", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
@@ -27,6 +33,9 @@
     "food": { "category": "Dairy", "diet": "Vegetarian", "allergens": ["Milk"], "dosing": "Granular" } },
 
   { "key": "olive_oil", "name": "Olivenöl", "translations": { "en": "Olive oil" }, "defaultUnit": "Milliliter",
+    "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
+
+  { "key": "vinegar", "name": "Essig", "translations": { "en": "Vinegar" }, "defaultUnit": "Milliliter",
     "food": { "category": "Other", "diet": "Vegan", "allergens": [], "dosing": "Liquid" } },
 
   { "key": "vegetable_stock", "name": "Gemüsebrühe", "translations": { "en": "Vegetable stock" }, "defaultUnit": "Milliliter",

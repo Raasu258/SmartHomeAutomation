@@ -152,12 +152,11 @@ internal sealed class KitchenRunner(
                     return;
                 case UseStation work:
                     var result = await ExecuteAsync(work, ct);
+                    var taken = result.Succeeded ? work.Command.Amount : result.Dosed;   // auch nach einer Störung fehlt, was schon im Topf ist
+                    if (work.TakesFromContents && taken > 0)
+                        await TakeFromStorageAsync(work.StationId, work.Command.ProductId!.Value, taken.Value);
                     if (result.Succeeded)
-                    {
-                        if (work.Command is { Action: StationAction.Fetch, ProductId: { } productId, Amount: { } amount })
-                            await TakeFromStorageAsync(work.StationId, productId, amount);
                         return;
-                    }
 
                     var retry = PlanRetry(work, result);
                     if (await run.AskAsync(RunStatus.Faulted, () => Explain(result, canRetry: retry is not null), canRetry: retry is not null, ct) == RunDecision.Done)
@@ -170,7 +169,7 @@ internal sealed class KitchenRunner(
         }
     }
 
-    // Der Schrank hat die Dose gefüllt, also liegt jetzt weniger darin.
+    // Das Gerät hat etwas herausgegeben, also ist jetzt weniger darin.
     private Task<bool> TakeFromStorageAsync(Guid stationId, Guid productId, decimal amount) => TryAsync(async () =>
     {
         await using var scope = scopes.CreateAsyncScope();

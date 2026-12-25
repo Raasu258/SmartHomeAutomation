@@ -79,7 +79,7 @@ internal static class KitchenPlanner
     private static IEnumerable<string> FindMissingContents(
         Station storage, IEnumerable<UseStation> work, IReadOnlyDictionary<Guid, ProductDto> products) =>
         from step in work
-        where step.Command.Action == StationAction.Fetch
+        where step.TakesFromContents
         group step.Command.Amount!.Value by step.Command.ProductId!.Value into fetched
         let needed = fetched.Sum()
         let there = storage.AmountOf(fetched.Key)
@@ -115,7 +115,7 @@ internal static class KitchenPlanner
                     pot = Weight.Pot;
                     break;
                 case StationAction.Dose:
-                    pot += GramsOf(command, stations.First(s => s.Id == stationId).ProductId);
+                    pot += GramsOf(command, command.ProductId ?? stations.First(s => s.Id == stationId).ProductId);
                     break;
                 case StationAction.Fetch:
                     box = Weight.Box + GramsOf(command, command.ProductId);
@@ -275,14 +275,36 @@ internal static class KitchenPlanner
             if (amount <= 0)
                 return false;
 
-            var doser = stations.FirstOrDefault(s => s.Kind.Doses() && s.ProductId == product.Id);
-            if (doser is null)
+            string Text() => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} dosieren") + note();
+
+            // Am liebsten dort, wo der Topf auf dem Herd stehen bleiben kann.
+            if (FindAtHob(product.Id) is var (seasoner, hob))
+            {
+                BringPotTo(hob);
+                var slot = seasoner.SlotOf(product.Id);   // null = Wasser aus der Leitung
+                Use(seasoner, Text, StationCommand.New(StationAction.Dose, amount: amount, targetStationId: hob.Id,
+                    productId: slot is null ? null : product.Id, unit: product.DefaultUnit, slot: slot), PotGets(product.Id));
+                return true;
+            }
+
+            if (stations.FirstOrDefault(s => s.Kind.Doses() && !s.Kind.HasArm() && s.ProductId == product.Id) is not { } doser)
                 return TryFetch(product, amount, note);
 
             BringPotTo(doser);
-            Use(doser, () => T($"{amount:0.###} {product.DefaultUnit.ToLabel()} {product.Name} dosieren") + note(),
-                StationCommand.New(StationAction.Dose, amount: amount), PotGets(product.Id));
+            Use(doser, Text, StationCommand.New(StationAction.Dose, amount: amount), PotGets(product.Id));
             return true;
+        }
+
+        // Gewürzkarussell oder Auslauf mit diesem Produkt, und ein Herd, über den der Arm reicht.
+        private (Station Seasoner, Station Hob)? FindAtHob(Guid productId)
+        {
+            var places =
+                from seasoner in stations
+                where seasoner.Kind.HasArm() && (seasoner.ProductId == productId || seasoner.AmountOf(productId) > 0)
+                from hob in stations.FindHobsInReach(seasoner)
+                orderby hob.Id == _potAt descending
+                select ((Station, Station)?)(seasoner, hob);
+            return places.FirstOrDefault();
         }
 
         // Kein eigener Dosierer, aber in einem Schrank vorhanden: Die Zutat kommt in einer Dose zum Topf. Der bleibt stehen.
@@ -293,7 +315,7 @@ internal static class KitchenPlanner
                 return false;
 
             // Liegt sie in mehreren, dann aus dem mit dem größten Vorrat.
-            var storage = stations.Where(s => s.AmountOf(product.Id) > 0).MaxBy(s => s.AmountOf(product.Id));
+            var storage = stations.Where(s => s.Kind.IsStorage() && s.AmountOf(product.Id) > 0).MaxBy(s => s.AmountOf(product.Id));
             if (_transporter is null || storage is null)
                 return false;
 

@@ -111,7 +111,9 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
 
         Assert.True(run.Status == RunStatus.Finished, $"{run.Status}: {run.Message}");
         Assert.Contains(run.Steps, s => s.Text == "150 g Erbsen, tiefgekühlt aus 'Kühlschrank' holen");
-        Assert.Equal(1350, ContentOf((await GetLiveAsync()).Stations, "Kühlschrank", "Erbsen, tiefgekühlt"));
+        var stations = (await GetLiveAsync()).Stations;
+        Assert.Equal(1350, ContentOf(stations, "Kühlschrank", "Erbsen, tiefgekühlt"));
+        Assert.Equal((497, 740), (ContentOf(stations, "Gewürzkarussell", "Salz"), ContentOf(stations, "Auslauf", "Olivenöl")));
     }
 
     // Kochen macht Geschirr schmutzig, Aufräumen bringt alles sauber zurück. Dazwischen weiß die Küche, wo jedes Stück steht.
@@ -178,7 +180,7 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
 
         var stations = (await GetLiveAsync()).Stations.Select(s => s.Station).ToList();
         Assert.DoesNotContain(stations, s => s.Id == hob.Id);
-        Assert.All(stations, s => Assert.True(s.Access?.IsConnected ?? true, s.Name));
+        Assert.All(stations, s => Assert.True((s.Access?.IsConnected ?? true) && s.ReachesHob != false, s.Name));
 
         var shelf = new StationRequest("Regal", StationKind.Cupboard, new Placement(5, 1.7, 5, 0, 0.6, 0.6, 0.35));
         var far = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, shelf));
@@ -208,6 +210,13 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         Assert.Equal(500, await GetFreeAsync(real.Id));
 
         await AssertStatusAsync(await _http.PutAsJsonAsync($"{url}/{Guid.NewGuid()}", new ChangeStoredItemRequest(1), Json), HttpStatusCode.BadRequest);
+        // Reis passt ins Gewürzkarussell, aber nicht in eine Ölflasche.
+        var rack = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, new StationRequest("Karussell", StationKind.SpiceRack, Somewhere)));
+        var spout = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, new StationRequest("Auslauf", StationKind.Spout, Somewhere, ProductId: real.Id)));
+        await SendAsync(HttpMethod.Put, $"{Stations}/{rack.Id}/contents/{real.Id}", new ChangeStoredItemRequest(50));
+        await AssertStatusAsync(await _http.PutAsJsonAsync($"{Stations}/{spout.Id}/contents/{real.Id}", new ChangeStoredItemRequest(50), Json), HttpStatusCode.Conflict);
+        await AssertStatusAsync(await _http.PostAsJsonAsync($"{Stations}/{rack.Id}/contents/copy", new CopyStockRequest(location), Json), HttpStatusCode.Conflict);
+
         var hob = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, new StationRequest("Herd", StationKind.Hob, Somewhere)));
         await AssertStatusAsync(await _http.PutAsJsonAsync($"{Stations}/{hob.Id}/contents/{real.Id}", new ChangeStoredItemRequest(1), Json), HttpStatusCode.Conflict);
 

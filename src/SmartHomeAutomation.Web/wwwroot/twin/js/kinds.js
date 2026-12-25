@@ -7,6 +7,8 @@ const COUNTER = 0.9;   // übliche Höhe einer Arbeitsplatte
 export const KINDS = {
     Doser:       { label: t('Dosierer'),      device: true,  y: COUNTER, size: [0.32, 0.75, 0.4] },
     Water:       { label: t('Wasseranschluss'), device: true, y: COUNTER, size: [0.32, 0.6, 0.4] },
+    SpiceRack:   { label: t('Gewürzkarussell'), device: true, y: COUNTER, size: [0.3, 0.42, 0.26] },
+    Spout:       { label: t('Auslauf am Herd'), device: true, y: COUNTER, size: [0.3, 0.6, 0.12] },
     Hob:         { label: t('Herd'),          device: true,  y: COUNTER, size: [0.32, 0.06, 0.4] },
     Mixer:       { label: t('Rührer'),        device: true,  y: COUNTER, size: [0.32, 0.6, 0.4] },
     Transporter: { label: t('Band'),          device: true,  y: COUNTER, size: [2, 0.05, 0.2] },
@@ -30,6 +32,14 @@ const metric = new Intl.NumberFormat(culture, { maximumFractionDigits: 2 });
 export const handsOver = kind => isStorage(kind) || ['PotStorage', 'Dishwasher'].includes(kind);
 
 export const isStorage = kind => ['Cupboard', 'Fridge', 'Freezer', 'FridgeFreezer'].includes(kind);
+
+// Kommt mit einem Arm zum Topf. Auf dem Server: StationKinds.HasArm
+export const hasArm = kind => ['SpiceRack', 'Spout'].includes(kind);
+
+export const hasContents = kind => isStorage(kind) || hasArm(kind);
+
+// Hängt an der Wasserleitung
+export const isOnMains = kind => ['Water', 'Spout'].includes(kind);
 
 const UNITS = { Gram: 'g', Kilogram: 'kg', Milliliter: 'ml', Liter: 'l', Piece: t('Stück'), Tablespoon: t('EL'), Teaspoon: t('TL') };
 const number = new Intl.NumberFormat(culture, { maximumFractionDigits: 1 });

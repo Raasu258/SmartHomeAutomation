@@ -14,6 +14,10 @@ internal static class StationAccess
         return BeltAccess.Find(station.Kind, station.Placement, belt.Placement, lifts);
     }
 
+    // Über welche Herde diese Station ihren Arm schwenken kann.
+    public static IEnumerable<Station> FindHobsInReach(this IReadOnlyList<Station> stations, Station station) =>
+        stations.Where(s => s.Kind == StationKind.Hob && SwingArm.Reaches(station.Placement, s.Placement));
+
     // Der Aufzug, über den es zu dieser Station geht. null = sie steht direkt am Band
     public static Station? FindLift(this IReadOnlyList<Station> stations, Station station) =>
         stations.FindAccess(station)?.LiftId is { } id ? stations.First(s => s.Id == id) : null;

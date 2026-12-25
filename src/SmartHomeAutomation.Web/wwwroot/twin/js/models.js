@@ -77,6 +77,29 @@ function hueOf(id) {
     return hash / 360;
 }
 
+// Der kürzere Weg herum, im Bogenmaß.
+const shortestTurn = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+// Schwenkarm in der Höhe y, an dessen Ende etwas herausrieselt oder -fließt. Auf dem Server: SwingArm.cs.
+// Zurück kommt move(state, seconds, isFlowing). Ohne isFlowing rieselt es, solange der Arm über dem Topf steht.
+function createArm(group, y, content, thickness) {
+    const length = 0.4;   // bis zur Mitte des Topfs
+    const bar = new THREE.Group();
+    const steel = material(0xcfd8dc, STEEL);
+    bar.add(box(0.026, 0.018, length, steel, 0, 0, length / 2), cylinder(0.012, 0.016, 0.04, steel, 0, -0.04, length));
+    const stream = cylinder(thickness, thickness, y - 0.1, content, 0, 0.06 - y, length);
+    bar.add(stream);
+    bar.position.y = y;
+    bar.rotation.y = Math.PI;
+    group.add(bar);
+    return (state, seconds, isFlowing) => {
+        const target = THREE.MathUtils.degToRad(state?.arm ?? 180);
+        const rest = shortestTurn(target - bar.rotation.y);
+        bar.rotation.y += rest * Math.min(1, seconds * 5);
+        stream.visible = (isFlowing ?? Boolean(state?.commandId)) && Math.abs(rest) < 0.1 && Math.abs(state?.arm ?? 180) < 179;
+    };
+}
+
 // Jede Funktion bekommt die leere Gruppe und die Maße, und gibt optional update(live, seconds) zurück.
 const SHAPES = {
     Doser(group, w, h, d, station) {
@@ -101,6 +124,93 @@ const SHAPES = {
             fill.scale.y = Math.max(0.001, level * hopperHeight * 0.96);
             fill.position.y = hopperY + fill.scale.y / 2;
             stream.visible = Boolean(state?.commandId);
+        };
+    },
+
+    // Teller mit Gewürzgläsern. Was gebraucht wird, dreht sich nach vorne zum Arm, und der schwenkt über den Topf.
+    SpiceRack(group, w, h, d, station) {
+        const steel = material(0x9aa3ab, STEEL);
+        const radius = Math.min(w, d) * 0.36;
+        const jar = { radius: Math.PI * radius / station.places * 0.8, height: h * 0.32, y: h * 0.62 };
+        group.add(cylinder(radius * 1.1, radius * 1.2, 0.03, steel), cylinder(0.015, 0.015, h * 0.9, steel));
+        const plate = new THREE.Group();
+        plate.add(cylinder(radius * 1.25, radius * 1.25, 0.012, steel, 0, jar.y - 0.012));
+        group.add(plate);
+        const glass = material(0xffffff, { transparent: true, opacity: 0.3, depthWrite: false });
+        const fills = Array.from({ length: station.places }, (_, i) => {
+            const angle = -i / station.places * 2 * Math.PI;
+            const [x, z] = [Math.sin(angle) * radius, Math.cos(angle) * radius];
+            const fill = cylinder(jar.radius * 0.9, jar.radius * 0.9, 1, material(0xffffff));   // Höhe 1, wird unten skaliert
+            fill.position.set(x, 0, z);
+            plate.add(cylinder(jar.radius, jar.radius, jar.height, glass, x, jar.y, z), fill,
+                cylinder(jar.radius, jar.radius, 0.012, material(0x37474f), x, jar.y + jar.height, z));
+            return fill;
+        });
+
+        const powder = material(0xffffff);
+        const arm = createArm(group, h * 0.57, powder, 0.004);
+        let turned = null;
+        return ({ station, state }, seconds) => {
+            fills.forEach((fill, i) => {
+                const item = station.contents.find(c => c.slot === i + 1);
+                fill.visible = Boolean(item);
+                if (!item)
+                    return;
+                fill.material.color.setHSL(hueOf(item.productId), 0.6, 0.55);
+                fill.scale.y = jar.height * 0.95 * Math.max(0.08, Math.min(1, item.amount / 500));
+                fill.position.y = jar.y + fill.scale.y / 2;
+            });
+            const slot = Math.round(state?.rail ?? 1);
+            const inFront = station.contents.find(c => c.slot === slot);
+            if (inFront)
+                powder.color.setHSL(hueOf(inFront.productId), 0.6, 0.55);
+            const target = ((state?.rail ?? 1) - 1) / station.places * 2 * Math.PI;
+            turned = turned === null ? target : turned + shortestTurn(target - turned) * Math.min(1, seconds * 4);
+            plate.rotation.y = turned;
+            arm(state, seconds);
+        };
+    },
+
+    // Hinten die Flaschen mit ihren Pumpen, davor das Steigrohr mit dem Schwenkarm. Wasser, Öl und Essig nehmen denselben Weg.
+    Spout(group, w, h, d, station) {
+        const steel = material(0xb0b8be, STEEL);
+        const valve = material(0x1565c0, { emissive: 0x4fc3f7, emissiveIntensity: 0 });
+        group.add(box(w, 0.015, d, material(0x9aa3ab, STEEL)), cylinder(0.014, 0.014, h * 0.9, steel, 0, 0, d * 0.1), box(0.05, 0.07, 0.05, valve, 0, h * 0.12, d * 0.1));
+        const bottle = { radius: d * 0.34, height: h * 0.4 };
+        const bottles = Array.from({ length: station.places }, (_, i) => {
+            const x = ((i + 0.5) / station.places - 0.5) * w * 1.3;
+            const fill = cylinder(bottle.radius * 0.9, bottle.radius * 0.9, 1, material(0xffffff));
+            const pump = material(0x37474f, { emissive: 0xff8f00, emissiveIntensity: 0 });
+            fill.position.set(x, 0, 0);
+            group.add(cylinder(bottle.radius, bottle.radius, bottle.height, material(0xffffff, { transparent: true, opacity: 0.3, depthWrite: false }), x, 0.015),
+                cylinder(bottle.radius * 0.35, bottle.radius, 0.05, material(0xffffff, { transparent: true, opacity: 0.3, depthWrite: false }), x, bottle.height + 0.015),
+                box(0.04, 0.04, 0.04, pump, x, bottle.height + 0.07), fill);
+            return { fill, pump };
+        });
+
+        const liquid = material(0x4fa3d9);
+        const arm = createArm(group, h * 0.86, liquid, 0.008);
+        return ({ station, state }, seconds) => {
+            let pumping = false;
+            bottles.forEach(({ fill, pump }, i) => {
+                const item = station.contents.find(c => c.slot === i + 1);
+                fill.visible = Boolean(item);
+                const isOn = state?.signals?.[i === 0 ? 'Pump' : 'SecondPump'] > 0;
+                pump.emissiveIntensity = isOn ? 0.9 : 0;
+                if (!item)
+                    return;
+                fill.material.color.setHSL(hueOf(item.productId), 0.6, 0.5);
+                fill.scale.y = bottle.height * 0.95 * Math.max(0.05, Math.min(1, item.amount / 750));
+                fill.position.y = 0.015 + fill.scale.y / 2;
+                if (isOn) {
+                    pumping = true;
+                    liquid.color.copy(fill.material.color);
+                }
+            });
+            if (!pumping)
+                liquid.color.setHex(0x4fa3d9);
+            valve.emissiveIntensity = state?.flow > 0 ? 0.8 : 0;
+            arm(state, seconds, state?.signals ? pumping || state.flow > 0 : undefined);
         };
     },
 

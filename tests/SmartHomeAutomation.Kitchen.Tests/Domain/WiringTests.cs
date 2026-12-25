@@ -95,7 +95,7 @@ public class WiringTests
     [Fact]
     public void DefaultKitchen_ConnectsEveryDevice_WithoutUsingAPinTwice()
     {
-        string[] keys = ["water", "salt", "olive_oil", "pasta", "rice", "oats", "couscous", "red_lentils", "semolina", "sugar",
+        string[] keys = ["water", "salt", "pepper", "paprika", "olive_oil", "vinegar", "pasta", "rice", "oats", "couscous", "red_lentils", "semolina", "sugar",
             "tomato_sauce", "milk", "cream", "cheese", "frozen_peas"];
 
         var stations = DefaultKitchen.Build(keys.ToDictionary(k => k, _ => Guid.NewGuid()));

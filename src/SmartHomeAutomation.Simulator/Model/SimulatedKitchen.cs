@@ -167,6 +167,8 @@ internal sealed class SimulatedKitchen
     {
         StationKind.Doser => new VirtualDoser(layout, this),
         StationKind.Water => new VirtualWater(layout, this),
+        StationKind.SpiceRack => new VirtualSpiceRack(layout, this),
+        StationKind.Spout => new VirtualSpout(layout, this),
         StationKind.Hob => new VirtualHob(layout, this),
         StationKind.Mixer => new VirtualMixer(layout, this),
         StationKind.Transporter => new VirtualTransporter(layout, this),

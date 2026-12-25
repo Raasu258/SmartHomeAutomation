@@ -21,7 +21,8 @@ internal sealed class Station
     public Placement Placement { get; private set; } = null!;
     public bool IsSimulated { get; private set; }
 
-    // Dosierer und Wasseranschluss. Ohne FK, das Produkt liegt im Inventory-Modul.
+    // Was fest eingestellt ist: beim Dosierer sein Produkt, bei Wasseranschluss und Auslauf das Wasser. Ohne FK, das Produkt
+    // liegt im Inventory-Modul.
     public Guid? ProductId { get; private set; }
     public decimal? Capacity { get; private set; }   // nur Dosierer, in der Einheit des Produkts
 
@@ -30,7 +31,7 @@ internal sealed class Station
     // Was der Motor höchstens bewegt, in kg
     public double? MaxLoadKg => Kind == StationKind.Lift ? Drive?.MaxLoad(MotorLoad.InLift) : Drive?.MaxLoad(kg => MotorLoad.OnBelt(kg, Placement.Width));
 
-    // Nur Schränke. Reicht zum Ausprobieren, mit dem echten Bestand hat das nichts zu tun.
+    // Schränke, Gewürzkarussell und Flaschen am Auslauf. Reicht zum Ausprobieren, mit dem echten Bestand hat das nichts zu tun.
     private readonly List<StoredItem> _contents = [];
     public IReadOnlyCollection<StoredItem> Contents => _contents;
 
@@ -67,7 +68,7 @@ internal sealed class Station
         if (Kind.Doses() && (productId is null || productId == Guid.Empty))
             throw new ArgumentException(T($"'{name}' braucht ein Produkt."), nameof(productId));
         if (!Kind.Doses() && productId is not null)
-            throw new ArgumentException(T("Ein festes Produkt haben nur Dosierer und Wasseranschluss."), nameof(productId));
+            throw new ArgumentException(T("Ein festes Produkt haben nur Dosierer, Wasseranschluss und Auslauf."), nameof(productId));
         if (Kind == StationKind.Doser && capacity is null)
             throw new ArgumentException(T($"Dosierer '{name}' braucht ein Fassungsvermögen."), nameof(capacity));
         if (Kind != StationKind.Doser && capacity is not null)
@@ -94,8 +95,8 @@ internal sealed class Station
     // Ab jetzt liegt so viel davon hier. 0 = nichts mehr. isFrozen wählt bei der Kombi das Fach, null = dort lassen, wo es liegt.
     public void Store(Guid productId, decimal amount, bool? isFrozen = null)
     {
-        if (!Kind.IsStorage())
-            throw new InvalidOperationException($"{Kind} ist kein Schrank.");
+        if (!Kind.HasContents())
+            throw new InvalidOperationException($"{Kind} hat keine Fächer.");
         if (amount != 0)
             Quantity.ThrowIfInvalid(amount, nameof(amount));
 

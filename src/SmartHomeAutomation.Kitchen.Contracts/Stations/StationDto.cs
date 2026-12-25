@@ -2,12 +2,13 @@ using SmartHomeAutomation.Inventory.Contracts;
 
 namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 
-// ProductId und Unit gibt es nur bei Dosierer und Wasseranschluss, Capacity nur beim Dosierer,
-// Contents nur bei Schränken (StationKinds.IsStorage).
+// ProductId und Unit gibt es nur, wo ein Produkt fest eingestellt ist (StationKinds.Doses), Capacity nur beim Dosierer,
+// Contents nur bei Schränken, Gewürzkarussell und Auslauf (StationKinds.HasContents).
 // Drive und MaxLoadKg (was der Motor höchstens bewegt) gibt es nur bei Band und Aufzug.
 // Places: wie viele Fächer die Schiene im Schrank hat, FreezerPlaces im Gefrierfach der Kombi.
 // ControllerId null = nicht angeschlossen, das Gerät hat dann seine eigene Steuerung.
 // Access: Wie kommt das Band hierher? null = es gibt keins, oder die Station braucht keins.
+// ReachesHob: Kommt der Arm über einen Herd? null = hat keinen Arm (StationKinds.HasArm).
 // IsSimulated: Den Zustand spielt der Simulator vor. Aus, sobald ein echtes Gerät dahintersteckt.
 public sealed record StationDto(
     Guid Id,
@@ -26,4 +27,5 @@ public sealed record StationDto(
     Guid? ControllerId,
     IReadOnlyList<WireDto> Wires,
     int? Places,
-    int? FreezerPlaces);
+    int? FreezerPlaces,
+    bool? ReachesHob);

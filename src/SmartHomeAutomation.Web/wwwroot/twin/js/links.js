@@ -2,7 +2,7 @@
 // Ihr Weg steht nicht im Bauplan, sondern ergibt sich daraus, wo die Stationen stehen.
 import * as THREE from 'three';
 import { material, box, STEEL } from './shapes.js';
-import { handsOver } from './kinds.js';
+import { handsOver, isOnMains } from './kinds.js';
 
 export class Links {
     #scene; #key = ''; #links = [];   // { id, group, update? }
@@ -31,7 +31,7 @@ export class Links {
             this.#add(device.id, createCable(routeToDevice(controllers[index].placement, device.placement, lane), CABLES[index % CABLES.length]));
         });
         for (const station of stations) {
-            if (station.kind === 'Water' && sinks.length > 0)
+            if (isOnMains(station.kind) && sinks.length > 0)
                 this.#add(station.id, createPipe(routeFromSink(station.placement, sinks)));
             if (handsOver(station.kind) && station.access?.isConnected)
                 this.#add(station.id, createFeeder(hatchOf(station, stations), exitOf(station, stations)));

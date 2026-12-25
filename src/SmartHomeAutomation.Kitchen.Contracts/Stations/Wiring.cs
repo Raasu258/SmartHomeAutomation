@@ -20,6 +20,9 @@ public enum Signal
     Valve,
     FlowMeter,         // Impulse: je mehr Wasser, desto schneller
     PressureSensor,
+    Pump,              // Auslauf: Schlauchpumpe der ersten Flasche
+    SecondPump,
+    Arm,               // Servo, der Karussell oder Auslauf über den Topf schwenkt
     Heater,
     TemperatureSensor,
     FreezerSensor,
@@ -57,6 +60,9 @@ public static class Wiring
         ],
         StationKind.Doser => [Signal.MotorSpeed, Signal.ScaleClock, Signal.ScaleData],
         StationKind.Water => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor],
+        StationKind.SpiceRack =>
+            [Signal.MotorStep, Signal.MotorDirection, Signal.MotorEnable, Signal.HomeSwitch, Signal.MotorSpeed, Signal.Arm],
+        StationKind.Spout => [Signal.Valve, Signal.FlowMeter, Signal.PressureSensor, Signal.Pump, Signal.SecondPump, Signal.Arm],
         StationKind.Hob => [Signal.Heater, Signal.TemperatureSensor],
         StationKind.Mixer => [Signal.MotorSpeed],
         StationKind.Cupboard => Storage,

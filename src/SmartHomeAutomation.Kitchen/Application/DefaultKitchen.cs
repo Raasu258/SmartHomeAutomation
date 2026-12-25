@@ -8,15 +8,17 @@ namespace SmartHomeAutomation.Kitchen.Application;
 //
 //           A [ Vorratsschrank, hängt ]
 //           u
-//   Spüle | f | Wasser  Salz  Öl  Herd  Rührer  Ausgabe | Spülmaschine | Kühl-Gefrier-Kombi
+//                             Auslauf
+//   Spüle | f |     frei     Karussell  Herd  Rührer  Ausgabe | Spülmaschine | Kühl-Gefrier-Kombi
 //           z   ═══════════════════════ Band ══════════════════════════
 //           u [ Topfschrank, unter der Arbeitsplatte ]
 //           g
 //
-// Vier Steuerungen (ESP32) an der Wand. Zusammen sind es 57 Leitungen, ein ESP32 hat 19 brauchbare Pins. Drei wären damit bis
-// auf den letzten voll. Mit vier bleibt etwas frei, und stürzt eine ab, steht nur ihre Gruppe.
+// Vier Steuerungen (ESP32) an der Wand. Zusammen sind es 60 Leitungen, ein ESP32 hat 19 brauchbare Pins. Stürzt eine ab,
+// steht nur ihre Gruppe.
 //
-// Dosierer lohnen sich für das, was fast jedes Rezept braucht. Alles andere kommt in Dosen aus den Schränken.
+// Gewürze, Öl und Wasser kommen am Herd in den Topf (SwingArm), der dafür stehen bleiben kann. Alles andere kommt in Dosen
+// aus den Schränken.
 internal static class DefaultKitchen
 {
     private const double CounterHeight = 0.9;
@@ -27,9 +29,11 @@ internal static class DefaultKitchen
     {
         List<Station> stations =
         [
-            new Station("Wasser", StationKind.Water, OnCounter(-1.3, 0.6), productId: productIds["water"]),
-            Doser(-0.9, "Salz", "salt", 500),
-            Doser(-0.5, "Öl", "olive_oil", 500),
+            // Hintereinander: vorne das Karussell, dahinter Rohr und Flaschen. Beide reichen bis zum Herd.
+            Filled("Gewürzkarussell", StationKind.SpiceRack, new Placement(-0.5, CounterHeight, -0.04, 0, 0.3, 0.42, 0.26), null,
+                ("salt", 500), ("pepper", 100), ("paprika", 100), ("sugar", 500)),
+            Filled("Auslauf", StationKind.Spout, new Placement(-0.5, CounterHeight, -0.24, 0, 0.3, 0.6, 0.12), productIds["water"],
+                ("olive_oil", 750), ("vinegar", 750)),
             new Station("Herd", StationKind.Hob, OnCounter(-0.1, 0.06)),
             new Station("Rührer", StationKind.Mixer, OnCounter(0.3, 0.6)),
             new Station("Ausgabe", StationKind.Serving, OnCounter(0.7, 0.03)),
@@ -37,10 +41,10 @@ internal static class DefaultKitchen
 
             new Station("Aufzug", StationKind.Lift, new Placement(-1.67, 0, 0.06, 0, 0.32, 2.35, 0.5)),
 
-            Storage("Vorratsschrank", StationKind.Cupboard, new Placement(-0.9, 1.7, -0.17, 0, 1.2, 0.65, 0.35),
+            Filled("Vorratsschrank", StationKind.Cupboard, new Placement(-0.9, 1.7, -0.17, 0, 1.2, 0.65, 0.35), null,
                 ("pasta", 2000), ("rice", 2000), ("oats", 1000), ("couscous", 1000), ("red_lentils", 1000), ("semolina", 500),
-                ("sugar", 500), ("tomato_sauce", 2000)),
-            Storage("Kühlschrank", StationKind.FridgeFreezer, new Placement(1.72, 0, 0, 0, 0.6, 1.9, 0.65),
+                ("tomato_sauce", 2000)),
+            Filled("Kühlschrank", StationKind.FridgeFreezer, new Placement(1.72, 0, 0, 0, 0.6, 1.9, 0.65), null,
                 ("milk", 2000), ("cream", 1000), ("cheese", 500), ("frozen_peas", 1500)),
 
             new Station("Topfschrank", StationKind.PotStorage, new Placement(-1.1, 0, 0, 0, 0.8, CounterHeight - 0.04, 0.6)),
@@ -54,7 +58,7 @@ internal static class DefaultKitchen
         stations.Add(Controller("ESP32 Band & Aufzug", -0.05, s => s.Kind.HasDrive()));
         stations.Add(Controller("ESP32 Vorrat", 0.2, s => s.Kind is StationKind.Cupboard or StationKind.PotStorage));
         stations.Add(Controller("ESP32 Kühlen & Spülen", 0.45, s => s.Kind is StationKind.FridgeFreezer or StationKind.Dishwasher));
-        stations.Add(Controller("ESP32 Kochen", 0.7, s => s.Kind.Doses() || s.Kind is StationKind.Hob or StationKind.Mixer));
+        stations.Add(Controller("ESP32 Kochen", 0.7, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
 
         foreach (var (kind, count) in new[] { (VesselKind.Pot, stations.Single(s => s.Kind == StationKind.PotStorage).CountPlaces(isFrozen: false)!.Value), (VesselKind.Box, Boxes) })
         {
@@ -73,15 +77,12 @@ internal static class DefaultKitchen
             return controller;
         }
 
-        Station Doser(double x, string name, string productKey, decimal capacity) =>
-            new(name, StationKind.Doser, OnCounter(x, 0.75), productId: productIds[productKey], capacity: capacity);
-
-        Station Storage(string name, StationKind kind, Placement placement, params (string ProductKey, decimal Amount)[] contents)
+        Station Filled(string name, StationKind kind, Placement placement, Guid? productId, params (string ProductKey, decimal Amount)[] contents)
         {
-            var storage = new Station(name, kind, placement);
+            var station = new Station(name, kind, placement, productId: productId);
             foreach (var (key, amount) in contents)
-                storage.Store(productIds[key], amount, isFrozen: key.StartsWith("frozen"));
-            return storage;
+                station.Store(productIds[key], amount, isFrozen: key.StartsWith("frozen"));
+            return station;
         }
 
         static Placement OnCounter(double x, double height) => new(x, CounterHeight, -0.1, 0, 0.32, height, 0.4);

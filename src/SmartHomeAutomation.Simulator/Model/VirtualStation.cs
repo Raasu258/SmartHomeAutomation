@@ -96,6 +96,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
     protected virtual double Read(Signal signal) => 0;                     // was jetzt auf der Leitung liegt, an/aus als 1/0
     protected virtual decimal? DosedSoFar => null;
     protected virtual bool NeedsPot => true;
+    protected virtual Guid PotPlace(StationCommand command) => Layout.Id;  // wo der Topf dafür stehen muss
 
     protected void Finish() => End(succeeded: true, error: null);
 
@@ -129,7 +130,7 @@ internal abstract class VirtualStation(LayoutStation layout, SimulatedKitchen ki
             return Mark("Diesen Befehl kennt die Station nicht.");
         if (Missing(command) is { } missing)
             return missing;
-        if (NeedsPot && kitchen.KnowsPotPosition && kitchen.PotAt != Layout.Id)
+        if (NeedsPot && kitchen.KnowsPotPosition && kitchen.PotAt != PotPlace(command))
             return Mark("Hier steht kein Topf.");
         return null;
     }

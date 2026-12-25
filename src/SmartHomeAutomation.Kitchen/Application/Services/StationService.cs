@@ -134,7 +134,7 @@ internal sealed class StationService(
             StationAction.Refill => station.Kind == StationKind.Doser,
             StationAction.Reset => station.Kind.IsDevice(),
             StationAction.Break => station.IsSimulated,
-            StationAction.CutWater or StationAction.Leak => station is { IsSimulated: true, Kind: StationKind.Water },
+            StationAction.CutWater or StationAction.Leak => station.IsSimulated && station.Kind.IsOnMains(),
             _ => false   // Arbeit verteilt nur der KitchenRunner
         };
         if (!allowed)
@@ -208,7 +208,7 @@ internal sealed class StationService(
         var stations = await db.Stations.AsNoTracking().WithParts().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
         var products = await catalog.GetByIdsAsync(stations.SelectMany(ProductsIn), ct);
         var usedPins = stations.SelectMany(s => s.Wires).ToLookup(w => w.ControllerId, w => w.Pin);
-        return stations.Select(s => ToDto(s, products, stations.FindAccess(s), usedPins)).ToList();
+        return stations.Select(s => ToDto(s, products, stations, usedPins)).ToList();
     }
 
     // Alle laden, weil im Dto auch steht, wie die Station zu den anderen steht. Es sind nur ein paar Dutzend.
@@ -217,7 +217,7 @@ internal sealed class StationService(
     private static IEnumerable<Guid> ProductsIn(Station station) =>
         station.Contents.Select(i => i.ProductId).Concat(station.ProductId is { } id ? [id] : []);
 
-    private static StationDto ToDto(Station station, IReadOnlyDictionary<Guid, ProductDto> products, BeltAccess? access,
+    private static StationDto ToDto(Station station, IReadOnlyDictionary<Guid, ProductDto> products, IReadOnlyList<Station> stations,
         ILookup<Guid, int> usedPins)
     {
         var product = station.ProductId is { } id ? products.GetValueOrDefault(id) : null;
@@ -234,7 +234,8 @@ internal sealed class StationService(
             .ToList();
         return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
             station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents,
-            access, station.Drive, station.MaxLoadKg, station.ControllerId, wires,
-            station.CountPlaces(isFrozen: false), station.Kind == StationKind.FridgeFreezer ? station.CountPlaces(isFrozen: true) : null);
+            stations.FindAccess(station), station.Drive, station.MaxLoadKg, station.ControllerId, wires,
+            station.CountPlaces(isFrozen: false), station.Kind == StationKind.FridgeFreezer ? station.CountPlaces(isFrozen: true) : null,
+            station.Kind.HasArm() ? stations.FindHobsInReach(station).Any() : null);
     }
 }

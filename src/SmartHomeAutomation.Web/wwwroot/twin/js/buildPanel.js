@@ -1,7 +1,7 @@
 // Reiter "Bauen": Sachen hinzufügen, einstellen, löschen. Jede Änderung wird sofort gespeichert.
 import { api } from './api.js';
 import { el } from './dom.js';
-import { KINDS, isStorage } from './kinds.js';
+import { KINDS, hasArm, hasContents, isOnMains } from './kinds.js';
 import { ContentsEditor } from './contentsEditor.js';
 import { WiringEditor } from './wiringEditor.js';
 import { culture, t } from '../../lang/language.js';
@@ -17,7 +17,7 @@ export class BuildPanel {
     onSelect = () => {};   // (id oder null)
 
     #act; #scene; #form; #empty; #clear;
-    #contents = null;      // nur, wenn ein Schrank ausgewählt ist
+    #contents = null;      // nur, wenn etwas mit Inhalt ausgewählt ist
     #wiring = null;        // nur, wenn ein Gerät ausgewählt ist
     #live = null;
     #foods = [];           // alles Essbare
@@ -72,7 +72,7 @@ export class BuildPanel {
     select(id) {
         this.#selectedId = id;
         const station = this.#stations.get(id);
-        this.#contents = station && isStorage(station.kind) ? new ContentsEditor(station, this.#foods, this.#locations, this.#act) : null;
+        this.#contents = station && hasContents(station.kind) ? new ContentsEditor(station, this.#foods, this.#locations, this.#act) : null;
         this.#wiring = station && KINDS[station.kind]?.device
             ? new WiringEditor(id, this.#act, () => this.#selectedId === id && this.select(id)) : null;
         this.#wiring?.show(this.#live);
@@ -95,14 +95,14 @@ export class BuildPanel {
 
     #add(kind) {
         const { label, y, size: [width, height, depth] } = KINDS[kind];
-        const doses = kind === 'Doser' || kind === 'Water';
+        const doses = kind === 'Doser' || isOnMains(kind);
         if (doses && this.#dosable.length === 0) {
             this.#act(Promise.reject(new Error(t('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).'))));
             return;
         }
         const food = !doses ? null : kind === 'Doser' ? this.#dosable[0] : this.#dosable.find(f => f.originalName === 'Wasser') ?? this.#dosable[0];
         this.#act(api.createStation({
-            name: food?.name ?? label, kind, productId: food?.id ?? null, capacity: kind === 'Doser' ? 1000 : null, isSimulated: true,
+            name: kind === 'Spout' ? label : food?.name ?? label, kind, productId: food?.id ?? null, capacity: kind === 'Doser' ? 1000 : null, isSimulated: true,
             placement: { ...this.#scene?.focus ?? { x: 0, z: 0 }, y, rotation: 0, width, height, depth },
         }), station => this.onSelect(station.id));
     }
@@ -139,6 +139,7 @@ export class BuildPanel {
                 place(t('Breite'), 'width'), place(t('Tiefe'), 'depth'), place(t('Hoch'), 'height'),
                 place(t('Drehung (°)'), 'rotation', 15),
                 this.#createBeltInfo(station),
+                this.#createArmInfo(station),
                 ...station.drive ? this.#createDriveFields(station, number, save) : [],
                 isDevice && !station.controllerId ? el('label', { className: 'wide' },
                     el('input', { type: 'checkbox', checked: station.isSimulated, onchange: e => save({ isSimulated: e.target.checked }) }),
@@ -148,8 +149,8 @@ export class BuildPanel {
             isDevice && !station.controllerId ? el('p', { className: 'muted' }, t`Id für ein echtes Gerät: ${station.id}`) : '',
             el('div', { className: 'buttons' },
                 isDevice && station.isSimulated ? action(t('Störung auslösen'), 'break') : null,
-                station.kind === 'Water' && station.isSimulated ? action(t('Wasser abdrehen'), 'cut-water') : null,
-                station.kind === 'Water' && station.isSimulated ? action(t('Leck auslösen'), 'leak') : null,
+                isOnMains(station.kind) && station.isSimulated ? action(t('Wasser abdrehen'), 'cut-water') : null,
+                isOnMains(station.kind) && station.isSimulated ? action(t('Leck auslösen'), 'leak') : null,
                 isDevice ? action(t('Störung beheben'), 'reset') : null,
                 el('button', {
                     className: 'small danger', textContent: t('Löschen'),
@@ -176,6 +177,11 @@ export class BuildPanel {
         return el('div', { className: `wide belt ${access.isConnected ? 'ok' : 'bad'}` },
             el('span', {}, text()),
             access.isConnected ? null : el('button', { className: 'small', textContent: access.kind === 'NeedsLift' ? t('Neben den Aufzug') : t('Ans Band stellen'), onclick: dock }));
+    }
+
+    #createArmInfo({ kind, reachesHob }) {
+        return !hasArm(kind) ? null : el('div', { className: `wide belt ${reachesHob ? 'ok' : 'bad'}` },
+            reachesHob ? t('✓ Der Arm reicht über den Herd') : t('Zu weit weg vom Herd (höchstens 0,5 m von Mitte zu Mitte)'));
     }
 
     // Vorlagen mit typischen Werten. Drehmoment an der Rolle, bei Getriebemotoren also hinter dem Getriebe.

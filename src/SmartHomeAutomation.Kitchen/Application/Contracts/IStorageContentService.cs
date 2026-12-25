@@ -1,7 +1,7 @@
 namespace SmartHomeAutomation.Kitchen.Application.Contracts;
 
-// Was in den Schränken der 3D-Küche liegt. Ändert nie den echten Bestand.
-// false = Station unbekannt. ConflictException, wenn sie kein Schrank ist oder gerade gekocht wird.
+// Was in den Schränken, im Gewürzkarussell und in den Flaschen der 3D-Küche ist. Ändert nie den echten Bestand.
+// false = Station unbekannt. ConflictException, wenn sie nichts lagert, etwas nicht hineinpasst oder gerade gekocht wird.
 public interface IStorageContentService
 {
     // 0 = herausnehmen. isFrozen: Fach der Kühl-Gefrier-Kombi, null = wo es liegt.

@@ -1,3 +1,4 @@
+using SmartHomeAutomation.Inventory.Contracts;
 using SmartHomeAutomation.Kitchen.Contracts.Stations;
 
 namespace SmartHomeAutomation.Simulator.Model;
@@ -9,7 +10,7 @@ namespace SmartHomeAutomation.Simulator.Model;
 //                                  Dosieren auf)  wirklich fließt)
 //
 // Dem Ventil allein darf man nicht glauben: Ob Wasser fließt, weiß nur der Durchflussmesser.
-internal sealed class VirtualWater(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
+internal class VirtualWater(LayoutStation layout, SimulatedKitchen kitchen) : VirtualStation(layout, kitchen)
 {
     private const double MainsPressure = 3;        // bar
     private const double GramsPerSecond = 100;     // 6 Liter pro Minute
@@ -24,6 +25,7 @@ internal sealed class VirtualWater(LayoutStation layout, SimulatedKitchen kitche
     private decimal _dosed;
 
     protected override decimal? DosedSoFar => _dosed;
+    protected virtual bool IsValveOpen => IsWorking;
 
     public override StationState GetState() => base.GetState() with
     {
@@ -46,21 +48,27 @@ internal sealed class VirtualWater(LayoutStation layout, SimulatedKitchen kitche
         }
 
         _suspicious = TimeSpan.Zero;
-        var gramsPerUnit = (decimal)Weight.GramsPer(Layout.Unit);
-        var portion = Math.Min((decimal)(_flow * time.TotalSeconds) / gramsPerUnit, command.Amount!.Value - _dosed);
-        _dosed += portion;
-        Kitchen.Pot.Add((double)(portion * gramsPerUnit));
-        if (_dosed >= command.Amount)
+        if (Pour(command, _flow, Layout.Unit, time))
         {
             _flow = 0;
             Finish();
         }
     }
 
+    // Gießt ein Stück weiter in den Topf. true = die Menge ist erreicht.
+    protected bool Pour(StationCommand command, double gramsPerSecond, MeasuringUnit? unit, TimeSpan time)
+    {
+        var gramsPerUnit = (decimal)Weight.GramsPer(unit);
+        var portion = Math.Min((decimal)(gramsPerSecond * time.TotalSeconds) / gramsPerUnit, command.Amount!.Value - _dosed);
+        _dosed += portion;
+        Kitchen.Pot.Add((double)(portion * gramsPerUnit));
+        return _dosed >= command.Amount;
+    }
+
     // Bei einem Leck sieht man es an den Leitungen: Valve ist 0, FlowMeter nicht.
     protected override double Read(Signal signal) => signal switch
     {
-        Signal.Valve => IsWorking ? 1 : 0,
+        Signal.Valve => IsValveOpen ? 1 : 0,
         Signal.FlowMeter => _flow * 60 / 1000 * 7.5,   // übliche Bauart YF-S201: 7,5 Impulse pro Sekunde je l/min
         Signal.PressureSensor => _hasPressure ? MainsPressure : 0,
         _ => 0
