@@ -89,7 +89,7 @@ internal sealed class MqttStationGateway : BackgroundService, IStationGateway
                 await _mqtt.PublishTextAsync(
                     StationTopics.Layout, JsonSerializer.Serialize(layout, StationTopics.Json), retain: true, stoppingToken);
             }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 _logger.LogError(ex, "Bauplan konnte nicht an die Stationen geschickt werden.");
             }

@@ -34,7 +34,7 @@ internal sealed class HomeAssistantPublisher(
                 await mqtt.PublishAsync(sensor.StateTopic, sensor.StatePayload, retain: true, ct);
             }
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             // Wie im ProductPurgeWorker: Der nächste Takt versucht es wieder.
             logger.LogError(ex, "Meldung an Home Assistant fehlgeschlagen.");
