@@ -2,6 +2,7 @@ using SmartHomeAutomation.Inventory.Contracts;
 
 namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 
+// Name: in der Sprache des Nutzers. OriginalName: so, wie er gespeichert ist. Den braucht man zum Zurückschicken.
 // ProductId und Unit gibt es nur, wo ein Produkt fest eingestellt ist (StationKinds.Doses), Capacity nur beim Dosierer,
 // Contents nur bei Schränken, Gewürzkarussell und Auslauf (StationKinds.HasContents).
 // Drive und MaxLoadKg (was der Motor höchstens bewegt) gibt es nur bei Band und Aufzug.
@@ -14,6 +15,7 @@ namespace SmartHomeAutomation.Kitchen.Contracts.Stations;
 public sealed record StationDto(
     Guid Id,
     string Name,
+    string OriginalName,
     StationKind Kind,
     Placement Placement,
     bool IsSimulated,

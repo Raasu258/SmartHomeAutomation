@@ -17,6 +17,7 @@ internal sealed class Station
 
     public Guid Id { get; private set; }
     public string Name { get; private set; } = null!;
+    public string DisplayName => T(Name);   // in der Sprache des Nutzers, siehe StationNames
     public StationKind Kind { get; private set; }
     public Placement Placement { get; private set; } = null!;
     public bool IsSimulated { get; private set; }
@@ -59,7 +60,7 @@ internal sealed class Station
     {
         // Erst alles prüfen, dann ändern.
         if (ControllerId is not null && isSimulated != IsSimulated)
-            throw new ConflictException(T($"'{Name}' hängt an einer Steuerung. Dort umstellen, ob sie simuliert ist."));
+            throw new ConflictException(T($"'{DisplayName}' hängt an einer Steuerung. Dort umstellen, ob sie simuliert ist."));
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         name = name.Trim();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, MaxNameLength, nameof(name));
@@ -147,7 +148,7 @@ internal sealed class Station
     public Vessel AddVessel(VesselKind kind, int number)
     {
         if (kind == VesselKind.Pot ? Kind != StationKind.PotStorage : !Kind.IsStorage())
-            throw new ConflictException(T($"In '{Name}' gehört so etwas nicht."));
+            throw new ConflictException(T($"In '{DisplayName}' gehört so etwas nicht."));
         var vessel = new Vessel(kind, number, Id, FindFreeSlot(IsAllFrozen));
         _vessels.Add(vessel);
         return vessel;
@@ -164,17 +165,17 @@ internal sealed class Station
     {
         var used = UsedSlots(isFrozen).ToHashSet();
         var slot = Enumerable.Range(1, CountPlaces(isFrozen)!.Value).FirstOrDefault(s => !used.Contains(s));
-        return slot > 0 ? slot : throw new ConflictException(T($"In '{Name}' ist kein Fach mehr frei."));
+        return slot > 0 ? slot : throw new ConflictException(T($"In '{DisplayName}' ist kein Fach mehr frei."));
     }
 
     // usedPins: was an dieser Steuerung schon belegt ist. Ab jetzt gilt für das Gerät auch, ob die Steuerung echt ist.
     public void Connect(Station controller, IEnumerable<int> usedPins)
     {
         if (controller.Kind != StationKind.Controller)
-            throw new ArgumentException(T($"'{controller.Name}' ist keine Steuerung."), nameof(controller));
+            throw new ArgumentException(T($"'{controller.DisplayName}' ist keine Steuerung."), nameof(controller));
         var signals = Wiring.SignalsOf(Kind);
         if (signals.Count == 0)
-            throw new ConflictException(T($"'{Name}' lässt sich nicht an eine Steuerung anschließen."));
+            throw new ConflictException(T($"'{DisplayName}' lässt sich nicht an eine Steuerung anschließen."));
         if (ControllerId == controller.Id)
             return;
 
@@ -185,7 +186,7 @@ internal sealed class Station
         {
             var free = Esp32.PinsFor(Wiring.ModeOf(signal)).Where(p => !used.Contains(p)).ToList();
             if (free.Count == 0)
-                throw new ConflictException(T($"An '{controller.Name}' sind nicht genug passende Pins frei für '{Name}'."));
+                throw new ConflictException(T($"An '{controller.DisplayName}' sind nicht genug passende Pins frei für '{DisplayName}'."));
             used.Add(pins[signal] = free[0]);
         }
 
@@ -203,7 +204,7 @@ internal sealed class Station
 
     public void ChangePin(Signal signal, int pin, IEnumerable<int> usedPins)
     {
-        var wire = _wires.FirstOrDefault(w => w.Signal == signal) ?? throw new ArgumentException(T($"'{Name}' hat keine Leitung {signal}."), nameof(signal));
+        var wire = _wires.FirstOrDefault(w => w.Signal == signal) ?? throw new ArgumentException(T($"'{DisplayName}' hat keine Leitung {signal}."), nameof(signal));
         if (pin == wire.Pin)
             return;
         if (!Esp32.PinsFor(Wiring.ModeOf(signal)).Contains(pin))

@@ -94,7 +94,7 @@ export class BuildPanel {
     }
 
     #add(kind) {
-        const { label, y, size: [width, height, depth] } = KINDS[kind];
+        const { y, size: [width, height, depth] } = KINDS[kind];
         const doses = kind === 'Doser' || isOnMains(kind);
         if (doses && this.#dosable.length === 0) {
             this.#act(Promise.reject(new Error(t('Kein Produkt ist als dosierbar eingetragen (Katalog → Bearbeiten).'))));
@@ -102,14 +102,15 @@ export class BuildPanel {
         }
         const food = !doses ? null : kind === 'Doser' ? this.#dosable[0] : this.#dosable.find(f => f.originalName === 'Wasser') ?? this.#dosable[0];
         this.#act(api.createStation({
-            name: kind === 'Spout' ? label : food?.name ?? label, kind, productId: food?.id ?? null, capacity: kind === 'Doser' ? 1000 : null, isSimulated: true,
+            name: kind === 'Doser' ? food.originalName : null, kind,   // null: Der Server nimmt den üblichen Namen
+            productId: food?.id ?? null, capacity: kind === 'Doser' ? 1000 : null, isSimulated: true,
             placement: { ...this.#scene?.focus ?? { x: 0, z: 0 }, y, rotation: 0, width, height, depth },
         }), station => this.onSelect(station.id));
     }
 
     async #save(station, changes) {
         // Danach Formular neu füllen: Bei einem Fehler zeigt es wieder den gespeicherten Stand.
-        await this.#act(api.updateStation(station.id, { ...station, ...changes }));
+        await this.#act(api.updateStation(station.id, { ...station, name: station.originalName, ...changes }));
         if (this.#selectedId === station.id)
             this.select(station.id);
     }
@@ -205,7 +206,7 @@ export class BuildPanel {
         const isNamedAfterProduct = [station.productName, before?.originalName, ...Object.values(before?.translations ?? {})].includes(station.name);
         const change = id => {
             const food = this.#dosable.find(f => f.id === id);
-            save(isNamedAfterProduct ? { productId: id, name: food.name } : { productId: id });
+            save(isNamedAfterProduct ? { productId: id, name: food.originalName } : { productId: id });
         };
         const options = this.#dosable.map(f => el('option', { value: f.id, textContent: f.name, selected: f.id === station.productId }));
         if (!this.#dosable.some(f => f.id === station.productId))

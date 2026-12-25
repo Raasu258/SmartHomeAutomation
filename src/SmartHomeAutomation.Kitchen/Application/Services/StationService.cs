@@ -42,7 +42,7 @@ internal sealed class StationService(
         await EnsureDosableAsync(request.ProductId, ct);
 
         var station = new Station(
-            request.Name, request.Kind, request.Placement, request.IsSimulated, request.ProductId, request.Capacity, request.Drive);
+            request.Name ?? StationNames.DefaultFor(request.Kind), request.Kind, request.Placement, request.IsSimulated, request.ProductId, request.Capacity, request.Drive);
         await FillWithVesselsAsync(station, ct);
         db.Stations.Add(station);
         await SaveAsync(station, ct);
@@ -56,11 +56,11 @@ internal sealed class StationService(
         if (station is null)
             return null;
         if (station.Kind != request.Kind)
-            throw new ArgumentException(T($"'{station.Name}' bleibt {station.Kind}. Für eine andere Art löschen und neu anlegen."));
+            throw new ArgumentException(T($"'{station.DisplayName}' bleibt {station.Kind}. Für eine andere Art löschen und neu anlegen."));
         if (station.ProductId != request.ProductId)
             await EnsureDosableAsync(request.ProductId, ct);
 
-        station.Change(request.Name, request.Placement, request.IsSimulated, request.ProductId, request.Capacity, request.Drive);
+        station.Change(request.Name ?? station.Name, request.Placement, request.IsSimulated, request.ProductId, request.Capacity, request.Drive);
         foreach (var attached in await db.Stations.Where(s => s.Wires.Any(w => w.ControllerId == id)).ToListAsync(ct))
             attached.Follow(station);
         await SaveAsync(station, ct);
@@ -86,7 +86,7 @@ internal sealed class StationService(
         if (stations.FirstOrDefault(s => s.Id == id) is not { } station)
             return null;
         if (!station.Kind.NeedsBelt())
-            throw new ConflictException(T($"'{station.Name}' braucht kein Band."));
+            throw new ConflictException(T($"'{station.DisplayName}' braucht kein Band."));
         if (stations.FirstOrDefault(s => s.Kind == StationKind.Transporter) is not { } belt)
             throw new ConflictException(T("In der Küche gibt es noch kein Band."));
 
@@ -100,11 +100,11 @@ internal sealed class StationService(
         {
             var lifts = others.Where(s => s.Kind == StationKind.Lift && stations.FindAccess(s)!.IsConnected).ToList();
             if (lifts.Count == 0)
-                throw new ConflictException(T($"'{station.Name}' ist nicht auf Höhe des Bands. Erst einen Aufzug ans Band stellen."));
+                throw new ConflictException(T($"'{station.DisplayName}' ist nicht auf Höhe des Bands. Erst einen Aufzug ans Band stellen."));
             place = lifts.Select(l => BeltDock.FindBeside(station.Placement, l.Placement, others)).FirstOrDefault(p => p is not null);
         }
         if (place is null)
-            throw new ConflictException(T($"Am Band ist kein Platz mehr frei für '{station.Name}'."));
+            throw new ConflictException(T($"Am Band ist kein Platz mehr frei für '{station.DisplayName}'."));
         station.MoveTo(place);
         await db.SaveChangesAsync(ct);
         return await ToDtoAsync(station.Id, ct);
@@ -138,9 +138,9 @@ internal sealed class StationService(
             _ => false   // Arbeit verteilt nur der KitchenRunner
         };
         if (!allowed)
-            throw new ConflictException(T($"'{station.Name}' kann das nicht: {action}."));
+            throw new ConflictException(T($"'{station.DisplayName}' kann das nicht: {action}."));
         if (gateway.GetState(id) is null)
-            throw new ConflictException(T($"'{station.Name}' meldet sich nicht."));
+            throw new ConflictException(T($"'{station.DisplayName}' meldet sich nicht."));
 
         await gateway.SendAsync(id, StationCommand.New(action), ct);
         return true;
@@ -151,7 +151,7 @@ internal sealed class StationService(
         // Ein echter Herd kocht nicht schneller, nur die Steuerung würde zu früh weitermachen.
         var stations = await db.Stations.AsNoTracking().ToListAsync(ct);
         if (speed != 1 && stations.FirstOrDefault(s => s.Kind.IsDevice() && !s.IsSimulated) is { } real)
-            throw new ConflictException(T($"Kein Zeitraffer mit echten Geräten: '{real.Name}' ist nicht simuliert."));
+            throw new ConflictException(T($"Kein Zeitraffer mit echten Geräten: '{real.DisplayName}' ist nicht simuliert."));
         clock.Speed = speed;
     }
 
@@ -232,7 +232,7 @@ internal sealed class StationService(
             .Select(w => new WireDto(w.Signal, Wiring.ModeOf(w.Signal), w.Pin,
                 Esp32.PinsFor(Wiring.ModeOf(w.Signal)).Except(usedPins[w.ControllerId]).Order().ToList()))
             .ToList();
-        return new StationDto(station.Id, station.Name, station.Kind, station.Placement, station.IsSimulated,
+        return new StationDto(station.Id, station.NameOf(products), station.Name, station.Kind, station.Placement, station.IsSimulated,
             station.ProductId, productName, product?.DefaultUnit, station.Capacity, contents,
             stations.FindAccess(station), station.Drive, station.MaxLoadKg, station.ControllerId, wires,
             station.CountPlaces(isFrozen: false), station.FindShelf(isFrozen: false),

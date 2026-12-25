@@ -85,14 +85,14 @@ internal static class KitchenPlanner
 
             if (getState(station.Id) is not { } state)
                 problems.Add(stations.FirstOrDefault(s => s.Id == station.ControllerId) is { } controller
-                    ? T($"'{station.Name}' meldet sich nicht. Läuft die Steuerung '{controller.Name}'?")
-                    : T($"'{station.Name}' meldet sich nicht."));
+                    ? T($"'{station.DisplayName}' meldet sich nicht. Läuft die Steuerung '{controller.DisplayName}'?")
+                    : T($"'{station.DisplayName}' meldet sich nicht."));
             else if (state.Error is not null)
-                problems.Add(T($"'{station.Name}' hat eine Störung: {T(state.Error)}"));
+                problems.Add(T($"'{station.DisplayName}' hat eine Störung: {T(state.Error)}"));
             else if (state.Pressure <= 0)
-                problems.Add(T($"'{station.Name}' hat keinen Wasserdruck. Ist der Absperrhahn auf?"));
+                problems.Add(T($"'{station.DisplayName}' hat keinen Wasserdruck. Ist der Absperrhahn auf?"));
             else if (state.Level < needed)
-                problems.Add(T($"'{station.Name}' reicht nicht: {state.Level:0.###} von {needed:0.###} da. Auffüllen."));
+                problems.Add(T($"'{station.DisplayName}' reicht nicht: {state.Level:0.###} von {needed:0.###} da. Auffüllen."));
 
             problems.AddRange(FindMissingContents(station, work, products));
         }
@@ -110,7 +110,7 @@ internal static class KitchenPlanner
         let needed = fetched.Sum()
         let there = storage.AmountOf(fetched.Key)
         where there < needed
-        select T($"In '{storage.Name}' fehlt {RecipeMappings.NameOf(fetched.Key, products)}: {there:0.###} von {needed:0.###} da.");
+        select T($"In '{storage.DisplayName}' fehlt {RecipeMappings.NameOf(fetched.Key, products)}: {there:0.###} von {needed:0.###} da.");
 
     // Zu weit weg vom Band, oder zu hoch und kein Aufzug daneben.
     private static IEnumerable<string> FindUnconnected(IReadOnlyList<PlannedStep> plan, IReadOnlyList<Station> stations)
@@ -120,9 +120,9 @@ internal static class KitchenPlanner
         foreach (var station in stations.Where(s => used.Contains(s.Id)))
         {
             if (stations.FindAccess(station)?.Kind == BeltAccessKind.TooFar)
-                yield return T($"'{belt!.Name}' kommt nicht bis '{station.Name}'. Höchstens {BeltTrack.Reach} m neben das Band stellen.");
+                yield return T($"'{belt!.DisplayName}' kommt nicht bis '{station.DisplayName}'. Höchstens {BeltTrack.Reach} m neben das Band stellen.");
             else if (stations.FindAccess(station)?.Kind == BeltAccessKind.NeedsLift)
-                yield return T($"'{station.Name}' ist nicht auf Höhe von '{belt!.Name}'. Einen Aufzug ans Band stellen, direkt neben '{station.Name}'.");
+                yield return T($"'{station.DisplayName}' ist nicht auf Höhe von '{belt!.DisplayName}'. Einen Aufzug ans Band stellen, direkt neben '{station.DisplayName}'.");
         }
     }
 
@@ -168,7 +168,7 @@ internal static class KitchenPlanner
         return
             from station in stations
             where heaviest.ContainsKey(station.Id) && heaviest[station.Id] / 1000 > station.MaxLoadKg
-            select T($"Der Motor von '{station.Name}' ist zu schwach: Er bewegt höchstens {station.MaxLoadKg:0.0} kg, hier werden es {heaviest[station.Id] / 1000:0.0} kg.");
+            select T($"Der Motor von '{station.DisplayName}' ist zu schwach: Er bewegt höchstens {station.MaxLoadKg:0.0} kg, hier werden es {heaviest[station.Id] / 1000:0.0} kg.");
 
         void Lifts(Guid id, double grams) => heaviest[id] = Math.Max(heaviest.GetValueOrDefault(id), grams);
 

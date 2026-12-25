@@ -49,7 +49,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
 
         var from = StationOf(pot);
         var next = stations.FindLift(from) ?? _belt!;
-        Use(from, () => T($"{NameOf(pot)} aus '{from.Name}' holen"), StationCommand.New(StationAction.TakePot, slot: pot.Slot), Move(pot, next));
+        Use(from, () => T($"{NameOf(pot)} aus '{from.DisplayName}' holen"), StationCommand.New(StationAction.TakePot, slot: pot.Slot), Move(pot, next));
         if (next != _belt)
             Carry(next, pot, from, _belt!);
         _inUse.Add(pot.Id);
@@ -97,7 +97,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
         var filled = Move(Fill(trip.Box, productId, soil), next);
         Use(trip.Storage, text, command with { BoxSlot = trip.Box.Slot }, filled);
         if (next != _belt)
-            Use(next, () => T($"Dose mit {productName()}: '{next.Name}' bringt sie zum Band"), CarryCommand(trip.Storage, _belt!), Move(filled, _belt!));
+            Use(next, () => T($"Dose mit {productName()}: '{next.DisplayName}' bringt sie zum Band"), CarryCommand(trip.Storage, _belt!), Move(filled, _belt!));
     }
 
     // Wohin das Band die leere Dose bringt.
@@ -136,7 +136,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
                 continue;
             }
 
-            Ask(() => T($"{NameOf(vessel)} bei '{place.Name}' leeren und leer wieder hinstellen"), vessel);
+            Ask(() => T($"{NameOf(vessel)} bei '{place.DisplayName}' leeren und leer wieder hinstellen"), vessel);
             var isOnForeignHob = place.Kind == StationKind.Hob && place.Id != Section.HobId;   // dort kocht gleich ein anderer
             if (reusable is null && ingredients is not null && !isOnForeignHob && Hygiene.CanReuse(vessel, ingredients, now))
                 reusable = vessel;
@@ -156,7 +156,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
             WashByHand(pot);
             return;
         }
-        Use(_belt!, () => T($"{NameOf(pot)} zu '{_dishwasher.Name}'"),
+        Use(_belt!, () => T($"{NameOf(pot)} zu '{_dishwasher.DisplayName}'"),
             StationCommand.New(StationAction.MovePot, targetStationId: _dishwasher.Id, fromStationId: pot.StationId, isEmpty: true), Move(pot, _belt!));
         Store(Current(pot), _dishwasher, place);
     }
@@ -182,10 +182,10 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     {
         if (FindHome(vessel.Kind, neededBy) is not var (home, slot))
             return;   // nirgends Platz: bleibt im Korb
-        Use(_dishwasher!, () => T($"{NameOf(vessel)} aus '{_dishwasher!.Name}' holen"),
+        Use(_dishwasher!, () => T($"{NameOf(vessel)} aus '{_dishwasher!.DisplayName}' holen"),
             StationCommand.New(vessel.Kind == VesselKind.Pot ? StationAction.TakePot : StationAction.TakeBox, slot: vessel.Slot), Move(vessel, _belt!));
         var next = stations.FindLift(home) ?? home;
-        Use(_belt!, () => T($"{NameOf(vessel)} zu '{next.Name}'"),
+        Use(_belt!, () => T($"{NameOf(vessel)} zu '{next.DisplayName}'"),
             StationCommand.New(vessel.Kind == VesselKind.Pot ? StationAction.MovePot : StationAction.MoveBox, targetStationId: next.Id), Move(vessel, _belt!));
         Store(Current(vessel), home, slot);
     }
@@ -201,7 +201,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
         }
         if (stations.FindLift(home) is { } lift)
             Carry(lift, vessel, _belt!, home);
-        Use(home, () => T($"{NameOf(vessel)} in '{home.Name}' stellen, Platz {slot}"), StationCommand.New(StationAction.Store, slot: slot),
+        Use(home, () => T($"{NameOf(vessel)} in '{home.DisplayName}' stellen, Platz {slot}"), StationCommand.New(StationAction.Store, slot: slot),
             vessel with { StationId = home.Id, Slot = slot });
     }
 
@@ -209,11 +209,11 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
     {
         if (vessel.Slot is not null)
         {
-            Ask(() => T($"{NameOf(vessel)} spülen und zurück in '{StationOf(vessel).Name}' stellen, Platz {vessel.Slot}"), Clean(vessel));
+            Ask(() => T($"{NameOf(vessel)} spülen und zurück in '{StationOf(vessel).DisplayName}' stellen, Platz {vessel.Slot}"), Clean(vessel));
             return;
         }
         if (FindHome(vessel.Kind) is var (home, slot))
-            Add(new AskPerson(Section, () => T($"{NameOf(vessel)} leeren, spülen und in '{home.Name}' stellen, Platz {slot}"))
+            Add(new AskPerson(Section, () => T($"{NameOf(vessel)} leeren, spülen und in '{home.DisplayName}' stellen, Platz {slot}"))
             {
                 After = [Clean(vessel) with { StationId = home.Id, Slot = slot }],
                 Tell = _belt is null ? null : (_belt.Id, StationCommand.New(StationAction.Clear, fromStationId: vessel.StationId))
@@ -282,7 +282,7 @@ internal sealed class DishPlan(IReadOnlyList<Station> stations, DateTime now, Ac
 
     // Vor der Luke eines Schranks steht er noch im Aufzug: Eingeräumt ist er erst nach Store.
     private void Carry(Station lift, VesselState vessel, Station from, Station to) =>
-        Use(lift, () => T($"'{lift.Name}' bringt {NameOf(vessel)} zu '{to.Name}'"), CarryCommand(from, to), Move(vessel, to == _belt ? to : lift));
+        Use(lift, () => T($"'{lift.DisplayName}' bringt {NameOf(vessel)} zu '{to.DisplayName}'"), CarryCommand(from, to), Move(vessel, to == _belt ? to : lift));
 
     private void Use(Station station, Func<string> text, StationCommand command, params VesselState[] after) =>
         Add(new UseStation(Section, text, station.Id, command) { After = after });

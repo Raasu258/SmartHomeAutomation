@@ -297,6 +297,30 @@ public class SimulatedKitchenTests(ApiFixture api) : ApiTest(api), IAsyncLifetim
         await AssertStatusAsync(await _http.PostAsync($"{Stations}/{Guid.NewGuid()}/dock", null), HttpStatusCode.NotFound);
     }
 
+    // Jeder liest die Namen in seiner Sprache, auch in der Checkliste. Gespeichert ist nur einer.
+    [Fact]
+    public async Task StationNames_FollowTheLanguage_AndOwnNamesStay()
+    {
+        await SendAsync(HttpMethod.Post, $"{Stations}/default", null);
+        var fridge = await FindAsync("de", s => s.Kind == StationKind.FridgeFreezer);
+        Assert.Equal(("Kühlschrank", "Fridge"), (fridge.Name, (await FindAsync("en", s => s.Id == fridge.Id)).Name));
+
+        var english = (await GetLiveAsync("en")).Stations.Select(s => s.Station).ToList();
+        Assert.All(english, s => Assert.False(s.Name == s.OriginalName, $"'{s.Name}' hat keinen englischen Namen"));
+
+        // Aus der englischen Ansicht heraus verschoben: Der gespeicherte Name darf dabei nicht englisch werden.
+        await SendAsync(HttpMethod.Put, $"{Stations}/{fridge.Id}", new StationRequest(null, fridge.Kind, fridge.Placement with { X = 1.8 }));
+        Assert.Equal("Kühlschrank", (await FindAsync("de", s => s.Id == fridge.Id)).Name);
+        await SendAsync(HttpMethod.Put, $"{Stations}/{fridge.Id}", new StationRequest("Omas Kühlschrank", fridge.Kind, fridge.Placement));
+        Assert.Equal("Omas Kühlschrank", (await FindAsync("en", s => s.Id == fridge.Id)).Name);
+
+        var hob = await ReadAsync<StationDto>(await SendAsync(HttpMethod.Post, Stations, new StationRequest(null, StationKind.Hob, Somewhere)));
+        Assert.Equal(("Herd", "Hob"), (hob.Name, (await FindAsync("en", s => s.Id == hob.Id)).Name));
+
+        async Task<StationDto> FindAsync(string language, Func<StationDto, bool> condition) =>
+            (await GetLiveAsync(language)).Stations.Select(s => s.Station).First(condition);
+    }
+
     [Fact]
     public async Task StorageContents_AreCopiedFromTheRealStock_AndInventedItemsStay()
     {

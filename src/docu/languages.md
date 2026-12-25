@@ -106,3 +106,14 @@ So verliert nur der Satz seine Übersetzung, der wirklich geändert wurde. Er er
 - Lagerorte, Kategorien, Jobs und Stationen, auch die mitgelieferten deutschen ("Herd", "Vorratsschrank").
 - Logs und Fehler, die nur beim Programmieren auftreten (`InvalidOperationException`).
 - In einigen Fehlermeldungen stehen Fachwerte aus dem Code, z. B. `Gram` oder `Running`. Das war vorher schon so.
+
+## Namen in der 3D-Küche
+
+"Herd links", "Kühlschrank" und die übrigen Namen der Standardküche stehen wie die Texte der Oberfläche in `en.json`. Gespeichert wird nur der
+deutsche Name, übersetzt wird beim Anzeigen (`Station.DisplayName`), auch in der Checkliste und in Meldungen.
+
+- **Eigene Namen bleiben, wie sie sind.** "Omas Ofen" steht nicht in `en.json` und heißt in jeder Sprache gleich.
+- **Dosierer** heißen oft wie ihr Produkt. Dann gilt die Übersetzung des Produkts (`StationNames.NameOf`).
+- **Beim Speichern** schickt die 3D-Ansicht `originalName` zurück. Sonst würde aus "Kühlschrank" für alle "Fridge", nur weil ihn jemand in der
+  englischen Ansicht verschoben hat.
+- **Neuer Name in der Standardküche:** in `DefaultKitchen.cs` mit `Mark("…")` eintragen, dazu die Übersetzung in `en.json`.

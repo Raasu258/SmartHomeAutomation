@@ -32,38 +32,38 @@ internal static class DefaultKitchen
         List<Station> stations =
         [
             // Hintereinander: vorne das Karussell, dahinter Rohr und Flaschen. Beide reichen über beide Herde.
-            Filled("Gewürzkarussell", StationKind.SpiceRack, new Placement(-0.5, CounterHeight, -0.04, 0, 0.3, 0.42, 0.26), null,
+            Filled(Mark("Gewürzkarussell"), StationKind.SpiceRack, new Placement(-0.5, CounterHeight, -0.04, 0, 0.3, 0.42, 0.26), null,
                 ("salt", 500), ("pepper", 100), ("paprika", 100), ("sugar", 500)),
-            Filled("Auslauf", StationKind.Spout, new Placement(-0.5, CounterHeight, -0.24, 0, 0.3, 0.6, 0.12), productIds["water"],
+            Filled(Mark("Auslauf"), StationKind.Spout, new Placement(-0.5, CounterHeight, -0.24, 0, 0.3, 0.6, 0.12), productIds["water"],
                 ("olive_oil", 750), ("vinegar", 750)),
-            new Station("Herd links", StationKind.Hob, OnCounter(-0.9, 0.06)),
-            new Station("Herd rechts", StationKind.Hob, OnCounter(-0.1, 0.06)),
-            new Station("Rührer", StationKind.Mixer, OnCounter(0.3, 0.6)),
-            new Station("Ausgabe 1", StationKind.Serving, OnCounter(-1.3, 0.03)),
-            new Station("Ausgabe 2", StationKind.Serving, OnCounter(0.7, 0.03)),
-            new Station("Band", StationKind.Transporter, new Placement(-0.05, CounterHeight, 0.21, 0, BeltLength, 0.05, 0.2)),
+            new Station(Mark("Herd links"), StationKind.Hob, OnCounter(-0.9, 0.06)),
+            new Station(Mark("Herd rechts"), StationKind.Hob, OnCounter(-0.1, 0.06)),
+            new Station(Mark("Rührer"), StationKind.Mixer, OnCounter(0.3, 0.6)),
+            new Station(Mark("Ausgabe 1"), StationKind.Serving, OnCounter(-1.3, 0.03)),
+            new Station(Mark("Ausgabe 2"), StationKind.Serving, OnCounter(0.7, 0.03)),
+            new Station(Mark("Band"), StationKind.Transporter, new Placement(-0.05, CounterHeight, 0.21, 0, BeltLength, 0.05, 0.2)),
 
-            new Station("Aufzug", StationKind.Lift, new Placement(-1.67, 0, 0.06, 0, 0.32, 2.35, 0.5)),
+            new Station(Mark("Aufzug"), StationKind.Lift, new Placement(-1.67, 0, 0.06, 0, 0.32, 2.35, 0.5)),
 
-            Filled("Vorratsschrank", StationKind.Cupboard, new Placement(-0.9, 1.7, -0.17, 0, 1.2, 0.65, 0.35), null,
+            Filled(Mark("Vorratsschrank"), StationKind.Cupboard, new Placement(-0.9, 1.7, -0.17, 0, 1.2, 0.65, 0.35), null,
                 ("pasta", 2000), ("rice", 2000), ("oats", 1000), ("couscous", 1000), ("red_lentils", 1000), ("semolina", 500),
                 ("tomato_sauce", 2000)),
-            Filled("Kühlschrank", StationKind.FridgeFreezer, new Placement(1.72, 0, 0, 0, 0.6, 1.9, 0.65), null,
+            Filled(Mark("Kühlschrank"), StationKind.FridgeFreezer, new Placement(1.72, 0, 0, 0, 0.6, 1.9, 0.65), null,
                 ("milk", 2000), ("cream", 1000), ("cheese", 500), ("frozen_peas", 1500)),
 
-            new Station("Topfschrank", StationKind.PotStorage, new Placement(-1.1, 0, 0, 0, 0.8, CounterHeight - 0.04, 0.6)),
-            new Station("Spülmaschine", StationKind.Dishwasher, new Placement(1.15, 0, -0.06, 0, 0.48, 1.2, 0.52)),
+            new Station(Mark("Topfschrank"), StationKind.PotStorage, new Placement(-1.1, 0, 0, 0, 0.8, CounterHeight - 0.04, 0.6)),
+            new Station(Mark("Spülmaschine"), StationKind.Dishwasher, new Placement(1.15, 0, -0.06, 0, 0.48, 1.2, 0.52)),
 
-            new Station("Spüle", StationKind.Sink, new Placement(-2.25, 0, 0, 0, 0.8, CounterHeight, 0.65)),
-            new Station("Arbeitsplatte", StationKind.Counter, new Placement(0.1, 0, 0, 0, 1.6, CounterHeight, 0.65)),
-            new Station("Platte über dem Topfschrank", StationKind.Counter, new Placement(-1.1, CounterHeight - 0.04, 0, 0, 0.8, 0.04, 0.65)),
-            new Station("Rückwand", StationKind.Wall, new Placement(-0.31, 0, -0.4, 0, 4.9, 2.5, 0.1)),
+            new Station(Mark("Spüle"), StationKind.Sink, new Placement(-2.25, 0, 0, 0, 0.8, CounterHeight, 0.65)),
+            new Station(Mark("Arbeitsplatte"), StationKind.Counter, new Placement(0.1, 0, 0, 0, 1.6, CounterHeight, 0.65)),
+            new Station(Mark("Platte über dem Topfschrank"), StationKind.Counter, new Placement(-1.1, CounterHeight - 0.04, 0, 0, 0.8, 0.04, 0.65)),
+            new Station(Mark("Rückwand"), StationKind.Wall, new Placement(-0.31, 0, -0.4, 0, 4.9, 2.5, 0.1)),
         ];
-        stations.Add(Controller("ESP32 Band & Aufzug", -0.05, s => s.Kind.HasDrive()));
-        stations.Add(Controller("ESP32 Vorrat", 0.2, s => s.Kind is StationKind.Cupboard));
-        stations.Add(Controller("ESP32 Kühlen", 0.45, s => s.Kind is StationKind.FridgeFreezer));
-        stations.Add(Controller("ESP32 Geschirr", 0.7, s => s.Kind is StationKind.PotStorage or StationKind.Dishwasher));
-        stations.Add(Controller("ESP32 Kochen", 0.95, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
+        stations.Add(Controller(Mark("ESP32 Band & Aufzug"), -0.05, s => s.Kind.HasDrive()));
+        stations.Add(Controller(Mark("ESP32 Vorrat"), 0.2, s => s.Kind is StationKind.Cupboard));
+        stations.Add(Controller(Mark("ESP32 Kühlen"), 0.45, s => s.Kind is StationKind.FridgeFreezer));
+        stations.Add(Controller(Mark("ESP32 Geschirr"), 0.7, s => s.Kind is StationKind.PotStorage or StationKind.Dishwasher));
+        stations.Add(Controller(Mark("ESP32 Kochen"), 0.95, s => s.Kind.HasArm() || s.Kind is StationKind.Hob or StationKind.Mixer));
 
         foreach (var (kind, count) in new[] { (VesselKind.Pot, Pots), (VesselKind.Box, Boxes) })
         {

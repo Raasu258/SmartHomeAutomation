@@ -233,10 +233,10 @@ internal sealed class RecipePlan
             var portion = Math.Min(rest, most);
             if (_dishes.PlanTrip(storage, product.Id) is not { } trip)
             {
-                AskFor(product.Id, () => T($"Von Hand zugeben: {portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name}. In '{storage.Name}' steht keine Dose") + note());
+                AskFor(product.Id, () => T($"Von Hand zugeben: {portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name}. In '{storage.DisplayName}' steht keine Dose") + note());
                 continue;
             }
-            _dishes.Fetch(trip, () => T($"{portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.Name}' holen") + note(),
+            _dishes.Fetch(trip, () => T($"{portion:0.###} {product.DefaultUnit.ToLabel()} {product.Name} aus '{storage.DisplayName}' holen") + note(),
                 StationCommand.New(StationAction.Fetch, amount: portion, productId: product.Id, unit: product.DefaultUnit,
                     isFrozen: storage.IsFrozen(product.Id), slot: storage.SlotOf(product.Id)),
                 product.Id, () => product.Name, SoilOf(product.Id));
@@ -284,9 +284,9 @@ internal sealed class RecipePlan
         _allPlaces.Select(p => p.Recipe).FirstOrDefault(r => r != this && r?._potAt == station.Id)?.GoHome();
 
         if (_transporter is null)
-            Ask(() => T($"Topf zu '{station.Name}' stellen"));
+            Ask(() => T($"Topf zu '{station.NameOf(_products)}' stellen"));
         else
-            Use(_transporter, () => T($"Topf zu '{station.Name}'"), StationCommand.New(StationAction.MovePot, targetStationId: station.Id,
+            Use(_transporter, () => T($"Topf zu '{station.NameOf(_products)}'"), StationCommand.New(StationAction.MovePot, targetStationId: station.Id,
                 fromStationId: _potAt, isEmpty: _isJustEmptied ? true : null), _dishes.PotMovedTo(_potId, station));
         (_potAt, _isJustEmptied) = (station.Id, false);
     }

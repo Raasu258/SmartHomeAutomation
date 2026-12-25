@@ -36,7 +36,7 @@ internal sealed class WiringService(KitchenDbContext db, IKitchenRunner runner, 
         if (await FindForChangeAsync(stationId, ct) is not { } station)
             return false;
         if (station.ControllerId is not { } controllerId)
-            throw new ConflictException(T($"'{station.Name}' hängt an keiner Steuerung."));
+            throw new ConflictException(T($"'{station.DisplayName}' hängt an keiner Steuerung."));
 
         station.ChangePin(signal, pin, await GetUsedPinsAsync(controllerId, ct));
         await db.SaveChangesAsync(ct);

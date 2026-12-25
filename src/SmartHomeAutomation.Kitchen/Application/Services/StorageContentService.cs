@@ -35,7 +35,7 @@ internal sealed class StorageContentService(
         if (await FindForChangeAsync(stationId, ct) is not { } storage)
             return false;
         if (storage.Kind.HasArm())
-            throw new ConflictException(T($"'{storage.Name}' wird von Hand gefüllt."));   // sonst landete der ganze Vorrat darin
+            throw new ConflictException(T($"'{storage.DisplayName}' wird von Hand gefüllt."));   // sonst landete der ganze Vorrat darin
         if (await locations.GetByIdAsync(storageLocationId, ct) is not { } location)
             throw new ArgumentException(T("Diesen Lagerort gibt es nicht."));
 
@@ -67,8 +67,8 @@ internal sealed class StorageContentService(
         };
         if (needed is not null && product.Food?.Dosing != needed)
             throw new ConflictException(needed == DosingKind.Liquid
-                ? T($"In '{station.Name}' passen nur Flüssigkeiten.")
-                : T($"In '{station.Name}' passt nur, was trocken ist und rieselt."));
+                ? T($"In '{station.DisplayName}' passen nur Flüssigkeiten.")
+                : T($"In '{station.DisplayName}' passt nur, was trocken ist und rieselt."));
     }
 
     private async Task<Station?> FindForChangeAsync(Guid id, CancellationToken ct)
@@ -77,7 +77,7 @@ internal sealed class StorageContentService(
             throw new ConflictException(T("Während gekocht wird, lässt sich die Küche nicht umbauen."));
         var station = await FindAsync(id, ct);
         if (station is not null && !station.Kind.HasContents())
-            throw new ConflictException(T($"In '{station.Name}' lässt sich nichts lagern."));
+            throw new ConflictException(T($"In '{station.DisplayName}' lässt sich nichts lagern."));
         return station;
     }
 
